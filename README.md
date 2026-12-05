@@ -295,14 +295,40 @@ npm install && npm run build:mcp
 claude mcp add finndraw -- node /path/to/finndraw/mcp/dist/finndraw-mcp.mjs
 ```
 
-The tools are `describe_format`, `create_site`, `add_building`, `add_door`, `add_racking_run`,
-`add_aisle`, `add_zone`, `add_yard_element`, `add_element` (anything else, as raw JSON),
-`update_element`, `remove_element`, `list_elements`, `get_element`, `validate` (with what was
-checked and each figure's source), `plan_mapping_study`, `list_components` and `export_wms`. Relative file paths resolve against the folder the server was
-started in. A change that would break the schema is refused and the file is left as it was.
+The tools:
 
-Ask something like "make a 60 by 40 metre chilled warehouse with eight dock doors on the south wall
-and back-to-back selective racking, and show me the bins", then open the file in FinnDraw.
+| Tool | What it does |
+|---|---|
+| `describe_format` | The layout format: units, coordinates, every element type and how racking faces its aisle. Read it first |
+| `create_site` | A new, empty layout file |
+| `add_building`, `add_wall`, `add_columns`, `add_door` | Structure: outlines, partitions, fire walls, cold room panels and cages, columns and column grids, doors in outside walls or in walls |
+| `add_zone`, `add_racking_run`, `add_aisle` | Storage: zones with FinnWMS's rules, racking (on the floor or a mezzanine) and aisles with their truck |
+| `add_mezzanine`, `add_conveyor`, `add_equipment`, `add_area` | Decks with their load rating and stairs, conveyors and spirals, packing benches, chargers and tanks, and floor that isn't stock |
+| `add_yard_element` | Gates, parking, trailer bays, marshalling lanes and roads |
+| `add_element`, `update_element`, `remove_element` | Anything else as raw JSON, changes and removals |
+| `list_elements`, `get_element` | What's in a layout (a picture's data and long readings are left out of replies) |
+| `validate`, `describe_checks` | The problems found, what each check looked at, and each figure's source and whether it's confirmed |
+| `plan_mapping_study`, `import_mapping_results`, `mapping_results` | Plan a temperature mapping study from the WHO guidance, read logger CSV files into it, and summarise the readings |
+| `list_components` | The component library, with defaults for each part |
+| `export_wms` | What FinnWMS would import: zones, aisles, bins, docks and yard slots |
+
+Pictures to trace over are left to the editor. Relative file paths resolve against the folder the
+server was started in. A change that would break the schema is refused and the file is left as it
+was.
+
+Things to ask Claude, then open the file in FinnDraw:
+
+- "Make a 60 by 40 metre chilled warehouse with eight dock doors on the south wall and back-to-back
+  selective racking, and show me the bins."
+- "Here's a floor plan of our Leeds site (attached). Draw it in `leeds.finndraw.json`: the building
+  outline, the dock doors and their numbers, the racking runs with their aisles, and the goods in
+  and dispatch zones. Set the region to UK, then validate it and tell me what was flagged."
+- "Add a 12 by 8 metre mezzanine at 3.5 m in the north west corner rated for 500 kg/m², with a
+  stair on the front, and put two bays of shelving on it. Is the deck strong enough?"
+- "Plan a temperature mapping study for the chilled store with loggers every 7.5 metres. Once it's
+  run, import the CSV files in `./loggers/` and tell me which loggers went outside 2 to 8 °C and
+  for how long."
+- "Which checks use unconfirmed figures, and what should I check each one against?"
 
 ## Contributing components
 

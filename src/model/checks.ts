@@ -511,3 +511,31 @@ export function standardsChecks(layout: Layout, library: ComponentLibrary = []):
   resultsChecks(layout, c);
   return { issues: c.issues, checked: c.checked };
 }
+
+/** A check, what it looks at, and the figures it uses. For describing the checks to people and agents. */
+export interface CheckInfo {
+  id: string;
+  title: string;
+  /** What it looks at and when it runs. */
+  looksAt: string;
+  figures: CheckRef[];
+}
+
+const refs = (...keys: (keyof typeof FIGURES)[]) => keys.map((k) => refOf(FIGURES[k]));
+
+/** Every check standardsChecks runs, in order. */
+export const CHECKS: CheckInfo[] = [
+  { id: 'dock.centres', title: 'Dock door centres', looksAt: 'Neighbouring dock doors on the same wall: overlapping doors always, centres against the regional minimum when the site (or the door\'s component) has a region', figures: refs('dockCentresNa', 'dockCentresEu') },
+  { id: 'dock.height', title: 'Dock heights', looksAt: 'Each dock door\'s sill height against the regional range', figures: refs('dockHeightNa', 'dockHeightEu') },
+  { id: 'door.width', title: 'Door clear widths', looksAt: 'Dock and personnel doors against the regional minimum width, and levellers wider than their door', figures: refs('dockDoorWidthNa', 'dockDoorWidthEu', 'doorClearWidthNa', 'doorClearWidthUk', 'doorClearWidthEu') },
+  { id: 'sprinkler.clearance', title: 'Clearance to sprinkler deflectors', looksAt: 'In buildings marked as sprinklered: the top of each run\'s loads (deck height, top level and load height) against the deflectors (300 mm below the building height when not set)', figures: refs('sprinklerClearanceNa', 'sprinklerClearanceEu') },
+  { id: 'sprinkler.flue', title: 'Flue spaces', looksAt: 'In sprinklered buildings: the flue between the rows of back-to-back runs and between separate runs standing back to back within 1 m, and the gap between loads side by side in a bay', figures: refs('flueLongitudinalNa', 'flueLongitudinalEu', 'flueTransverseNa', 'flueTransverseEu') },
+  { id: 'aisle.width', title: 'Aisle widths for the truck', looksAt: 'Aisles with a truck profile: the width against the right-angle stacking aisle for the truck and the pallet of the racking facing the aisle', figures: refs('aisleFormula') },
+  { id: 'aisle.lift', title: 'Lift height for the top level', looksAt: 'The top level of each run facing an aisle with a truck, against the truck\'s lift height', figures: [] },
+  { id: 'racking.overlap', title: 'Racking clear of walls, columns, doors and other racking', looksAt: 'Each row of racking against building walls, walls, columns, doors, conveyors, equipment and other runs on the same floor, as drawn', figures: [] },
+  { id: 'racking.wall', title: 'Racking clear of walls', looksAt: 'The gap from each run to building walls and walls: a percentage of the upright height across the aisle and at the end of a run', figures: refs('rackWallCross', 'rackWallDown') },
+  { id: 'mezzanine.load', title: 'Racking on mezzanines', looksAt: 'Runs standing on a mezzanine: inside the deck, full load over the footprint against the deck\'s rating, uprights below the building; floor runs reaching into a deck above', figures: [] },
+  { id: 'mapping.grid', title: 'Temperature mapping logger grid', looksAt: 'Each mapping study\'s logger positions: inside its zone, and no point of the zone further from a logger than a 10 m grid allows; temperature controlled zones without a study', figures: refs('whoGrid') },
+  { id: 'mapping.heights', title: 'Temperature mapping logger heights', looksAt: 'The heights at each grid position against the WHO heights for the ceiling', figures: refs('whoHeights') },
+  { id: 'mapping.results', title: 'Temperature mapping results', looksAt: 'Studies with readings: readings outside the zone\'s temperature range, loggers with no readings, readings shorter than the planned study', figures: [] },
+];

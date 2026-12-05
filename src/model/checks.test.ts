@@ -258,13 +258,15 @@ describe('WHO temperature mapping', () => {
 });
 
 describe('checkLayout', () => {
-  it('lists what was checked and never says the layout complies', () => {
+  it('lists what was checked and never says the layout complies', async () => {
     const l = site('uk');
     const r = checkLayout(l, lib);
     expect(r.checked.map((c) => c.id)).toEqual([
       'dock.centres', 'dock.height', 'door.width', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
       'racking.overlap', 'racking.wall', 'mezzanine.load', 'mapping.grid', 'mapping.heights', 'mapping.results',
     ]);
+    const { CHECKS } = await import('./checks');
+    expect(CHECKS.map((c) => c.id)).toEqual(r.checked.map((c) => c.id));
     const text = JSON.stringify(r).toLowerCase();
     expect(text).not.toContain('complian');
     expect(text).not.toContain('complies');

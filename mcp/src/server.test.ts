@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -43,9 +43,10 @@ describe('MCP server', () => {
   it('lists its tools', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      'add_aisle', 'add_building', 'add_door', 'add_element', 'add_racking_run', 'add_yard_element', 'add_zone',
-      'create_site', 'describe_format', 'export_wms', 'get_element', 'list_components', 'list_elements',
-      'plan_mapping_study', 'remove_element', 'update_element', 'validate',
+      'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_door', 'add_element', 'add_equipment',
+      'add_mezzanine', 'add_racking_run', 'add_wall', 'add_yard_element', 'add_zone', 'create_site', 'describe_checks',
+      'describe_format', 'export_wms', 'get_element', 'import_mapping_results', 'list_components', 'list_elements',
+      'mapping_results', 'plan_mapping_study', 'remove_element', 'update_element', 'validate',
     ]);
   });
 
@@ -135,5 +136,71 @@ describe('MCP server', () => {
     expect(racks.every((c: { family: string }) => c.family === 'racking')).toBe(true);
     expect(racks.some((c: { id: string }) => c.id === 'racking.selective-pallet.na')).toBe(true);
     expect(racks.some((c: { id: string }) => c.id === 'racking.selective-pallet.eu')).toBe(false);
+  });
+
+  it('describes every element type in the format notes', async () => {
+    const notes = await call('describe_format');
+    for (const t of ['building', 'wall', 'column_grid', 'door', 'zone', 'racking_run', 'aisle', 'mezzanine', 'conveyor', 'equipment', 'area', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes', 'road', 'mapping_study', 'underlay']) {
+      expect(notes).toContain(t);
+    }
+    for (const f of ['mezzanineId', 'wallId', 'sprinklers', 'region', 'results', 'truck']) expect(notes).toContain(f);
+  });
+
+  it('describes the checks with their figures and sources', async () => {
+    const { checks } = await call('describe_checks');
+    expect(checks.map((c: { id: string }) => c.id)).toContain('racking.wall');
+    const wall = checks.find((c: { id: string }) => c.id === 'racking.wall');
+    expect(wall.figures[0]).toMatchObject({ confirmed: false, figure: '2% of the racking height' });
+  });
+
+  it('adds walls with doors, columns, a mezzanine with racking on it, conveyors, equipment and areas', async () => {
+    await call('create_site', { path: 's.json', name: 'x' });
+    await call('add_building', { path: 's.json', rect: { x: 0, y: 0, width: 40000, depth: 30000 }, heightMm: 10000 });
+    const { added: wall } = await call('add_wall', { path: 's.json', start: [20000, 0], end: [20000, 30000], wallType: 'insulated' });
+    const { added: door } = await call('add_door', { path: 's.json', wallId: wall.id, offsetMm: 15000, doorType: 'cold_room' });
+    expect(door.wallId).toBe(wall.id);
+    const { added: grid } = await call('add_columns', { path: 's.json', origin: [5000, 5000], countX: 3, countY: 2, spacingXMm: 12000, spacingYMm: 18000 });
+    expect(grid.type).toBe('column_grid');
+    const { added: m } = await call('add_mezzanine', { path: 's.json', position: [22000, 2000], widthMm: 12000, depthMm: 8000, deckHeightMm: 3500, loadKgPerM2: 500, stairs: [{ side: 'front', offsetMm: 500, widthMm: 1000 }] });
+    const { added: run, issues } = await call('add_racking_run', { path: 's.json', position: [23000, 4000], rotationDeg: 0, bays: 2, mezzanineId: m.id });
+    expect(issues.some((i: { check?: string; message: string }) => i.check === 'mezzanine.load' && i.message.includes('over the deck'))).toBe(true);
+    const exp = await call('export_wms', { path: 's.json', binSample: 200 });
+    const bins = exp.bins.filter((b: { source: { elementId: string } }) => b.source.elementId === run.id);
+    expect(Math.min(...bins.map((b: { position: number[] }) => b.position[2]))).toBe(3500);
+    const { added: c } = await call('add_conveyor', { path: 's.json', points: [[2000, 20000], [18000, 20000]] });
+    expect(c.conveyorType).toBe('roller');
+    expect(await callError('add_conveyor', { path: 's.json', points: [[2000, 20000]] })).toMatch(/two or more/);
+    const { added: bench } = await call('add_equipment', { path: 's.json', position: [10000, 25000], componentId: 'equipment.packing-bench.eu', code: 'PK01' });
+    expect(bench.equipmentType).toBe('packing_bench');
+    const { added: area } = await call('add_area', { path: 's.json', areaType: 'mhe_charging', rect: { x: 1000, y: 26000, width: 6000, depth: 3000 }, chargers: 4 });
+    expect(area.chargers).toBe(4);
+    expect(validateLayout(JSON.parse(readFileSync(join(root, 's.json'), 'utf8'))).filter((i) => i.level === 'error')).toEqual([]);
+  });
+
+  it('imports logger readings into a mapping study and summarises them', async () => {
+    await call('create_site', { path: 's.json', name: 'x' });
+    await call('add_building', { path: 's.json', rect: { x: 0, y: 0, width: 20000, depth: 20000 }, heightMm: 3000 });
+    const { added: z } = await call('add_zone', { path: 's.json', name: 'Chilled', zoneType: 'chilled', rect: { x: 0, y: 0, width: 20000, depth: 20000 } });
+    const { added: st } = await call('plan_mapping_study', { path: 's.json', zoneId: z.id, doors: false });
+    const rows = (v: (k: number) => number) => ['Time,Temperature (°C)', ...Array.from({ length: 12 }, (_, k) => `2026-11-02 08:${String(k * 5).padStart(2, '0')}:00,${v(k)}`)].join('\n');
+    writeFileSync(join(root, 'L01-1.csv'), rows(() => 5));
+    writeFileSync(join(root, 'L01-2.csv'), rows((k) => (k === 3 ? 9.5 : 6)));
+    writeFileSync(join(root, 'mystery.csv'), rows(() => 4));
+    const r = await call('import_mapping_results', { path: 's.json', studyId: st.id, files: [{ path: 'L01-1.csv' }, { path: 'L01-2.csv' }, { path: 'mystery.csv', loggerLabel: 'L01-3' }] });
+    expect(r.imported.map((x: { logger: string }) => x.logger)).toEqual(['L01-1', 'L01-2', 'L01-3']);
+    expect(r.issues.some((i: { message: string }) => i.message.includes('L01-2') && i.message.includes('above 8 °C'))).toBe(true);
+    const sum = await call('mapping_results', { path: 's.json', studyId: st.id });
+    expect(sum).toMatchObject({ rangeC: { minC: 2, maxC: 8 }, highestC: 9.5, readingsOutside: 1, loggersWithReadings: 3 });
+    expect(sum.perLogger.find((x: { label: string }) => x.label === 'L01-2')).toMatchObject({ readings: 12, above: 1, minutesOutside: 5 });
+    const full = await call('get_element', { path: 's.json', id: st.id });
+    expect(full.results.series[0]).toMatchObject({ readings: 12 });
+    expect(JSON.stringify(full)).not.toContain('"t"');
+  });
+
+  it('leaves the picture out of a picture element it returns', async () => {
+    await call('create_site', { path: 's.json', name: 'x' });
+    const { added } = await call('add_element', { path: 's.json', element: { type: 'underlay', image: { mediaType: 'image/png', widthPx: 10, heightPx: 10, dataUrl: `data:image/png;base64,${'A'.repeat(4000)}` }, position: [0, 0], mmPerPx: 10 } });
+    const el = await call('get_element', { path: 's.json', id: added.id });
+    expect(el.image.dataUrl).toMatch(/^\(picture left out, 3 KB\)$/);
   });
 });

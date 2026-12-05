@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
-  type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
-  ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput, removeElement,
-  layoutText, updateElement, validateSchema,
+  CHECKS, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
+  type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
+  layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
 } from '../../src/model';
 import { loadLibrary } from './library';
 
@@ -21,35 +21,77 @@ const rect = z.object({ x: z.number(), y: z.number(), width: z.number().positive
 const pathArg = z.string().describe('Path to the layout file (.finndraw.json), absolute or relative to where the server runs');
 
 const FORMAT_NOTES = `FinnDraw layout format, version 1.
+
+Units and ids
 - Every length is in millimetres. Plan x is east, y is north, z is up. Angles are degrees anticlockwise.
 - Every element has a stable id. Keep ids when changing a design: FinnWMS matches on them when it re-imports.
-- building: an outline polygon (outside face of the walls). Edge i runs from outline[i] to outline[i+1].
-- door: sits on a building edge, its centre offsetMm along the edge from the edge's start point, or in a wall element
-  (wallId), offsetMm from the wall's start. doorType dock (with a leveller, dock height about 1200), roller_shutter,
-  personnel, high_speed, strip_curtain or cold_room. Dock doors become dock bins.
-- zone: a polygon with a zoneType (${ZONE_TYPES.join(', ')}). Optional fields set what FinnWMS needs:
-  wmsZoneType, temperatureZone, temperatureRangeC, pickable, allocatable, quarantine, restrictedAccess, hazmatCertified, binRules.
-- racking_run: position is the front left corner, standing in the aisle facing the racking. The front faces:
-  south (-y) at rotationDeg 0, east at 90, north at 180, west at -90. Bays run to the right of the position as you
-  face the racking: east at 0, north at 90, west at 180, south at -90. Put the run's aisle on the side its front faces.
-  configuration back_to_back adds a second row behind, across a flue gap, facing the other way.
-  Racking types: ${RACKING_TYPES.join(', ')}. levels are load surface heights from the floor (first usually 0).
-- aisle: a centreline from start to end with a width and a code. Bin addresses use the code of the aisle in front of
-  each row of racking (linked with aisleId and backAisleId, or found by looking just in front of the row).
-- Bins come from racking: address by the layout's pattern (default {aisle}-{bay:2}-{levelLetter}{position}).
-- Yard: gate, parking (car, van, hgv), trailer_bays, marshalling_lanes (rows laid out from position along +x,
-  running back along +y), and road (a polyline with a width).
-- site.region (na, eu, uk...) picks the figures for the dock and door checks. A building with sprinklers
-  ({ deflectorHeightMm }) gets the sprinkler clearance and flue checks. An aisle with a truck (truckComponentId on
-  add_aisle) gets its width checked against the truck's turning space.
-- mezzanine (position is the front left corner, widthMm along the front, deckHeightMm, loadKgPerM2, stairs on a side),
-  conveyor (roller or belt along points, or a spiral at points[0] with diameterMm), equipment (position is its centre:
-  packing benches, which become pack_station bins, chargers, sprinkler tanks) and area (a polygon that isn't stock:
-  MHE charging, ante room, office, plant). Add these with add_element; list_components has defaults for each.
-- mapping_study: loggers for a temperature mapping study of a zone; plan_mapping_study makes one from the WHO grid.
-- validate lists the problems and what was checked, each with its source and whether the figure is confirmed.
-  It never says a layout complies with a standard: report what was checked and what was flagged.
-- Use list_components for library parts with sensible defaults (racking sizes, dock doors, pallets, trucks, yard).`;
+- A reader skips element types and fields it doesn't know; fields starting x- are extensions, kept but not read.
+
+The site
+- site.region (na, eu, uk, apac, latam, mena) picks the regional figures for the dock and door checks.
+- addressing.pattern makes bin addresses: {aisle} {bay} {level} {levelLetter} {position} {positionLetter} {run};
+  {bay:3} pads to three digits. Default {aisle}-{bay:2}-{levelLetter}{position}.
+
+Structure
+- building: an outline polygon (outside face of the walls), heightMm, wallThicknessMm. Edge i runs from outline[i]
+  to outline[i+1]. sprinklers { deflectorHeightMm, inRack } turns on the sprinkler clearance and flue checks.
+- wall: start to end, thicknessMm, heightMm, wallType partition, fire, insulated (cold room panels) or mesh (a cage).
+- column (position) and column_grid (origin, countX by countY at spacingXMm and spacingYMm, turned by rotationDeg).
+- door: on a building edge (buildingId, edge, centre offsetMm along it from the edge's start) or in a wall element
+  (wallId, offsetMm from the wall's start). doorType dock (leveller, dock height sillHeightMm about 1200, doorNumber
+  D01..., opensOntoZoneId, direction), roller_shutter, personnel, high_speed, strip_curtain or cold_room. Dock doors
+  become dock_door bins in FinnWMS.
+
+Storage
+- zone: a polygon with a zoneType (${ZONE_TYPES.join(', ')}). The type sets FinnWMS defaults (chilled is
+  refrigerated at 2 to 8 °C, quarantine is held and not pickable); wmsZoneType, temperatureZone, temperatureRangeC,
+  pickable, allocatable, quarantine, restrictedAccess, hazmatCertified and binRules override them.
+- racking_run: position is the front left corner, standing in the aisle facing the racking. The front faces south
+  (-y) at rotationDeg 0, east at 90, north at 180, west at -90. Bays run to the right of the position as you face
+  the racking: east at 0, north at 90, west at 180, south at -90. Put the run's aisle on the side its front faces.
+  configuration back_to_back adds a second row behind, across flueGapMm, facing the other way. Racking types:
+  ${RACKING_TYPES.join(', ')}. levels are load surface heights (first usually 0). positionsPerLevel, palletsDeep,
+  pallet, palletOrientation, loadHeightMm and loadWeightKg describe the loads; binRules and binOverrides set FinnWMS
+  rules per run, level or bay. mezzanineId stands the run on a mezzanine: its levels are then measured from the top
+  of the deck and its bins sit that much higher.
+- aisle: a centreline from start to end with widthMm and a code. Bin addresses use the code of the aisle in front of
+  each row (linked with aisleId and backAisleId, or found just in front of the row). truck (a truck profile, or
+  truckComponentId on add_aisle) turns on the aisle width and lift height checks.
+- Bins come from racking, dock doors, marshalling lanes, packing benches and empty zones; export_wms shows them.
+
+Equipment and areas
+- mezzanine: position is the front left corner, widthMm along the front, depthMm back, deckHeightMm (top of the deck),
+  deckThicknessMm, loadKgPerM2 (the deck's rated load), columnSpacingMm, stairs [{ side front|back|left|right,
+  offsetMm along that side, widthMm }].
+- conveyor: roller or belt along points (two or more) with widthMm, heightMm and endHeightMm for an incline, or a
+  spiral at points[0] with diameterMm, rising from heightMm to endHeightMm.
+- equipment: position is its centre, widthMm by depthMm by heightMm, shape box or cylinder, equipmentType
+  packing_bench (becomes a pack_station bin, with code), charger, sprinkler_tank, plant, workstation or other.
+- area: a polygon of floor that isn't stock: areaType mhe_charging (chargers), ante_room (temperatureRangeC,
+  heightMm), office, plant, welfare or other. FinnWMS doesn't get areas.
+
+Yard
+- gate, parking (car, van, hgv), trailer_bays and marshalling_lanes (rows laid out from position along +x, each bay
+  or lane running back along +y), and road (points with a widthMm).
+
+Temperature mapping
+- mapping_study: loggers for a zone (zoneId), each { id, label like L03-2, position, heightMm, purpose }, with
+  gridSpacingMm, ceilingHeightMm and durationHours. plan_mapping_study makes one from the WHO guidance. Once run,
+  results hold the readings: { start (ISO date and time as the loggers wrote it), series [{ loggerId, source, serial,
+  t (seconds after start), c (°C) }] }. import_mapping_results reads logger CSV files into it; mapping_results
+  summarises them.
+
+Pictures
+- underlay: a picture to trace over in the editor (image with an optional base64 dataUrl, position, mmPerPx,
+  rotationDeg, opacity, locked, hidden). It's drawing only: leave underlays as they are. get_element leaves out the
+  picture's data.
+
+Checks
+- validate lists the problems and what was checked, each with its figure's source and whether the figure is
+  confirmed. describe_checks says what each check looks at. Nothing here says a layout complies with a standard:
+  report what was checked and what was flagged.
+- list_components has library parts with sensible defaults (racking, doors, levellers, pallets, trucks, yard,
+  walls, mezzanines, conveyors, cold room parts, equipment and areas): pass componentId when adding.`;
 
 /** Read and write layout files, refusing to save one that breaks the schema. */
 class Files {
@@ -79,6 +121,17 @@ const failure = (e: unknown) => ({ isError: true, content: [{ type: 'text' as co
 const rectPoints = (r: { x: number; y: number; width: number; depth: number }): Point[] =>
   [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.depth], [r.x, r.y + r.depth]];
 
+/** An element as get_element returns it: a picture's data and long readings are left out, with a note. */
+export function forReply(el: Element): unknown {
+  if (el.type === 'underlay' && el.image.dataUrl) {
+    return { ...el, image: { ...el.image, dataUrl: `(picture left out, ${Math.round((el.image.dataUrl.length * 3) / 4 / 1024)} KB)` } };
+  }
+  if (el.type === 'mapping_study' && el.results) {
+    return { ...el, results: { start: el.results.start, series: el.results.series.map((s) => ({ loggerId: s.loggerId, source: s.source, serial: s.serial, readings: s.c.length, note: 'use mapping_results for the figures' })) } };
+  }
+  return el;
+}
+
 /** A one-line description of an element, for listings. */
 export function summarise(el: Element): Record<string, unknown> {
   const base: Record<string, unknown> = { id: el.id, type: el.type, name: el.name };
@@ -86,17 +139,18 @@ export function summarise(el: Element): Record<string, unknown> {
     case 'building': return { ...base, outline: el.outline, heightMm: el.heightMm };
     case 'zone': return { ...base, zoneType: el.zoneType, code: el.code, polygon: el.polygon };
     case 'door': return { ...base, doorType: el.doorType, doorNumber: el.doorNumber, buildingId: el.buildingId, edge: el.edge, offsetMm: el.offsetMm };
-    case 'racking_run': return { ...base, rackingType: el.rackingType, position: el.position, rotationDeg: el.rotationDeg, bays: el.bays, levels: el.levels.length, configuration: el.configuration, aisleId: el.aisleId, backAisleId: el.backAisleId };
+    case 'racking_run': return { ...base, rackingType: el.rackingType, position: el.position, rotationDeg: el.rotationDeg, bays: el.bays, levels: el.levels.length, configuration: el.configuration, aisleId: el.aisleId, backAisleId: el.backAisleId, mezzanineId: el.mezzanineId };
     case 'aisle': return { ...base, code: el.code, start: el.start, end: el.end, widthMm: el.widthMm };
     case 'road': return { ...base, points: el.points, widthMm: el.widthMm };
     case 'wall': return { ...base, start: el.start, end: el.end };
     case 'column': return { ...base, position: el.position };
     case 'column_grid': return { ...base, origin: el.origin, countX: el.countX, countY: el.countY };
-    case 'mapping_study': return { ...base, zoneId: el.zoneId, gridSpacingMm: el.gridSpacingMm, loggers: el.loggers.length };
+    case 'mapping_study': return { ...base, zoneId: el.zoneId, gridSpacingMm: el.gridSpacingMm, loggers: el.loggers.length, loggersWithReadings: el.results?.series.length ?? 0 };
     case 'area': return { ...base, areaType: el.areaType, polygon: el.polygon };
     case 'conveyor': return { ...base, conveyorType: el.conveyorType, points: el.points, widthMm: el.widthMm };
     case 'mezzanine': return { ...base, position: el.position, rotationDeg: el.rotationDeg, widthMm: el.widthMm, depthMm: el.depthMm, deckHeightMm: el.deckHeightMm };
     case 'equipment': return { ...base, equipmentType: el.equipmentType, position: el.position, rotationDeg: el.rotationDeg };
+    case 'underlay': return { ...base, fileName: el.image.fileName, position: el.position, mmPerPx: el.mmPerPx, rotationDeg: el.rotationDeg, pictureInFile: !!el.image.dataUrl };
     default: return { ...base, position: el.position, rotationDeg: el.rotationDeg };
   }
 }
@@ -121,7 +175,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       throw new Error(`No component ${input.componentId}. Use list_components to see what there is.`);
     }
     const { result, issues } = change(path, (l) => addElement(l, input, library));
-    return text({ added: result, issues });
+    return text({ added: forReply(result as Element), issues });
   };
 
   const wrap = <A>(fn: (args: A) => ReturnType<typeof text>) => async (args: A) => {
@@ -215,6 +269,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       aisleId: z.string().optional().describe('Aisle the front faces'),
       backAisleId: z.string().optional().describe('Aisle the back row faces, for back-to-back runs'),
       zoneId: z.string().optional(),
+      mezzanineId: z.string().optional().describe('The mezzanine the run stands on; its levels are then measured from the deck'),
       bayNumbering: z.object({ start: z.number().int(), step: z.number().int().positive() }).optional().describe('e.g. {start:1, step:2} for odd numbers'),
       backBayNumbering: z.object({ start: z.number().int(), step: z.number().int().positive() }).optional(),
       loadWeightKg: z.number().positive().optional(),
@@ -302,7 +357,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('add_element', {
-    description: 'Add any element as raw JSON in the layout format (for walls, columns and column grids, or fields the other tools do not take). Missing fields get defaults.',
+    description: 'Add any element as raw JSON in the layout format, for fields the other tools do not take. Missing fields get defaults.',
     inputSchema: {
       path: pathArg,
       element: z.record(z.string(), z.unknown()).describe('The element, with at least a type'),
@@ -321,7 +376,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
     },
   }, wrap(({ path, id, changes }) => {
     const { result, issues } = change(path, (l) => updateElement(l, id, changes));
-    return text({ updated: result, issues });
+    return text({ updated: forReply(result as Element), issues });
   }));
 
   server.registerTool('remove_element', {
@@ -347,11 +402,11 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }, wrap(({ path, id }) => {
     const el = files.read(path).elements.find((e) => e.id === id);
     if (!el) throw new Error(`No element with id ${id}`);
-    return text(el);
+    return text(forReply(el));
   }));
 
   server.registerTool('validate', {
-    description: 'Check a layout: the schema, problems the schema cannot see (doors off their wall, missing links, clashing bin labels, bins outside zones), and checks against published figures (dock door centres and heights, door widths, sprinkler clearance and flues, aisle width for a truck, racking overlaps, temperature mapping grids). Each problem from a standards check carries its figure, source and whether the figure is confirmed; `checked` says what each check looked at. Report what was checked, never that the layout complies.',
+    description: 'Check a layout: the schema, problems the schema cannot see (doors off their wall, missing links, clashing bin labels, bins outside zones), and checks against published figures (dock door centres and heights, door widths, sprinkler clearance and flues, aisle width and lift for a truck, racking overlaps and clearance to walls, racking on mezzanines, temperature mapping grids and results; describe_checks has the detail). Each problem from a standards check carries its figure, source and whether the figure is confirmed; `checked` says what each check looked at. Report what was checked, never that the layout complies.',
     inputSchema: { path: pathArg },
   }, wrap(({ path }) => {
     const { issues, checked } = checkLayout(files.read(path), library);
@@ -380,6 +435,188 @@ export function createServer(o: ServerOptions = {}): McpServer {
       return addElement(l, mappingStudyInput(l, zone, { spacingMm: gridSpacingMm, ceilingHeightMm, doors, name }), library);
     });
     return text({ added: result, issues });
+  }));
+
+  server.registerTool('add_wall', {
+    description: 'Add a wall from start to end: a partition, a fire wall, cold room panels (insulated) or a mesh cage. Doors can then go in it with add_door and wallId.',
+    inputSchema: {
+      path: pathArg,
+      start: point,
+      end: point,
+      wallType: z.enum(['partition', 'fire', 'insulated', 'mesh']).optional(),
+      componentId: z.string().optional().describe('e.g. structure.wall-partition.global or a cold room panel; see list_components family structure and cold_room'),
+      thicknessMm: z.number().positive().optional(),
+      heightMm: z.number().positive().optional(),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, ...rest }) => add(path, { type: 'wall', ...rest })));
+
+  server.registerTool('add_columns', {
+    description: 'Add building columns: one column at position, or a grid of countX by countY from origin at spacingXMm and spacingYMm, turned by rotationDeg.',
+    inputSchema: {
+      path: pathArg,
+      position: point.optional().describe('A single column'),
+      origin: point.optional().describe('The first column of a grid'),
+      countX: z.number().int().positive().optional(),
+      countY: z.number().int().positive().optional(),
+      spacingXMm: z.number().positive().optional(),
+      spacingYMm: z.number().positive().optional(),
+      rotationDeg: z.number().optional(),
+      widthMm: z.number().positive().optional().describe('Default 400'),
+      depthMm: z.number().positive().optional(),
+      heightMm: z.number().positive().optional(),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, position, origin, ...rest }) => {
+    if (position) return add(path, { type: 'column', position, widthMm: rest.widthMm, depthMm: rest.depthMm, heightMm: rest.heightMm, name: rest.name });
+    if (!origin) throw new Error('Give a position for one column, or an origin for a grid');
+    return add(path, { type: 'column_grid', origin, ...rest });
+  }));
+
+  server.registerTool('add_mezzanine', {
+    description: 'Add a mezzanine: a raised deck from position (its front left corner), widthMm along the front and depthMm back, turned by rotationDeg, with its deck height, rated load and stairs. Racking can stand on it (add_racking_run with mezzanineId).',
+    inputSchema: {
+      path: pathArg,
+      position: point,
+      widthMm: z.number().positive(),
+      depthMm: z.number().positive(),
+      rotationDeg: z.number().optional(),
+      deckHeightMm: z.number().positive().optional().describe('Top of the deck above the floor, default 3000'),
+      deckThicknessMm: z.number().positive().optional(),
+      loadKgPerM2: z.number().positive().optional().describe('Uniformly distributed load the deck is rated for; from the structural engineer'),
+      columnSpacingMm: z.number().positive().optional(),
+      stairs: z.array(z.object({ side: z.enum(['front', 'back', 'left', 'right']), offsetMm: z.number().min(0), widthMm: z.number().positive() })).optional(),
+      componentId: z.string().optional().describe('e.g. mezzanine.storage.eu; see list_components family mezzanine'),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, ...rest }) => add(path, { type: 'mezzanine', ...rest })));
+
+  server.registerTool('add_conveyor', {
+    description: 'Add a conveyor: roller or belt along points, rising from heightMm to endHeightMm for an incline, or a spiral standing at points[0] with diameterMm.',
+    inputSchema: {
+      path: pathArg,
+      conveyorType: z.enum(['roller', 'belt', 'spiral']).optional(),
+      points: z.array(point).min(1),
+      widthMm: z.number().positive().optional(),
+      heightMm: z.number().min(0).optional(),
+      endHeightMm: z.number().min(0).optional(),
+      diameterMm: z.number().positive().optional(),
+      direction: z.enum(['forward', 'reverse']).optional(),
+      componentId: z.string().optional(),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, ...rest }) => {
+    if ((rest.conveyorType ?? 'roller') !== 'spiral' && rest.points.length < 2) throw new Error('A roller or belt conveyor needs two or more points');
+    return add(path, { type: 'conveyor', ...rest });
+  }));
+
+  server.registerTool('add_equipment', {
+    description: 'Place equipment by its centre: a packing bench (becomes a pack_station bin in FinnWMS), battery charger, sprinkler tank, plant or workstation.',
+    inputSchema: {
+      path: pathArg,
+      position: point.describe('The centre'),
+      equipmentType: z.enum(['packing_bench', 'charger', 'sprinkler_tank', 'plant', 'workstation', 'other']).optional(),
+      rotationDeg: z.number().optional(),
+      widthMm: z.number().positive().optional(),
+      depthMm: z.number().positive().optional(),
+      heightMm: z.number().positive().optional(),
+      shape: z.enum(['box', 'cylinder']).optional(),
+      code: z.string().optional().describe('Bin label for a packing bench'),
+      componentId: z.string().optional().describe('e.g. equipment.packing-bench.eu; see list_components family equipment'),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, ...rest }) => add(path, { type: 'equipment', ...rest })));
+
+  server.registerTool('add_area', {
+    description: 'Mark out floor that is not for stock: an MHE charging area, ante room, office, plant room or welfare. FinnWMS does not get areas as zones.',
+    inputSchema: {
+      path: pathArg,
+      areaType: z.enum(['mhe_charging', 'ante_room', 'office', 'plant', 'welfare', 'other']),
+      polygon: z.array(point).min(3).optional(),
+      rect: rect.optional(),
+      heightMm: z.number().positive().optional(),
+      temperatureRangeC: z.object({ minC: z.number(), maxC: z.number() }).optional().describe('For an ante room'),
+      chargers: z.number().int().min(0).optional().describe('For a charging area'),
+      componentId: z.string().optional(),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, rect: r, polygon, ...rest }) => {
+    const pts = polygon ?? (r && rectPoints(r));
+    if (!pts) throw new Error('Give a polygon or a rect');
+    return add(path, { type: 'area', polygon: pts, ...rest });
+  }));
+
+  server.registerTool('describe_checks', {
+    description: 'Describe the checks validate runs: what each looks at, and each figure it uses with its source, whether it is confirmed and what to check it against.',
+    inputSchema: {},
+  }, wrap(() => text({
+    checks: CHECKS,
+    note: 'Unconfirmed figures are planning figures: they say what to check them against. The checks compare the plan with these figures; they never mean a layout complies with a standard.',
+  })));
+
+  server.registerTool('import_mapping_results', {
+    description: 'Read temperature logger files into a mapping study: CSV files with a time (or date and time) column and a temperature column, one logger per file or one column per logger headed with its label, and HOBOware CSV exports. Each file or column is matched to a logger by its label (L03-2) in the file name or heading, or by the loggerLabel you give. Readings already on those loggers are replaced.',
+    inputSchema: {
+      path: pathArg,
+      studyId: z.string(),
+      files: z.array(z.object({
+        path: z.string().describe('The logger file, absolute or relative to where the server runs'),
+        loggerLabel: z.string().optional().describe('The logger this file is for, when its name does not say (one temperature column only)'),
+      })).min(1),
+      dayFirst: z.boolean().optional().describe('For dates like 03/04/2026 when no day in the file is over 12: true reads 3 April. Default day first, month first for HOBOware'),
+    },
+  }, wrap(({ path, studyId, files: list, dayFirst }) => {
+    const report: Record<string, unknown>[] = [];
+    const { result, issues } = change(path, (l) => {
+      const st = findElement(l, studyId, 'mapping_study');
+      if (!st) throw new Error(`No mapping study with id ${studyId}`);
+      const items: ReadingsInput[] = [];
+      for (const f of list) {
+        const file = files.resolve(f.path);
+        const parsed = parseReadings(readFileSync(file, 'utf8'), basename(file), { dayFirst });
+        if (!parsed.columns.length) { report.push({ file: f.path, error: 'No times and temperatures found' }); continue; }
+        for (const col of parsed.columns) {
+          const given = f.loggerLabel && parsed.columns.length === 1 ? st.loggers.find((x) => x.label === f.loggerLabel)?.id : undefined;
+          const id = given ?? matchLogger(st.loggers, col.label, basename(file).replace(/\.[a-z0-9]+$/i, ''), col.serial);
+          const logger = st.loggers.find((x) => x.id === id);
+          report.push({
+            file: f.path, column: parsed.columns.length > 1 ? col.label : undefined, logger: logger?.label ?? null, readings: col.c.length,
+            from: new Date(col.times[0]).toISOString().slice(0, 19), to: new Date(col.times[col.times.length - 1]).toISOString().slice(0, 19),
+            lowestC: minOf(col.c), highestC: maxOf(col.c), format: parsed.format, dayFirst: parsed.dayFirst, datesAmbiguous: parsed.datesAmbiguous || undefined,
+          });
+          if (logger) items.push({ loggerId: logger.id, source: basename(file) + (parsed.columns.length > 1 ? ` (${col.label})` : ''), serial: col.serial, times: col.times, c: col.c });
+        }
+      }
+      if (!items.length) throw new Error(`No file matched a logger in ${st.name}:\n${JSON.stringify(report, null, 2)}`);
+      setReadings(st, items);
+      return st;
+    });
+    return text({ imported: report, study: (result as Element).id, issues: issues.filter((i) => i.check === 'mapping.results') });
+  }));
+
+  server.registerTool('mapping_results', {
+    description: 'Summarise a mapping study\'s readings: per logger the number of readings, lowest, mean and highest, mean kinetic temperature, readings and time outside the zone\'s range; and for the whole study.',
+    inputSchema: { path: pathArg, studyId: z.string() },
+  }, wrap(({ path, studyId }) => {
+    const l = files.read(path);
+    const st = findElement(l, studyId, 'mapping_study');
+    if (!st) throw new Error(`No mapping study with id ${studyId}`);
+    const sum = studySummary(l, st);
+    const r1 = (v: number | undefined) => (v === undefined ? null : Math.round(v * 100) / 100);
+    const iso = (v: number | undefined) => (v === undefined ? null : new Date(v).toISOString().slice(0, 19));
+    return text({
+      study: st.name,
+      rangeC: sum.range ?? null,
+      from: iso(sum.first), to: iso(sum.last),
+      lowestC: r1(sum.minC), meanC: r1(sum.meanC), highestC: r1(sum.maxC), readingsOutside: sum.outside,
+      loggersWithReadings: sum.withReadings, loggers: sum.rows.length,
+      perLogger: sum.rows.map(({ logger, stats: x, source }) => ({
+        label: logger.label, heightMm: logger.heightMm, position: logger.position, source,
+        ...(x ? { readings: x.n, everySeconds: x.stepS, lowestC: r1(x.minC), meanC: r1(x.meanC), highestC: r1(x.maxC), meanKineticC: r1(x.mktC), below: x.below, above: x.above, minutesOutside: Math.round(x.outsideS / 60), longestMinutesOutside: Math.round(x.longestOutsideS / 60) } : { readings: 0 }),
+      })),
+      issues: checkLayout(l, library).issues.filter((i) => i.elementId === st.id && i.check === 'mapping.results'),
+      note: 'Times are as the loggers wrote them. The range is the zone\'s own, or FinnWMS\'s default for its type.',
+    });
   }));
 
   server.registerTool('list_components', {
