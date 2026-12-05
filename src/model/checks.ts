@@ -44,6 +44,8 @@ export interface CheckResult {
 }
 
 const label = (el: { id: string; name?: string }) => el.name ?? el.id;
+/** A count with its noun, singular for one: "1 dock door", "3 dock doors". */
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const doorLabel = (d: Door) => d.doorNumber ?? d.name ?? d.id;
 const mm = (v: number) => `${Math.round(v)} mm`;
 
@@ -134,7 +136,7 @@ function dockChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
     }
   }
   c.summary('dock.centres', 'Dock door centres', pairs,
-    pairs ? `${pairs} pairs of neighbouring dock doors${noRegion ? `; ${noRegion} not checked against a figure because the site has no region` : ''}` : 'No neighbouring dock doors',
+    pairs ? `${count(pairs, 'pair')} of neighbouring dock doors${noRegion ? `; ${noRegion} not checked against a figure because the site has no region` : ''}` : 'No neighbouring dock doors',
     [...usedFigures][0]);
 
   // Dock heights.
@@ -149,7 +151,7 @@ function dockChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
     if (h < f.value || h > f.max!) c.warn('dock.height', `Dock door ${doorLabel(d)} has a dock height of ${mm(h)}, outside the ${f.value} to ${f.max} mm range`, d.id, f);
   }
   c.summary('dock.height', 'Dock heights', heights,
-    docks.length ? `${heights} dock doors${heightsSkipped ? `; ${heightsSkipped} not checked because the site has no region (set it under Site)` : ''}` : 'No dock doors', hf);
+    docks.length ? `${count(heights, 'dock door')}${heightsSkipped ? `; ${heightsSkipped} not checked because the site has no region (set it under Site)` : ''}` : 'No dock doors', hf);
 
   // Clear widths: dock doors against the region's dock door width, personnel doors against the
   // accessible clear width, and levellers wider than their door.
@@ -168,7 +170,7 @@ function dockChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
     if (d.widthMm < f.value) c.warn('door.width', `Door ${doorLabel(d)} is ${mm(d.widthMm)} wide, under the ${f.name} of ${mm(f.value)}`, d.id, f);
   }
   c.summary('door.width', 'Door clear widths', widths,
-    `${widths} dock and personnel doors${widthsSkipped ? `; ${widthsSkipped} not checked because the site has no region` : ''}. The width is the opening as drawn; take off the frame and any door leaf to get the clear width`, wf);
+    `${count(widths, 'dock or personnel door', 'dock and personnel doors')}${widthsSkipped ? `; ${widthsSkipped} not checked because the site has no region` : ''}. The width is the opening as drawn; take off the frame and any door leaf to get the clear width`, wf);
 }
 
 // --- sprinklers and flues --------------------------------------------------------------
@@ -453,7 +455,7 @@ function columnClearanceChecks(layout: Layout, c: Collector) {
     c.warn('aisle.column', `Aisle ${a.code}: ${what} stands in it, leaving ${mm(clear)} of its ${mm(a.widthMm)}${need && tname ? `; ${tname} needs ${mm(need.widthMm)}` : ''}`, a.id, need ? FIGURES.aisleFormula : undefined);
   }
   c.summary('aisle.column', 'Columns in aisles', aisles.length,
-    aisles.length ? `${aisles.length} aisles against ${cols.length} columns: a column standing in an aisle, with the width left beside it${inAisles ? '' : '. None found'}` : 'No aisles');
+    aisles.length ? `${count(aisles.length, 'aisle')} against ${count(cols.length, 'column')}: a column standing in an aisle, with the width left beside it${inAisles ? '' : '. None found'}` : 'No aisles');
 }
 
 // --- racking on mezzanines -------------------------------------------------------------
@@ -560,7 +562,7 @@ function aisleChecks(layout: Layout, c: Collector) {
   c.summary('aisle.width', 'Aisle widths for the truck', withTruck.length,
     aisles.length ? `${withTruck.length} of ${aisles.length} aisles have a truck set; the rest weren't checked. Ast is the right-angle stacking aisle; a truck that turns into a cross aisle needs its own check` : 'No aisles',
     withTruck.length ? FIGURES.aisleFormula : null);
-  c.summary('aisle.lift', 'Lift height for the top level', lift, lift ? `${lift} runs facing an aisle with a truck that has a lift height` : 'No aisle has a truck with a lift height');
+  c.summary('aisle.lift', 'Lift height for the top level', lift, lift ? `${count(lift, 'run')} facing an aisle with a truck that has a lift height` : 'No aisle has a truck with a lift height');
 }
 
 // --- racking that runs into things ---------------------------------------------------------
@@ -637,7 +639,7 @@ function overlapChecks(layout: Layout, c: Collector) {
     }
   }
   c.summary('racking.overlap', 'Racking clear of walls, columns, doors and other racking', runs.length,
-    runs.length ? `${runs.length} racking runs against the building walls, walls, columns, doors, other runs, conveyors and equipment, as drawn on the plan. Clearances round them aren't checked` : 'No racking');
+    runs.length ? `${count(runs.length, 'racking run')} against the building walls, walls, columns, doors, other runs, conveyors and equipment, as drawn on the plan. Clearances round them aren't checked` : 'No racking');
 }
 
 /** Run every standards check. */

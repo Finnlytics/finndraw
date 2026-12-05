@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import {
-  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, LayoutGrid, Map as MapIcon, Menu, Redo2, Save, TriangleAlert, Undo2, Warehouse, X,
+  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, LayoutGrid, Map as MapIcon, Menu, PanelLeftOpen, PanelRightOpen, Redo2, Save, TriangleAlert, Undo2, Warehouse, X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import {
@@ -103,7 +103,8 @@ export function App() {
   return (
     <div className="flex h-full flex-col bg-background font-sans text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur md:px-4">
-        <Logo size="sm" className="mr-2" />
+        <button type="button" className={cn(iconButton, 'md:hidden')} onClick={() => ed.setDrawer('tools', true)} title="Tools and the site's elements" aria-label="Open the tools panel"><PanelLeftOpen className="h-4 w-4" /></button>
+        <Logo size="sm" className="mr-1 shrink-0 lg:mr-2" wordClassName="hidden lg:inline" />
         <DropdownMenu onOpenChange={(o) => { if (o) void ed.refreshRecent(); }}>
           <DropdownMenuTrigger asChild>
             <button aria-label="File" type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground sm:px-3">
@@ -135,7 +136,7 @@ export function App() {
           <DropdownMenuTrigger asChild>
             <button aria-label="FinnWMS" type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground sm:px-3">
               <Warehouse className="h-4 w-4" />
-              <span className="hidden sm:inline">FinnWMS</span>
+              <span className="hidden lg:inline">FinnWMS</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
@@ -147,9 +148,9 @@ export function App() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <div className="hidden min-w-0 items-center gap-2 sm:flex">
+        <div className="hidden min-w-0 flex-1 items-center gap-2 sm:flex">
           <span className="truncate text-sm font-medium">{ed.layout.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{ed.fileName}</span>
+          <span className="hidden truncate text-xs text-muted-foreground xl:inline">{ed.fileName}</span>
           {ed.dirty && !ed.keepWarning && <span className="h-2 w-2 shrink-0 rounded-full bg-warning" title="Not saved to a file yet (it's kept in this browser)" />}
         </div>
         {ed.keepWarning && ed.dirty && (
@@ -161,7 +162,7 @@ export function App() {
           </button>
         )}
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <button type="button" className={iconButton} onClick={() => ed.undo()} disabled={!ed.canUndo} title="Undo (Ctrl or Cmd+Z)" aria-label="Undo"><Undo2 className="h-4 w-4" /></button>
           <button type="button" className={iconButton} onClick={() => ed.redo()} disabled={!ed.canRedo} title="Redo (Ctrl or Cmd+Shift+Z)" aria-label="Redo"><Redo2 className="h-4 w-4" /></button>
 
@@ -179,7 +180,7 @@ export function App() {
                   className={cn('inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium transition-colors md:px-2.5', ed.view === v.value ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground')}
                 >
                   <Icon className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">{v.label}</span>
+                  <span className="hidden lg:inline">{v.label}</span>
                 </button>
               );
             })}
@@ -189,7 +190,11 @@ export function App() {
           <button type="button" className="inline-flex h-9 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted/40 hover:text-foreground" onClick={() => ed.setUnits(ed.units === 'metric' ? 'imperial' : 'metric')} title="Units">
             {ed.units === 'metric' ? 'mm' : 'ft-in'}
           </button>
-          <button type="button" className={iconButton} onClick={() => ed.setHelp(true)} title="Keys and mouse (?)" aria-label="Keys and mouse"><Keyboard className="h-4 w-4" /></button>
+          <button type="button" className={cn(iconButton, 'hidden sm:inline-flex')} onClick={() => ed.setHelp(true)} title="Keys and mouse (?)" aria-label="Keys and mouse"><Keyboard className="h-4 w-4" /></button>
+          <button type="button" className={cn(iconButton, 'relative lg:hidden', ed.propsOpen && 'text-primary')} onClick={() => ed.setDrawer('props', !ed.propsOpen)} title="Properties and checks" aria-label="Properties and checks" aria-pressed={ed.propsOpen}>
+            <PanelRightOpen className="h-4 w-4" />
+            {ed.selection.length > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden />}
+          </button>
           <button type="button" className={iconButton} onClick={theme.cycle} title={`Theme: ${theme.label}`} aria-label={`Theme: ${theme.label}`}><ThemeIcon className="h-4 w-4" /></button>
         </div>
       </header>

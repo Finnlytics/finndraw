@@ -50,8 +50,10 @@ export function PropertiesPanel() {
   const panel = useRef<HTMLElement>(null);
   const key = ed.selection.join(',');
   useEffect(() => { panel.current?.scrollTo({ top: 0 }); }, [key]);
-  return (
-    <aside ref={panel} className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-card lg:flex" aria-label="Properties">
+  const drawer = useRef<HTMLElement>(null);
+  useEffect(() => { drawer.current?.scrollTo({ top: 0 }); }, [key]);
+  const body = (
+    <>
       {sel.length === 0 && <SitePanel />}
       {sel.length === 1 && <ElementPanel el={sel[0]} />}
       {sel.length > 1 && (
@@ -60,7 +62,30 @@ export function PropertiesPanel() {
         </Section>
       )}
       <IssuesPanel />
-    </aside>
+    </>
+  );
+  const close = () => ed.setDrawer('props', false);
+  // On a wide screen the properties are a panel on the right; narrower, a drawer opened from the header.
+  return (
+    <>
+      <aside ref={panel} className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-card lg:flex" aria-label="Properties">
+        {body}
+      </aside>
+      {ed.propsOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px]" onClick={close} aria-hidden />
+          <aside ref={drawer} className="absolute inset-y-0 right-0 flex w-80 max-w-[90vw] flex-col overflow-y-auto border-l border-border bg-card shadow-lg" aria-label="Properties">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-4 py-2">
+              <span className="text-sm font-semibold">{sel.length === 1 ? (sel[0].name ?? 'Properties') : sel.length > 1 ? `${sel.length} selected` : 'Site'}</span>
+              <button type="button" onClick={close} aria-label="Close the properties" className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {body}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
 

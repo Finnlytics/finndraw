@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
-  type SiteBrief, SITE_PRESETS, briefProblems, deriveWms, generateSite, normaliseBrief, ofType, runFootprint, validateSchema, validateWmsExport,
+  type SiteBrief, SITE_PRESETS, briefProblems, deriveWms, elementTopMm, generateSite, normaliseBrief, ofType, runFootprint, validateSchema, validateWmsExport,
 } from './index';
 
 const lib = loadLibrary('components');
@@ -133,5 +133,13 @@ describe('laying out a site from a brief', () => {
     expect(() => generateSite({ kind: 'warehouse', clearHeightMm: 1000 }, lib)).toThrow(/clearHeightMm/);
     expect(normaliseBrief({ kind: 'warehouse', temperatureZones: [{ zone: 'chilled', share: 3 }, { zone: 'ambient', share: 1 }] }).temperatureZones)
       .toEqual([{ zone: 'chilled', share: 0.75 }, { zone: 'ambient', share: 0.25 }]);
+  });
+
+  it('gives each element its height, for framing it in 3D', () => {
+    const g = generateSite(SITE_PRESETS[0].brief, lib);
+    const run = ofType(g.layout, 'racking_run')[0];
+    expect(elementTopMm(g.layout, run)).toBe(run.uprightHeightMm);
+    expect(elementTopMm(g.layout, ofType(g.layout, 'building')[0])).toBe(11000);
+    expect(elementTopMm(g.layout, ofType(g.layout, 'zone')[0])).toBe(0);
   });
 });

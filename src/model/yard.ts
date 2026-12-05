@@ -3,7 +3,7 @@
  * other things they could hit, the clear apron in front of each dock door against the design
  * vehicle, and trailer bays against the vehicle's size.
  */
-import type { Collector } from './checks';
+import { type Collector, count } from './checks';
 import { type ComponentLibrary, findComponent, vehicleFrom } from './components';
 import { buildingEdge, columnFootprints, doorPlace, ofType, outlines, rowCells, stripQuads } from './geometry';
 import { FIGURES, type Figure } from './standards';
@@ -248,7 +248,7 @@ function sweptChecks(layout: Layout, c: Collector) {
   const reversing = paths.filter((p) => reverses(p)).length;
   c.summary('yard.swept', 'Swept paths', paths.length,
     paths.length
-      ? `${paths.length} swept paths, driven with the corners rounded to each vehicle's tightest turn, against buildings, walls, columns, kerbs, parking and trailer bays (not the bay a path starts or ends in), gate posts and equipment.${reversing ? ` ${reversing} of them reverse: the trailer's line follows from the back of the vehicle exactly, the tractor's is an approximation, so confirm a reversing manoeuvre with swept path software` : ''}`
+      ? `${count(paths.length, 'swept path')}, driven with the corners rounded to each vehicle's tightest turn, against buildings, walls, columns, kerbs, parking and trailer bays (not the bay a path starts or ends in), gate posts and equipment.${reversing ? ` ${reversing} of them reverse: the trailer's line follows from the back of the vehicle exactly, the tractor's is an approximation, so confirm a reversing manoeuvre with swept path software` : ''}`
       : 'No swept paths (draw one with the Swept path tool, S)');
 }
 
@@ -447,7 +447,7 @@ function apronChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
     !docks.length ? 'No dock doors in outside walls'
       : !region ? 'Not checked: the site has no region, so there\'s no figure or design vehicle (set the region under Site)'
         : !v ? 'Not checked: no design vehicle'
-          : `${looked} dock doors: the clear depth straight out from each, across its width, to the nearest building, wall, kerb, parking, trailer bay (not ones starting at the dock), gate post, equipment or the site boundary, against the ${v.name ?? v.id}. Up to ${metres(APRON_LOOK_MM)} is measured. ${arrivals.length ? `${new Set(arrivals.map((x) => x.door.id)).size} of them have a reversing swept path onto them, which a short apron is judged against` : 'A reversing swept path onto a door (S, then R where it stops) shows whether a short apron works for that approach'}`,
+          : `${count(looked, 'dock door')}: the clear depth straight out from each, across its width, to the nearest building, wall, kerb, parking, trailer bay (not ones starting at the dock), gate post, equipment or the site boundary, against the ${v.name ?? v.id}. Up to ${metres(APRON_LOOK_MM)} is measured. ${arrivals.length ? `${new Set(arrivals.map((x) => x.door.id)).size} of them have a reversing swept path onto them, which a short apron is judged against` : 'A reversing swept path onto a door (S, then R where it stops) shows whether a short apron works for that approach'}`,
     fig ?? (region === 'na' ? FIGURES.apronNa : region ? FIGURES.apronEu : null));
 }
 
@@ -480,7 +480,7 @@ function bayChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
   c.summary('yard.bays', 'Trailer bays for the vehicle', v && region ? rows.length : 0,
     !rows.length ? 'No trailer bays or HGV parking'
       : !region || !v ? 'Not checked: the site has no region, so there\'s no figure or design vehicle'
-        : `${rows.length} rows of trailer bays and HGV parking against the ${v.name ?? v.id}: the trailer's length for bays for dropped trailers, the whole vehicle for bays with tractors and HGV parking, and the regional bay width`,
+        : `${count(rows.length, 'row')} of trailer bays and HGV parking against the ${v.name ?? v.id}: the trailer's length for bays for dropped trailers, the whole vehicle for bays with tractors and HGV parking, and the regional bay width`,
     fig);
 }
 

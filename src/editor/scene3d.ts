@@ -10,7 +10,7 @@ import { type Material, type ModelPlacement, type Solid, sceneModels, sceneSolid
 import type { CadPath, CadUnderlay, Layout, Underlay } from '@/model/types';
 import type { HeatSlice } from '@/model/results';
 import { underlayCentre, underlaySize } from '@/model/underlay';
-import { elementPoints } from '@/model/geometry';
+import { elementPoints, elementTopMm } from '@/model/geometry';
 import { bounds } from '@/model/vec2';
 import { OrbitCamera, type V3 } from './camera';
 import { modelUrl } from './library';
@@ -95,7 +95,7 @@ export class Scene3D {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
-    this.renderer.domElement.className = 'block h-full w-full outline-none';
+    this.renderer.domElement.className = 'block h-full w-full touch-none outline-none';
     this.camera.up.set(0, 0, 1);
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial());
     this.marker = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.9 }));
@@ -424,12 +424,14 @@ export class Scene3D {
     this.scene.add(this.grid);
   }
 
+  /** Frame the layout, or the elements given, from where the camera is looking: their plan extent and their height. */
   frame(layout: Layout, ids?: string[]) {
     const els = ids?.length ? layout.elements.filter((e) => ids.includes(e.id)) : layout.elements;
     const b = bounds(els.flatMap((e) => elementPoints(layout, e)));
     if (!b) return;
-    const r = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1]) / 2;
-    this.cam.frame([(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, 0], Math.max(r, 3000), this.width / Math.max(this.height, 1));
+    const top = Math.max(0, ...els.map((e) => elementTopMm(layout, e)));
+    const r = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], top) / 2;
+    this.cam.frame([(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, top / 2], Math.max(r, ids?.length ? 1500 : 3000), this.width / Math.max(this.height, 1));
     this.render();
   }
 
@@ -501,8 +503,27 @@ export class Scene3D {
       }
       this.render();
     }, { passive: false });
+    // Fingers on a touch screen: one orbits (or moves what's selected, or taps to select), two pinch to zoom and pan.
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch: { d: number; mx: number; my: number } | null = null;
+    const twoFingers = () => {
+      const [a, b] = [...touches.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    };
     el.addEventListener('pointerdown', (e) => {
       el.focus();
+      try { el.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer tracks */ }
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2) {
+          // A second finger ends whatever the first was doing: a move it started is kept.
+          if (this.drag?.mode === 'move' && this.drag.moved) { this.hooks?.end(); this.setMarker(null); }
+          this.drag = null;
+          pinch = twoFingers();
+          return;
+        }
+        if (touches.size > 2) return;
+      }
       const pan = e.button === 1 || e.button === 2 || e.shiftKey;
       this.drag = { mode: pan ? 'pan' : 'orbit', x: e.clientX, y: e.clientY, moved: false };
       // Pressing on a selected element and dragging moves it.
@@ -511,13 +532,26 @@ export class Scene3D {
         const hit = this.pick(x, y);
         if (hit && this.hooks.canDrag(hit.id)) this.drag = { ...this.drag, mode: 'move', id: hit.id, grab: hit.point };
       }
-      el.setPointerCapture(e.pointerId);
     });
     el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinch && touches.size === 2) {
+          const now = twoFingers();
+          const r = el.getBoundingClientRect();
+          const anchor = this.groundAt(now.mx - r.left, now.my - r.top);
+          if (now.d > 0 && pinch.d > 0) this.cam.zoom(pinch.d / now.d, anchor);
+          const { right, up } = this.axes();
+          this.cam.pan(now.mx - pinch.mx, now.my - pinch.my, right, up, this.height);
+          pinch = now;
+          this.render();
+          return;
+        }
+      }
       const d = this.drag;
       if (!d) return;
       const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
-      if (!d.moved && Math.hypot(dx, dy) < 4) return;
+      if (!d.moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 8 : 4)) return;
       if (d.mode === 'move' && this.hooks && d.grab) {
         if (!d.moved) this.hooks.start(d.id!, d.grab, this.pxPerMm(d.grab));
         d.moved = true;
@@ -536,20 +570,30 @@ export class Scene3D {
       }
       this.render();
     });
-    el.addEventListener('pointerup', (e) => {
+    const release = (e: PointerEvent) => {
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      if (e.pointerType === 'touch') {
+        touches.delete(e.pointerId);
+        if (pinch) {
+          // Lifting one of two fingers ends the pinch; nothing else happens until all are up.
+          if (touches.size < 2) pinch = null;
+          return;
+        }
+      }
       const d = this.drag;
       this.drag = null;
-      el.releasePointerCapture(e.pointerId);
       if (d?.mode === 'move' && d.moved) {
         this.hooks?.end();
         this.setMarker(null);
         return;
       }
-      if (d && !d.moved && e.button === 0) {
+      if (e.type === 'pointerup' && d && !d.moved && e.button === 0) {
         const { x, y } = xy(e);
         this.onPick(this.pick(x, y)?.id ?? null, e.shiftKey);
       }
-    });
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 }

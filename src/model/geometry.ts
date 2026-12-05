@@ -281,6 +281,19 @@ export function runBase(layout: Layout, run: RackingRun): number {
   return findElement(layout, run.mezzanineId, 'mezzanine')?.deckHeightMm ?? 0;
 }
 
+/** How high an element reaches above the floor, for framing it in 3D. 0 for what lies on the floor. */
+export function elementTopMm(layout: Layout, el: Element): number {
+  switch (el.type) {
+    case 'racking_run': return runBase(layout, el) + Math.max(el.uprightHeightMm, el.levels[el.levels.length - 1]?.heightMm ?? 0);
+    case 'mezzanine': return el.deckHeightMm + 1100;
+    case 'conveyor': return Math.max(el.heightMm, el.endHeightMm ?? 0);
+    case 'door': return (el.sillHeightMm ?? 0) + el.heightMm;
+    case 'building': case 'wall': case 'column': case 'column_grid': case 'equipment': return el.heightMm;
+    case 'area': return el.heightMm ?? 0;
+    default: return 0;
+  }
+}
+
 /** The deck of a mezzanine on the plan, anticlockwise from its front left corner. */
 export const mezzanineDeck = (m: Extract<Element, { type: 'mezzanine' }>): Point[] => rectCorners(m.position, m.rotationDeg, 0, 0, m.widthMm, m.depthMm);
 

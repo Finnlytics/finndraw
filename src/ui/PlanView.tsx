@@ -14,8 +14,10 @@ import { add, area, centroid, edges, rectCorners, rotate, scale, sub } from '@/m
 import { cn } from '@/lib/utils';
 import type { Editor } from '@/editor/editor';
 import { gridStep } from '@/editor/snap';
-import { type LineTone, type Overlay, type PtrEvt, vertices } from '@/editor/tools';
+import { type LineTone, type Overlay, type PtrEvt, pickElement, vertices } from '@/editor/tools';
 import { useEditor } from './useEditor';
+import { FrameButton } from './FrameButton';
+import { FloatingToolOptions } from './Sidebar';
 
 /** Classes per zone type. Written out in full so Tailwind finds them. */
 const ZONE_CLASS: Record<ZoneType, { fill: string; stroke: string; text: string }> = {
@@ -697,9 +699,35 @@ export function PlanView() {
     return () => el.removeEventListener('wheel', onWheel);
   }, [ed]);
 
+  // Fingers on a touch screen: one draws, selects and moves as the mouse does, or pans when it starts on empty
+  // floor with the select tool; two pinch to zoom and pan.
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; mx: number; my: number } | null>(null);
+  const panStart = useRef<{ x: number; y: number } | null>(null);
+  const twoFingers = () => {
+    const [a, b] = [...touches.current.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     svg.current!.focus();
-    svg.current!.setPointerCapture(e.pointerId);
+    try { svg.current!.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer tracks */ }
+    if (e.pointerType === 'touch') {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size === 2) {
+        // A second finger stops what the first started.
+        pan.current = null;
+        ed.tool.cancel();
+        pinch.current = twoFingers();
+        return;
+      }
+      if (touches.current.size > 2) return;
+      if (ed.toolName === 'select' && !pickElement(ed, evt(e).p, 12)) {
+        pan.current = { x: e.clientX, y: e.clientY };
+        panStart.current = { x: e.clientX, y: e.clientY };
+        return;
+      }
+    }
     if (e.button === 1 || e.button === 2) {
       e.preventDefault();
       pan.current = { x: e.clientX, y: e.clientY };
@@ -708,6 +736,25 @@ export function PlanView() {
     if (e.button === 0) ed.tool.onDown(evt(e));
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch' && touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch.current && touches.current.size === 2) {
+        const now = twoFingers();
+        const r = svg.current!.getBoundingClientRect();
+        const x = now.mx - r.left, y = now.my - r.top;
+        const c = { cx: ed.plan.center[0], cy: ed.plan.center[1], z: ed.plan.zoom, w: r.width, h: r.height };
+        // Keep the point between the fingers under them as they spread and move.
+        const anchor = toWorld(c, pinch.current.mx - r.left, pinch.current.my - r.top);
+        const z = Math.max(0.0005, Math.min(2, ed.plan.zoom * (pinch.current.d > 0 ? now.d / pinch.current.d : 1)));
+        ed.plan.zoom = z;
+        ed.plan.center = [anchor[0] - (x - r.width / 2) / z, anchor[1] + (y - r.height / 2) / z];
+        pinch.current = now;
+        ed.planMoved();
+        ed.emit();
+        return;
+      }
+      if (pinch.current) return;
+    }
     if (pan.current) {
       const dx = e.clientX - pan.current.x, dy = e.clientY - pan.current.y;
       pan.current = { x: e.clientX, y: e.clientY };
@@ -721,11 +768,24 @@ export function PlanView() {
     ed.tool.onMove(ev);
   };
   const onPointerUp = (e: React.PointerEvent) => {
-    svg.current!.releasePointerCapture(e.pointerId);
+    if (svg.current!.hasPointerCapture(e.pointerId)) svg.current!.releasePointerCapture(e.pointerId);
+    if (e.pointerType === 'touch') {
+      touches.current.delete(e.pointerId);
+      if (pinch.current) {
+        if (!touches.current.size) pinch.current = null;
+        return;
+      }
+    }
     if (pan.current) {
+      const st = panStart.current;
+      const tap = e.pointerType === 'touch' && e.type === 'pointerup' && !!st && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 8;
       pan.current = null;
+      panStart.current = null;
+      // A tap on empty floor with the select tool clears the selection, as a click does.
+      if (tap && ed.toolName === 'select') { ed.tool.onDown(evt(e)); ed.tool.onUp(evt(e)); }
       return;
     }
+    if (e.type === 'pointercancel') return void ed.tool.cancel();
     if (e.button === 0) ed.tool.onUp(evt(e));
   };
 
@@ -757,10 +817,11 @@ export function PlanView() {
         tabIndex={0}
         width={size.w}
         height={size.h}
-        className={cn('block select-none outline-none', cursor)}
+        className={cn('block touch-none select-none outline-none', cursor)}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         onPointerLeave={() => { ed.cursor = null; ed.setHover(null); }}
         onDoubleClick={(e) => ed.tool.onDouble(evt(e))}
         onContextMenu={(e) => e.preventDefault()}
@@ -788,6 +849,8 @@ export function PlanView() {
       )}
       <ScaleBar zoom={cam.z} />
       <HeatLegend />
+      {ed.layout.elements.length > 0 && <FrameButton />}
+      <FloatingToolOptions />
       {!ed.layout.elements.length && ed.toolName === 'select' && !ed.restoring && <EmptyHint />}
     </div>
   );
@@ -817,11 +880,11 @@ function EmptyHint() {
     ...SAMPLES.map((x) => ({ icon: SAMPLE_ICONS[x.id], title: x.title, text: x.text, run: () => void ed.loadSample(x.id) })),
   ];
   return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-      <div className="pointer-events-auto w-full max-w-lg rounded-lg border border-border bg-card/95 p-5 text-sm text-card-foreground shadow-lg">
+    <div className="@container pointer-events-none absolute inset-0 flex items-center justify-center overflow-y-auto p-3 @sm:p-6">
+      <div className="pointer-events-auto my-auto w-full max-w-lg rounded-lg border border-border bg-card/95 p-4 text-sm text-card-foreground shadow-lg @sm:p-5">
         <p className="font-semibold">Start a site</p>
         <p className="mb-3 text-muted-foreground">Draw a logistics site and FinnDraw works out the bins, aisles and docks FinnWMS needs. Start from:</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 @md:grid-cols-2">
           {items.map((it) => {
             const Icon = it.icon;
             return (

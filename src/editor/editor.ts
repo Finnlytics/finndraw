@@ -147,8 +147,12 @@ export class Editor {
   /** The part of the site the plan was last framed on, kept while only its size changes (see frame.ts). */
   private planFrame: PlanFrame | null = null;
   private planSized = false;
-  /** Asks the 3D view to frame the layout. */
+  /** Asks the 3D view to frame the layout, or the elements in frame3dIds when there are any. */
   frame3d = 0;
+  frame3dIds: string[] = [];
+  /** On a narrow screen the tools and the properties open as drawers over the views. */
+  toolsOpen = false;
+  propsOpen = false;
   /** A move being dragged in the 3D view. */
   drag3d: MoveDrag | null = null;
 
@@ -838,7 +842,19 @@ export class Editor {
       this.planFrame = { center: [20000, 15000], w: 50000, h: 40000 };
     }
     Object.assign(this.plan, fitFrame(this.planFrame, this.plan.width, this.plan.height));
+    this.frame3dIds = selectionOnly ? [...this.selection] : [];
     this.frame3d++;
+    this.emit();
+  }
+
+  /** Frame the selection when there is one, else everything: the Frame button in each view. */
+  frame() {
+    this.zoomExtents(this.selection.length > 0);
+  }
+
+  setDrawer(which: 'tools' | 'props', open: boolean) {
+    if (which === 'tools') this.toolsOpen = open;
+    else this.propsOpen = open;
     this.emit();
   }
 
@@ -1198,6 +1214,11 @@ export class Editor {
       return;
     }
 
+    if (e.key === 'Escape' && (this.toolsOpen || this.propsOpen)) {
+      this.toolsOpen = this.propsOpen = false;
+      this.emit();
+      return;
+    }
     if (e.key === 'Escape' && this.drag3d) {
       this.drag3d.cancel();
       this.drag3d = null;

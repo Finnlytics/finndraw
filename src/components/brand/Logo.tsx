@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils';
 interface LogoProps {
   size?: 'sm' | 'md';
   className?: string;
+  /** Classes for the wordmark, such as hiding it on a narrow screen. */
+  wordClassName?: string;
 }
 
 const SIZES = {
@@ -14,7 +16,7 @@ const SIZES = {
  * FinnDraw's lockup, in the same style as the logistics frontend's logo: a primary-coloured
  * mark and the wordmark with the product name in the primary colour.
  */
-export function Logo({ size = 'md', className }: LogoProps) {
+export function Logo({ size = 'md', className, wordClassName }: LogoProps) {
   const dims = SIZES[size];
   return (
     <span className={cn('inline-flex items-center gap-2.5 font-bold tracking-tight', className)}>
@@ -24,7 +26,7 @@ export function Logo({ size = 'md', className }: LogoProps) {
           <path d="M7 21v-8h10v8M7 17h10" />
         </svg>
       </span>
-      <span className={cn(dims.text, 'leading-none text-foreground')}>
+      <span className={cn(dims.text, 'leading-none text-foreground', wordClassName)}>
         Finn<span className="text-primary">Draw</span>
       </span>
     </span>

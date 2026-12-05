@@ -4,6 +4,7 @@ import type { Editor } from '@/editor/editor';
 import { findElement } from '@/model/geometry';
 import { heatSlices } from '@/model/results';
 import { useEditor } from './useEditor';
+import { FrameButton } from './FrameButton';
 import { useThemeVersion } from './useTheme';
 
 /** What the 3D view draws besides the layout: pictures from this session, and the heat map at each logger height. */
@@ -66,14 +67,16 @@ export function View3D() {
   }, [ed, ed.rev, ed.showLoads, selection, ed.hoverId, theme, ed.heat]);
 
   useEffect(() => {
-    if (ed.frame3d) scene.current?.frame(ed.layout, ed.selection);
+    if (ed.frame3d) scene.current?.frame(ed.layout, ed.frame3dIds);
   }, [ed, ed.frame3d]);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-canvas" aria-label="3D view">
       <div ref={host} className="absolute inset-0" />
-      <div className="pointer-events-none absolute bottom-3 left-3 text-[11px] text-muted-foreground">
-        Drag to orbit · Drag a selected element to move it · Shift or right drag to pan · Scroll or pinch to zoom · F to frame
+      {ed.layout.elements.length > 0 && <FrameButton />}
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 truncate text-[11px] text-muted-foreground">
+        <span className="hidden sm:inline">Drag to orbit · Drag a selected element to move it · Shift or right drag to pan · Scroll or pinch to zoom · F to frame</span>
+        <span className="sm:hidden">One finger orbits · Two pinch and pan · Tap to select</span>
       </div>
     </div>
   );

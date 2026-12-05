@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   AlignJustify, BrickWall, Car, ChevronDown, ChevronRight, DoorOpen, Fence, Grid2x2, LandPlot, Layers, type LucideIcon,
-  Layers2, MousePointer2, MoveHorizontal, Package, Route, Spline, SquareDashed, SquareRoundCorner, Truck, Warehouse, Waypoints,
+  Layers2, MousePointer2, MoveHorizontal, Package, PanelLeftOpen, Route, Spline, SquareDashed, SquareRoundCorner, Truck, Warehouse, Waypoints, X,
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -45,43 +45,100 @@ const SECTIONS: { title: string; items: ToolItem[] }[] = [
   ] },
 ];
 
-export function Sidebar() {
+/** The tools, as a list with names and keys, or as a column of icons for the narrow rail. */
+function ToolList({ compact = false }: { compact?: boolean }) {
   const ed = useEditor();
   return (
-    <aside className="hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-border bg-card md:flex" aria-label="Tools and site">
-      <nav className="space-y-5 px-3 py-4">
-        {SECTIONS.map((section) => (
-          <div key={section.title}>
-            <div className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{section.title}</div>
-            <ul className="space-y-0.5">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                const active = ed.toolName === item.tool;
-                return (
-                  <li key={item.tool}>
-                    <button
-                      type="button"
-                      onClick={() => ed.setTool(item.tool)}
-                      aria-pressed={active}
-                      className={cn(
-                        'flex w-full items-center gap-3 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                        active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
-                      )}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span className="flex-1 text-left">{item.label}</span>
-                      <kbd className="font-mono text-[10px] text-muted-foreground">{item.key}</kbd>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </nav>
-      <ToolOptions />
-      <Outliner />
-    </aside>
+    <nav className={compact ? 'flex flex-col items-center gap-3 py-2' : 'space-y-5 px-3 py-4'} aria-label="Tools">
+      {SECTIONS.map((section) => (
+        <div key={section.title} className={compact ? 'flex flex-col items-center gap-0.5 border-t border-border pt-2 first:border-t-0 first:pt-0' : undefined}>
+          {!compact && <div className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{section.title}</div>}
+          <ul className={compact ? 'flex flex-col items-center gap-0.5' : 'space-y-0.5'}>
+            {section.items.map((item) => {
+              const Icon = item.icon;
+              const active = ed.toolName === item.tool;
+              return (
+                <li key={item.tool}>
+                  <button
+                    type="button"
+                    onClick={() => ed.setTool(item.tool)}
+                    aria-pressed={active}
+                    aria-label={compact ? `${item.label} (${item.key})` : undefined}
+                    title={compact ? `${item.label} (${item.key})` : undefined}
+                    className={cn(
+                      'flex items-center rounded-md text-sm font-medium transition-colors',
+                      compact ? 'h-10 w-10 justify-center' : 'w-full gap-3 px-3 py-1.5',
+                      active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {!compact && <span className="flex-1 text-left">{item.label}</span>}
+                    {!compact && <kbd className="font-mono text-[10px] text-muted-foreground">{item.key}</kbd>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * The tools, their options and the site's elements. On a wide screen it's a panel on the left; on a tablet it's a
+ * rail of tool icons, with everything in a drawer; on a phone it's only the drawer, opened from the header.
+ */
+export function Sidebar() {
+  const ed = useEditor();
+  const close = () => ed.setDrawer('tools', false);
+  return (
+    <>
+      <aside className="hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-border bg-card xl:flex" aria-label="Tools and site">
+        <ToolList />
+        <ToolOptions />
+        <Outliner />
+      </aside>
+      <aside className="hidden w-14 shrink-0 flex-col items-center overflow-y-auto border-r border-border bg-card py-2 md:flex xl:hidden" aria-label="Tools">
+        <button
+          type="button"
+          onClick={() => ed.setDrawer('tools', true)}
+          title="Tools, their options and the site's elements"
+          aria-label="Open the tools panel"
+          className="mb-1 flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+        >
+          <PanelLeftOpen className="h-4 w-4" />
+        </button>
+        <ToolList compact />
+      </aside>
+      {ed.toolsOpen && (
+        <div className="fixed inset-0 z-40 xl:hidden">
+          <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px]" onClick={close} aria-hidden />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-border bg-card shadow-lg" aria-label="Tools and site">
+            <div className="flex items-center justify-between border-b border-border px-4 py-2">
+              <span className="text-sm font-semibold">Tools</span>
+              <button type="button" onClick={close} aria-label="Close the tools panel" className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ToolList />
+            <ToolOptions />
+            <Outliner />
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The active tool's options over the plan, for the tablet layout where the tools are a rail of icons. */
+export function FloatingToolOptions() {
+  const ed = useEditor();
+  if (ed.toolsOpen) return null;
+  return (
+    <div className="pointer-events-auto absolute left-3 top-3 z-10 hidden w-64 max-w-[calc(100%-8rem)] md:block xl:hidden">
+      <ToolOptions floating />
+    </div>
   );
 }
 
@@ -99,7 +156,7 @@ function OptionSelect({ label, value, options, onChange }: { label: string; valu
   );
 }
 
-function ToolOptions() {
+function ToolOptions({ floating = false }: { floating?: boolean }) {
   const ed = useEditor();
   const o = ed.options;
   const lib = ed.library;
@@ -178,7 +235,7 @@ function ToolOptions() {
   }
   if (!body) return null;
   return (
-    <div className="mx-3 mb-4 space-y-3 rounded-lg border border-border p-3">
+    <div className={cn('space-y-3 rounded-lg border border-border p-3', floating ? 'bg-card/95 shadow-md' : 'mx-3 mb-4')}>
       <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Options</div>
       {body}
     </div>
