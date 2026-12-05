@@ -984,4 +984,10 @@ export interface Dimension extends Base {
   text?: string;
   /** The element the dimension was made for, when made automatically. */
   forId?: string;
+  /**
+   * For an automatic dimension, what of its element it measures, so it follows the element when
+   * that's resized: `bays`, `length` or `depth` for a racking run; `width` or `length` for an aisle;
+   * `width`, `depth`, `edge:N` or `doors:N` (N from 0) for a building.
+   */
+  measures?: string;
 }

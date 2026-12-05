@@ -11,7 +11,7 @@ import { layoutText, layoutWithoutExtras } from '@/model/serialise';
 import { finnWmsFileName, readLayoutFile } from '@/model/finnwms';
 import { cornerPoints, elementPoints, findElement, movingTogether, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
-import { addAutoDimensions, addElement, createLayout, duplicateElements, removeElement, touch, updateElement } from '@/model/ops';
+import { addAutoDimensions, addElement, createLayout, duplicateElements, followDimensions, removeElement, touch, updateElement } from '@/model/ops';
 import type { GeneratedSite } from '@/model/generate';
 import { newId } from '@/model/ids';
 import { decodeShare } from '@/model/share';
@@ -435,6 +435,7 @@ export class Editor {
     }
     this.pushUndo();
     const out = fn();
+    followDimensions(this.layout);
     touch(this.layout);
     this.selection = this.selection.filter((id) => this.element(id));
     this.markDirty();
@@ -456,8 +457,9 @@ export class Editor {
     this.dragging = true;
   }
 
-  /** Show a change in progress without a new undo step. */
+  /** Show a change in progress without a new undo step. Automatic dimensions follow what they measure as it goes. */
   live() {
+    followDimensions(this.layout);
     this.changed();
   }
 
@@ -1005,6 +1007,7 @@ export class Editor {
     this.keptKey = null;
     this.layout = rest as unknown as Layout;
     this.fileName = fileName;
+    this.comparing = null;
     this.selection = [];
     this.undoStack = [];
     this.redoStack = [];
@@ -1215,6 +1218,17 @@ export class Editor {
     const when = r.applied.appliedAt ? ` on ${new Date(r.applied.appliedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
     this.flash(`Opened version ${r.applied.version ?? '?'} of ${name} as FinnWMS keeps it (applied${when}). It has no pictures or readings: save it as a new file`);
     return true;
+  }
+
+  /**
+   * An earlier file the plan is compared with: what was added, removed, moved, resized or otherwise
+   * changed since, coloured on the plan. Drawing only; it goes when another site is opened.
+   */
+  comparing: { layout: Layout; fileName: string } | null = null;
+
+  setComparing(c: { layout: Layout; fileName: string } | null) {
+    this.comparing = c;
+    this.emit();
   }
 
   /** The drawings dialogs: printing a sheet, the bill of materials, and comparing with a saved file. */

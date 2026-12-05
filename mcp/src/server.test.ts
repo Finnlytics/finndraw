@@ -70,7 +70,10 @@ describe('MCP server', () => {
     await call('update_element', { path: 'b.finndraw.json', id: run.added.id, changes: { bays: 5 } });
     await call('add_revision', { path: 'b.finndraw.json', number: 'B', by: 'DF', description: 'Run lengthened' });
     const c = await call('compare_layouts', { before: 'a.finndraw.json', after: 'b.finndraw.json' });
-    expect(c.counts).toMatchObject({ resized: 1, added: 0, removed: 0 });
+    // The run, and its bays and length dimensions, which follow it.
+    expect(c.counts).toMatchObject({ resized: 3, added: 0, removed: 0 });
+    const dims = await call('list_elements', { path: 'b.finndraw.json', type: 'dimension' });
+    expect(JSON.stringify(dims)).toContain('"valuesMm":[2700,2700,2700,2700,2700]');
     expect(c.site).toEqual(['revision B added']);
     expect(c.summary).toContain('bays 3 to 5');
     expect(await call('describe_format')).toContain('bill_of_materials');

@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
   CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_TYPES, SORTER_TYPES, rackingPreset,
-  type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, validateLayout, deriveWms, findComponent, findElement, mappingStudyInput,
+  type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, followDimensions, validateLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
@@ -134,11 +134,14 @@ Yard
 
 Drawings for contractors and suppliers
 - dimension: { dimensionType aligned|linear|running, points (two or more plan points), offsetMm, axis x|y, text,
-  forId }. Aligned measures along the line from the first point to the last, linear along plan x or y (axis), running
+  forId, measures }. Aligned measures along the line from the first point to the last, linear along plan x or y (axis), running
   from the first point to each of the others. Aligned and linear with more than two points are a chain, one figure
   between each pair. The dimension line stands offsetMm from the first point, square to the direction measured:
-  positive to the left looking along it, negative to the right. Points are plan points: moving what they measure
-  doesn't move them, but the editor moves a dimension with the element named in forId. Drawing only: the checks,
+  positive to the left looking along it, negative to the right. Points are plan points. A dimension drawn by hand
+  stays where it is; an automatic one (forId, the element it was made for, and measures, what of it: bays, length
+  or depth for a run, width or length for an aisle, width, depth, edge:N or doors:N for a building) moves with its
+  element and follows it when it's resized, reshaped or turned, here as in the editor, keeping its offsetMm and
+  text. One that no longer applies (a run's bay chain past 30 bays) goes. Drawing only: the checks,
   the 3D view and FinnWMS leave dimensions out. add_dimension adds one; auto_dimensions makes the usual ones for a
   racking run (bays, length, depth), an aisle (clear width between the racking faces, length) or a building
   (overall width and depth, every edge of an outline that isn't a rectangle, dock door centres running along each
@@ -158,7 +161,10 @@ Drawings for contractors and suppliers
   orientation, scale (100 for 1:100, 0 to fit at a standard scale), colour, drawingNumber, drawnBy, hiddenTypes,
   center, legend }. Printing is in the editor (Drawings, then Print or save as PDF).
 - compare_layouts lists what changed between two layout files, matched on element ids: added, removed, moved
-  (with how far), resized (with the sizes) and otherwise changed, and the site's own changes.
+  (with how far), resized (with the sizes) and otherwise changed, and the site's own changes. In the editor the same
+  comparison can be coloured on the plan (Drawings, Compare with a saved file, Show on the plan).
+- A change through these tools that would leave the layout with an error it didn't have (an id that isn't there, a
+  door on an edge the building hasn't got, a schema break) is refused and the file is left as it was.
 
 Temperature mapping
 - mapping_study: loggers for a zone (zoneId), each { id, label like L03-2, position, heightMm, purpose }, with
@@ -282,6 +288,8 @@ export function createServer(o: ServerOptions = {}): McpServer {
     const errors = (l: Layout) => validateLayout(l).filter((i) => i.level === 'error').map((i) => i.message);
     const before = new Set(errors(layout));
     const result = fn(layout);
+    // Automatic dimensions follow what they measure, as in the editor.
+    followDimensions(layout);
     const added = errors(layout).filter((m) => !before.has(m));
     if (added.length) throw new Error(`Not saved, the change would leave the layout with errors:\n${added.map((m) => `- ${m}`).join('\n')}`);
     files.write(path, layout);
@@ -950,7 +958,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       offsetMm: z.number().optional().describe('How far the dimension line stands from the first point, square to the direction measured: positive to the left looking along it, negative to the right. Default 1000'),
       axis: z.enum(['x', 'y']).optional().describe('For linear: x measures across the plan (east), y up it (north). Default the larger'),
       text: z.string().optional().describe('Shown instead of the figure, for a single dimension'),
-      forId: z.string().optional().describe('The element it dimensions, so the editor moves it with that element'),
+      forId: z.string().optional().describe('The element it dimensions, so the editor moves it with that element. Use auto_dimensions for dimensions that also follow an element when it is resized'),
       name: z.string().optional(),
     },
   }, wrap(({ path, ...rest }) => {

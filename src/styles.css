@@ -105,6 +105,11 @@
     --fd-kerb: 30 10% 78%;
     --fd-swept: 280 70% 66%;
     --fd-dimension: 210 30% 82%;
+    --fd-diff-added: 142 65% 50%;
+    --fd-diff-removed: 0 80% 64%;
+    --fd-diff-moved: 210 90% 64%;
+    --fd-diff-resized: 38 95% 55%;
+    --fd-diff-changed: 280 70% 72%;
   }
 
   [data-theme='light'] {
@@ -189,6 +194,11 @@
     --fd-kerb: 30 8% 42%;
     --fd-swept: 280 60% 50%;
     --fd-dimension: 222 40% 18%;
+    --fd-diff-added: 142 70% 30%;
+    --fd-diff-removed: 0 72% 45%;
+    --fd-diff-moved: 215 85% 45%;
+    --fd-diff-resized: 30 95% 36%;
+    --fd-diff-changed: 280 55% 45%;
   }
 
   /* Black and white sheets: every drawing colour a grey, so a plan reads the same on a mono printer. */
@@ -306,6 +316,11 @@
   --color-cad: hsl(var(--fd-cad));
   --color-kerb: hsl(var(--fd-kerb));
   --color-swept: hsl(var(--fd-swept));
+  --color-diff-added: hsl(var(--fd-diff-added));
+  --color-diff-removed: hsl(var(--fd-diff-removed));
+  --color-diff-moved: hsl(var(--fd-diff-moved));
+  --color-diff-resized: hsl(var(--fd-diff-resized));
+  --color-diff-changed: hsl(var(--fd-diff-changed));
   --color-dimension: hsl(var(--fd-dimension));
   --color-zone-ambient: hsl(var(--fd-zone-ambient));
   --color-zone-chilled: hsl(var(--fd-zone-chilled));

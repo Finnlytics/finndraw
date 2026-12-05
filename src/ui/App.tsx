@@ -134,7 +134,7 @@ function ViewButtons() {
   return (
     <>
       <button type="button" className={cn(iconButton, 'hidden sm:inline-flex', ed.showLoads && 'text-primary')} onClick={() => ed.setShowLoads(!ed.showLoads)} title="Show pallets and loads in 3D (L)" aria-pressed={ed.showLoads} aria-label="Show loads"><Boxes className="h-4 w-4" /></button>
-      <button type="button" className="inline-flex h-9 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted/40 hover:text-foreground" onClick={() => ed.setUnits(ed.units === 'metric' ? 'imperial' : 'metric')} title="Units">
+      <button type="button" className="inline-flex h-9 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted/40 hover:text-foreground" onClick={() => ed.setUnits(ed.units === 'metric' ? 'imperial' : 'metric')} title="Units" aria-label={ed.units === 'metric' ? 'Units: millimetres. Switch to feet and inches' : 'Units: feet and inches. Switch to millimetres'}>
         {ed.units === 'metric' ? 'mm' : 'ft-in'}
       </button>
       <button type="button" className={cn(iconButton, 'hidden sm:inline-flex')} onClick={() => ed.setHelp(true)} title="Keys and mouse (?)" aria-label="Keys and mouse"><Keyboard className="h-4 w-4" /></button>

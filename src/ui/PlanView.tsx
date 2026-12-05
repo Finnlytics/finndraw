@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Check, Cross, FolderOpen, ImagePlus, LayoutGrid, Snowflake, SquarePen, Warehouse, X } from 'lucide-react';
 import { SAMPLES, type SampleId } from '@/editor/samples';
 import { heatGrid, heatPoints, heatScale } from '@/model/results';
+import { type ChangeKind, compareLayouts, comparisonMarks } from '@/model/compare';
 import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, sorterDestinations, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
 import { cadCorners } from '@/model/cad';
@@ -345,6 +346,74 @@ function useHeat(ed: Editor) {
 }
 
 /** The heat map over the study's zone, in plan millimetres. Cells of one colour in a row are drawn as one. */
+/** The colour of each kind of change when a comparison is on the plan. */
+export const DIFF_CLASS: Record<ChangeKind, { stroke: string; fill: string; swatch: string }> = {
+  added: { stroke: 'stroke-diff-added', fill: 'fill-diff-added/15', swatch: 'bg-diff-added' },
+  removed: { stroke: 'stroke-diff-removed', fill: 'fill-diff-removed/10', swatch: 'bg-diff-removed' },
+  moved: { stroke: 'stroke-diff-moved', fill: 'fill-diff-moved/15', swatch: 'bg-diff-moved' },
+  resized: { stroke: 'stroke-diff-resized', fill: 'fill-diff-resized/15', swatch: 'bg-diff-resized' },
+  changed: { stroke: 'stroke-diff-changed', fill: 'fill-diff-changed/10', swatch: 'bg-diff-changed' },
+};
+export const DIFF_TITLES: Record<ChangeKind, string> = { added: 'Added', removed: 'Removed', moved: 'Moved or turned', resized: 'Resized or reshaped', changed: 'Otherwise changed' };
+
+/** The comparison with an earlier file, worked out once per change to the layout. */
+function useComparison(ed: Editor) {
+  const c = ed.comparing;
+  return useMemo(() => {
+    if (!c) return null;
+    const result = compareLayouts(c.layout, ed.layout, ed.units);
+    return { result, marks: comparisonMarks(c.layout, ed.layout, result) };
+  }, [c, ed.layout, ed.rev, ed.units]);
+}
+
+/**
+ * A comparison on the plan: what was removed drawn dashed where it was, what was added, moved,
+ * resized or changed outlined where it is now in its colour, with its old place dashed behind it.
+ */
+function CompareLayer({ ed }: { ed: Editor }) {
+  const cmp = useComparison(ed);
+  if (!cmp) return null;
+  const path = (polys: Point[][]) => polys.map((p) => `M${p.map((q) => `${q[0]},${q[1]}`).join('L')}Z`).join('');
+  return (
+    <g className="pointer-events-none">
+      {cmp.marks.map((m) => {
+        const c = DIFF_CLASS[m.kind];
+        return (
+          <g key={m.id}>
+            {m.was.length > 0 && <path d={path(m.was)} className={cn(c.stroke, m.kind === 'removed' ? c.fill : 'fill-none')} strokeWidth={1.5} strokeDasharray="5 4" {...NS} />}
+            {m.now.length > 0 && <path d={path(m.now)} className={cn(c.stroke, c.fill)} strokeWidth={2.5} {...NS} />}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** What the colours of a comparison on the plan mean, with the file compared with. */
+function CompareLegend() {
+  const ed = useEditor();
+  const cmp = useComparison(ed);
+  if (!cmp || !ed.comparing) return null;
+  const kinds = (Object.keys(DIFF_TITLES) as ChangeKind[]);
+  return (
+    <div className="pointer-events-auto absolute bottom-12 left-3 max-w-[min(30rem,calc(100%-1.5rem))] rounded-md border border-border bg-card/95 p-2 text-[11px] text-card-foreground shadow-md" role="region" aria-label="Comparison on the plan">
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <span className="truncate font-medium">Compared with {ed.comparing.fileName}</span>
+        <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => ed.setComparing(null)} aria-label="Stop showing the comparison">Hide</button>
+      </div>
+      <ul className="flex flex-wrap gap-x-3 gap-y-0.5">
+        {kinds.map((k) => (
+          <li key={k} className="flex items-center gap-1.5">
+            <span className={cn('inline-block h-2.5 w-2.5 rounded-sm', DIFF_CLASS[k].swatch)} aria-hidden />
+            <span className="tabular-nums">{cmp.result.counts[k]}</span> {DIFF_TITLES[k].toLowerCase()}
+          </li>
+        ))}
+      </ul>
+      {!cmp.marks.length && <p className="mt-1 text-muted-foreground">No differences on the plan.</p>}
+    </div>
+  );
+}
+
 function HeatLayer({ ed }: { ed: Editor }) {
   const heat = useHeat(ed);
   if (!heat?.zone || !heat.points.length) return null;
@@ -876,6 +945,7 @@ export function PlanView() {
           <UnderlayLayer ed={ed} rev={ed.rev} selection={ed.selection.join(',')} />
           <ElementsLayer layout={ed.layout} rev={ed.rev} selection={ed.selection.join(',')} hover={ed.hoverId} />
           <HeatLayer ed={ed} />
+          <CompareLayer ed={ed} />
         </g>
         <HeatLabels ed={ed} cam={cam} />
         <Labels layout={ed.layout} cam={cam} heatStudy={ed.heat?.studyId} />
@@ -893,6 +963,7 @@ export function PlanView() {
       )}
       <ScaleBar zoom={cam.z} />
       <HeatLegend />
+      <CompareLegend />
       {ed.layout.elements.length > 0 && <FrameButton />}
       <FloatingToolOptions />
       <TouchFinish />

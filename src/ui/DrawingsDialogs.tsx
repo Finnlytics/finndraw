@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, Download, FolderOpen } from 'lucide-react';
+import { Copy, Download, Eye, FolderOpen } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -139,6 +139,11 @@ export function CompareDialog() {
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {(Object.keys(KIND_TITLES) as ChangeKind[]).map((k) => <Badge key={k} variant={result.counts[k] ? KIND_BADGE[k] : 'muted'}>{result.counts[k]} {KIND_TITLES[k].toLowerCase()}</Badge>)}
               <Button size="sm" variant="outline" className="ml-auto" onClick={() => void copy()}><Copy />{copied ? 'Copied' : 'Copy the list'}</Button>
+              {!after && before && (
+                <Button size="sm" onClick={() => { ed.setComparing(before); ed.setDrawings(null); }} title="Colour what changed on the plan: added, removed, moved, resized and otherwise changed">
+                  <Eye />Show on the plan
+                </Button>
+              )}
             </div>
             {before && before.layout.id !== now.id && (
               <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">These look like different designs (their layout ids differ), so most elements will show as removed and added. Compare saved versions of the same design.</p>

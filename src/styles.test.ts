@@ -33,7 +33,7 @@ export function contrast(a: [number, number, number], b: [number, number, number
 
 const ZONES = ['ambient', 'chilled', 'frozen', 'quarantine', 'returns', 'unknown', 'restricted', 'staging', 'crossdock', 'hazardous', 'pick', 'bulk', 'receiving', 'packing', 'dispatch'].map((z) => `zone-${z}`);
 /** Drawn as lines or solid shapes on the plan. */
-const LINES = ['wall', 'column', 'rack-upright', 'rack-beam', 'door-dock', 'door-roller', 'door-personnel', 'leveller', 'aisle', 'gate', 'select', 'snap-endpoint', 'snap-midpoint', 'snap-edge', 'axis-x', 'axis-y', 'guide', 'logger', 'equipment', 'conveyor', 'mezzanine', 'area', 'kerb', 'swept', 'dimension', ...ZONES];
+const LINES = ['wall', 'column', 'rack-upright', 'rack-beam', 'door-dock', 'door-roller', 'door-personnel', 'leveller', 'aisle', 'gate', 'select', 'snap-endpoint', 'snap-midpoint', 'snap-edge', 'axis-x', 'axis-y', 'guide', 'logger', 'equipment', 'conveyor', 'mezzanine', 'area', 'kerb', 'swept', 'dimension', 'diff-added', 'diff-removed', 'diff-moved', 'diff-resized', 'diff-changed', ...ZONES];
 /** Used for labels on the plan. */
 const TEXT = ['aisle', 'area', 'mezzanine', 'logger', 'dimension', ...ZONES];
 

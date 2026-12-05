@@ -315,6 +315,12 @@ class SelectTool extends Tool {
     const s = this.snap(e, d.from, new Set([d.id]));
     const orig = JSON.parse(d.orig) as Element;
     this.ed.layout.elements = this.ed.layout.elements.map((el) => (el.id === d.id ? orig : el));
+    // An automatic dimension whose point is dragged by hand is the person's own from then on, so
+    // it no longer follows its element (dragging the middle of its line only moves the line).
+    if (orig.type === 'dimension' && d.index < orig.points.length) {
+      delete orig.forId;
+      delete orig.measures;
+    }
     vertices(orig)[d.index].set(tidyPoint(s.p));
     this.drawSnap(o, s, d.from, d.from ? this.ed.fmt(dist(d.from, s.p)) : '');
     this.ed.overlay = o;

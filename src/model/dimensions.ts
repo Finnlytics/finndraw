@@ -106,8 +106,8 @@ export const AUTO_MAX_BAYS = 30;
 
 type DimInput = ElementInput & { type: 'dimension'; dimensionType: Dimension['dimensionType']; points: Point[]; offsetMm: number };
 
-const dim = (forId: string, name: string, dimensionType: Dimension['dimensionType'], points: Point[], offsetMm: number, axis?: 'x' | 'y'): DimInput =>
-  ({ type: 'dimension', name, dimensionType, points, offsetMm, ...(axis ? { axis } : {}), forId });
+const dim = (forId: string, measures: string, name: string, dimensionType: Dimension['dimensionType'], points: Point[], offsetMm: number, axis?: 'x' | 'y'): DimInput =>
+  ({ type: 'dimension', name, dimensionType, points, offsetMm, ...(axis ? { axis } : {}), forId, measures });
 
 /**
  * Dimensions for a racking run: its bays chained along the front (the overall length only past AUTO_MAX_BAYS bays),
@@ -123,13 +123,13 @@ export function runDimensions(layout: Layout, id: string): DimInput[] {
   // Along the front, which faces local -y: the right of the direction of the run, so negative offsets.
   let off = -AUTO_OFFSET_MM;
   if (run.bays > 1 && run.bays <= AUTO_MAX_BAYS) {
-    out.push(dim(run.id, `${run.name ?? 'Run'} bays`, 'aligned', Array.from({ length: run.bays + 1 }, (_, b) => w(b * run.bayWidthMm, 0)), off));
+    out.push(dim(run.id, 'bays', `${run.name ?? 'Run'} bays`, 'aligned', Array.from({ length: run.bays + 1 }, (_, b) => w(b * run.bayWidthMm, 0)), off));
     off -= AUTO_STEP_MM;
   }
-  out.push(dim(run.id, `${run.name ?? 'Run'} length`, 'aligned', [w(0, 0), w(L, 0)], off));
+  out.push(dim(run.id, 'length', `${run.name ?? 'Run'} length`, 'aligned', [w(0, 0), w(L, 0)], off));
   // Across the left end, from the front to the back: the left of that line is outside the run.
   const ys = [0, ...rackRows(run).flatMap((r) => [r.y0, r.y1])].filter((y, i, a) => a.indexOf(y) === i).sort((a, b) => a - b);
-  out.push(dim(run.id, `${run.name ?? 'Run'} depth`, 'aligned', ys.map((y) => w(0, y)), AUTO_OFFSET_MM));
+  out.push(dim(run.id, 'depth', `${run.name ?? 'Run'} depth`, 'aligned', ys.map((y) => w(0, y)), AUTO_OFFSET_MM));
   return out;
 }
 
@@ -160,9 +160,9 @@ export function aisleDimensions(layout: Layout, id: string): DimInput[] {
   const a = face(-1), b = face(1);
   const len = dist(aisle.start, aisle.end);
   return [
-    dim(aisle.id, `Aisle ${aisle.code} width`, 'aligned', [a, b], 0),
+    dim(aisle.id, 'width', `Aisle ${aisle.code} width`, 'aligned', [a, b], 0),
     // Along the centreline; to its left by a quarter of the width, so it clears the width's figure.
-    dim(aisle.id, `Aisle ${aisle.code} length`, 'aligned', [aisle.start, aisle.end], len > 0 ? aisle.widthMm / 4 : 0),
+    dim(aisle.id, 'length', `Aisle ${aisle.code} length`, 'aligned', [aisle.start, aisle.end], len > 0 ? aisle.widthMm / 4 : 0),
   ];
 }
 
@@ -190,7 +190,7 @@ export function buildingDimensions(layout: Layout, id: string): DimInput[] {
     // Outside is against the inward normal; the left of the edge's direction is perp(dir).
     const outside = dot(perp(e.dir), e.inward) < 0 ? 1 : -1;
     // Clear of the door numbers on the plan, which stand AUTO_OFFSET_MM out.
-    out.push(dim(bld.id, `${name} doors, face ${i + 1}`, 'running', [e.a, ...on], outside * (AUTO_OFFSET_MM + AUTO_STEP_MM)));
+    out.push(dim(bld.id, `doors:${i}`, `${name} doors, face ${i + 1}`, 'running', [e.a, ...on], outside * (AUTO_OFFSET_MM + AUTO_STEP_MM)));
     faces.add(i);
   }
   const rect = bld.outline.length === 4 && bld.outline.every((p) => (Math.abs(p[0] - b.min[0]) < 1 || Math.abs(p[0] - b.max[0]) < 1) && (Math.abs(p[1] - b.min[1]) < 1 || Math.abs(p[1] - b.max[1]) < 1));
@@ -199,14 +199,14 @@ export function buildingDimensions(layout: Layout, id: string): DimInput[] {
       const e = buildingEdge(bld, i);
       if (!e || e.length < 1) continue;
       const outside = dot(perp(e.dir), e.inward) < 0 ? 1 : -1;
-      out.push(dim(bld.id, `${name} edge ${i + 1}`, 'aligned', [e.a, e.b], outside * (faces.has(i) ? AUTO_OFFSET_MM + 4 * AUTO_STEP_MM : AUTO_OFFSET_MM)));
+      out.push(dim(bld.id, `edge:${i}`, `${name} edge ${i + 1}`, 'aligned', [e.a, e.b], outside * (faces.has(i) ? AUTO_OFFSET_MM + 4 * AUTO_STEP_MM : AUTO_OFFSET_MM)));
     }
   }
   // The overall sizes, beyond the rest.
   // Beyond any running dimensions of the doors, whose figures are written across their line.
   const far = AUTO_OFFSET_MM + AUTO_STEP_MM * (rect ? 1 : 2) + (faces.size ? 4 * AUTO_STEP_MM : 0);
-  out.push(dim(bld.id, `${name} width`, 'linear', [b.min, [b.max[0], b.min[1]]], -far, 'x'));
-  out.push(dim(bld.id, `${name} depth`, 'linear', [b.min, [b.min[0], b.max[1]]], far, 'y'));
+  out.push(dim(bld.id, 'width', `${name} width`, 'linear', [b.min, [b.max[0], b.min[1]]], -far, 'x'));
+  out.push(dim(bld.id, 'depth', `${name} depth`, 'linear', [b.min, [b.min[0], b.max[1]]], far, 'y'));
   return out;
 }
 
@@ -221,6 +221,22 @@ export function autoDimensions(layout: Layout, id: string): DimInput[] {
   if (el.type === 'aisle') return aisleDimensions(layout, id);
   if (el.type === 'building') return buildingDimensions(layout, id);
   return [];
+}
+
+/**
+ * What of its element an automatic dimension measures. Files from before `measures` was written say
+ * it only in the dimension's name ("R01 length", "Building edge 3", "Building doors, face 2").
+ */
+export function dimensionMeasures(d: Pick<Dimension, 'measures' | 'name' | 'forId'>): string | undefined {
+  if (d.measures) return d.measures;
+  if (!d.forId || !d.name) return undefined;
+  const n = d.name;
+  let m = n.match(/ doors, face (\d+)$/);
+  if (m) return `doors:${+m[1] - 1}`;
+  m = n.match(/ edge (\d+)$/);
+  if (m) return `edge:${+m[1] - 1}`;
+  m = n.match(/ (bays|length|depth|width)$/);
+  return m?.[1];
 }
 
 /** Dimensions made automatically for an element, which a fresh set replaces. */

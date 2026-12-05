@@ -2505,6 +2505,7 @@
       "type": "dimension",
       "name": "Main building doors, face 1",
       "forId": "bld_main",
+      "measures": "doors:0",
       "id": "dim_main_1"
     },
     {
@@ -2524,6 +2525,7 @@
       "name": "Main building width",
       "axis": "x",
       "forId": "bld_main",
+      "measures": "width",
       "id": "dim_main_2"
     },
     {
@@ -2543,6 +2545,7 @@
       "name": "Main building depth",
       "axis": "y",
       "forId": "bld_main",
+      "measures": "depth",
       "id": "dim_main_3"
     },
     {
@@ -2593,6 +2596,7 @@
       "type": "dimension",
       "name": "CHL run 1 bays",
       "forId": "rk_chl_1",
+      "measures": "bays",
       "id": "dim_chl_1_1"
     },
     {
@@ -2611,6 +2615,7 @@
       "type": "dimension",
       "name": "CHL run 1 length",
       "forId": "rk_chl_1",
+      "measures": "length",
       "id": "dim_chl_1_2"
     },
     {
@@ -2637,6 +2642,7 @@
       "type": "dimension",
       "name": "CHL run 1 depth",
       "forId": "rk_chl_1",
+      "measures": "depth",
       "id": "dim_chl_1_3"
     },
     {
@@ -2655,6 +2661,7 @@
       "type": "dimension",
       "name": "Aisle 01 width",
       "forId": "ais_chl_01",
+      "measures": "width",
       "id": "dim_chl_01_1"
     },
     {
@@ -2673,13 +2680,14 @@
       "type": "dimension",
       "name": "Aisle 01 length",
       "forId": "ais_chl_01",
+      "measures": "length",
       "id": "dim_chl_01_2"
     }
   ],
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T22:54:46.733Z"
+    "updatedAt": "2026-12-05T22:59:20.994Z"
   },
   "sheets": [
     {

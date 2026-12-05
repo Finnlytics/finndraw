@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { loadLibrary } from '../mcp/src/library';
 import { snapTargets } from '../src/editor/snap';
 import {
-  billOfMaterials, checkLayout, compareLayouts, deriveWms, layoutText, readLayoutFile, sceneSolids, validateWmsExport,
+  addAutoDimensions, billOfMaterials, checkLayout, compareLayouts, deriveWms, followDimensions, layoutText, readLayoutFile, sceneSolids, validateWmsExport,
 } from '../src/model';
 import type { Layout } from '../src/model';
 
@@ -45,6 +45,11 @@ const bom = time(() => billOfMaterials(layout));
 const snap = time(() => snapTargets(layout, lib));
 const copy = JSON.parse(text) as Layout;
 const compare = time(() => compareLayouts(copy, layout));
+// Following runs on every change and every frame of a drag, so time it with everything dimensioned.
+const dimensioned = JSON.parse(text) as Layout;
+for (const e of [...dimensioned.elements]) if (['racking_run', 'aisle', 'building'].includes(e.type)) addAutoDimensions(dimensioned, e.id);
+const follow = time(() => followDimensions(dimensioned));
+const dims = dimensioned.elements.filter((e) => e.type === 'dimension' && e.forId).length;
 
 const rows: [string, number, string][] = [
   ['Open (parse and check the schema)', open.ms, `${layout.elements.length} elements, ${(text.length / 1024).toFixed(0)} kB`],
@@ -56,6 +61,7 @@ const rows: [string, number, string][] = [
   ['Bill of materials', bom.ms, `${bom.out.lines.length} lines`],
   ['Snap targets', snap.ms, ''],
   ['Compare with a copy', compare.ms, ''],
+  ['Dimensions following their elements', follow.ms, `every run, aisle and building dimensioned: ${dims} dimensions`],
 ];
 console.log(file);
 for (const [name, ms, note] of rows) console.log(`${name.padEnd(40)} ${ms.toFixed(1).padStart(8)} ms  ${note}`);

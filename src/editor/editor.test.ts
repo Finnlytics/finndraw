@@ -172,3 +172,32 @@ describe('the 3D scene', () => {
     expect(spy).toHaveBeenCalled();
   });
 });
+
+describe('dimensions in the editor', () => {
+  it('follow a run made longer in its properties, as one undo step', () => {
+    const e = new Editor();
+    const run = e.commit(() => addElement(e.layout, { type: 'racking_run', position: [0, 0], rotationDeg: 0, bays: 3, bayWidthMm: 2700 }, e.library));
+    e.autoDimension(run.id);
+    const length = () => e.layout.elements.find((x) => x.type === 'dimension' && x.measures === 'length') as { points: number[][] };
+    e.update(run.id, { bays: 4 });
+    expect(length().points[1][0]).toBe(10800);
+    e.undo();
+    expect(length().points[1][0]).toBe(8100);
+  });
+
+  it('stop following once a point of one is dragged by hand', () => {
+    const e = new Editor();
+    const run = e.commit(() => addElement(e.layout, { type: 'racking_run', position: [0, 0], rotationDeg: 0, bays: 3, bayWidthMm: 2700 }, e.library));
+    e.autoDimension(run.id);
+    const length = e.layout.elements.find((x) => x.type === 'dimension' && x.measures === 'length')!;
+    e.select(length.id);
+    e.plan.zoom = 0.05;
+    e.tool.onDown(at([8100, 0], 100));
+    e.tool.onMove(at([9000, 0], 200));
+    e.tool.onUp(at([9000, 0], 200));
+    const after = e.element(length.id) as { forId?: string; points: number[][] };
+    expect(after.forId).toBeUndefined();
+    e.update(run.id, { bays: 5 });
+    expect((e.element(length.id) as { points: number[][] }).points[1][0]).toBe(9000);
+  });
+});

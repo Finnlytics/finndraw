@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Layout, type Point, addElement, compareLayouts, comparisonText, createLayout, removeElement, translateElement, updateElement } from './index';
+import { type Layout, type Point, addElement, compareLayouts, comparisonMarks, comparisonText, createLayout, removeElement, translateElement, updateElement } from './index';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
@@ -66,5 +66,37 @@ describe('comparing two layouts', () => {
     b.site.region = 'uk';
     b.revisions = [{ number: 'B', date: '2026-12-05', description: 'Run 1 lengthened' }];
     expect(compareLayouts(a, b).site).toEqual(['name Rev A to Rev B', 'site region none to uk', 'revision B added']);
+  });
+});
+
+describe('a comparison on the plan', () => {
+  it('marks each change with one colour, where it is now and where it was', () => {
+    const a = site();
+    const b = JSON.parse(JSON.stringify(a)) as Layout;
+    removeElement(b, 'e');
+    addElement(b, { type: 'column', id: 'col', position: [30000, 20000] });
+    translateElement(b, b.elements.find((x) => x.id === 'r1')!, [0, 2000]);
+    updateElement(b, 'r2', { bays: 12 });
+    updateElement(b, 'z', { name: 'Chilled store' });
+    const marks = comparisonMarks(a, b, compareLayouts(a, b));
+    const of = (id: string) => marks.find((m) => m.id === id)!;
+    expect(of('e')).toMatchObject({ kind: 'removed', now: [] });
+    expect(of('e').was.length).toBeGreaterThan(0);
+    expect(of('col')).toMatchObject({ kind: 'added', was: [] });
+    expect(of('r1').kind).toBe('moved');
+    expect(of('r1').was[0][0][1] + 2000).toBeCloseTo(of('r1').now[0][0][1]);
+    expect(of('r2').kind).toBe('resized');
+    expect(of('z')).toMatchObject({ kind: 'changed', was: [] });
+    expect(marks.find((m) => m.id === 'bld')).toBeUndefined();
+  });
+});
+
+describe('what comparing leaves out', () => {
+  it('doesn\'t count a dimension gaining measures, which older files get when their dimensions follow', () => {
+    const a = site();
+    addElement(a, { type: 'dimension', id: 'dm', dimensionType: 'aligned', points: [[0, 0], [1000, 0]], offsetMm: 500, forId: 'r1', name: 'Run 1 length' });
+    const b = JSON.parse(JSON.stringify(a)) as Layout;
+    (b.elements.find((e) => e.id === 'dm') as { measures?: string }).measures = 'length';
+    expect(compareLayouts(a, b).changes).toEqual([]);
   });
 });

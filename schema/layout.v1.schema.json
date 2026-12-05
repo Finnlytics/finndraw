@@ -2925,6 +2925,10 @@
         "forId": {
           "type": "string",
           "description": "The element the dimension was made for, when made automatically."
+        },
+        "measures": {
+          "type": "string",
+          "description": "For an automatic dimension, what of its element it measures, so it follows the element when that's resized: bays, length or depth for a racking run; width or length for an aisle; width, depth, edge:N or doors:N (N from 0) for a building."
         }
       }
     }

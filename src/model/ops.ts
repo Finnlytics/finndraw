@@ -4,11 +4,11 @@
  */
 import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, pickLightFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from './components';
 import { rackingPreset } from './defaults';
-import { autoDimensions } from './dimensions';
+import { autoDimensions, dimensionMeasures } from './dimensions';
 import { clampDoorOffset, doorEdge, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
 import {
-  DEFAULT_ADDRESS_PATTERN, type Door, type Element, type ElementType, LAYOUT_FORMAT, LAYOUT_VERSION, type Layout, type Leveller,
+  DEFAULT_ADDRESS_PATTERN, type Dimension, type Door, type Element, type ElementType, LAYOUT_FORMAT, LAYOUT_VERSION, type Layout, type Leveller,
   type RackingRun, type RackingType,
 } from './types';
 
@@ -293,6 +293,52 @@ export function addAutoDimensions(layout: Layout, id: string): Element[] {
   if (!fresh.length) return [];
   layout.elements = layout.elements.filter((e) => !(e.type === 'dimension' && e.forId === id));
   return fresh.map((d) => addElement(layout, d));
+}
+
+/**
+ * Bring automatic dimensions up to date with what they measure, after it's been resized, reshaped or
+ * turned: each takes its element's fresh points, keeping the offset and text the person gave it. One
+ * that no longer applies (a run's bay chain once it's past AUTO_MAX_BAYS, a face's door centres once
+ * it has one door) goes. Dimensions drawn by hand, and automatic ones whose points were dragged by
+ * hand (they lose forId), are left alone. Returns whether anything changed.
+ */
+export function followDimensions(layout: Layout, ids?: Iterable<string>): boolean {
+  const dims = ofType(layout, 'dimension').filter((d) => d.forId);
+  if (!dims.length) return false;
+  const want = ids ? new Set(ids) : null;
+  const byElement = new Map<string, Dimension[]>();
+  for (const d of dims) if (!want || want.has(d.forId!)) byElement.set(d.forId!, [...(byElement.get(d.forId!) ?? []), d]);
+  let changed = false;
+  const gone = new Set<string>();
+  for (const [id, mine] of byElement) {
+    if (!layout.elements.some((e) => e.id === id)) continue;
+    const fresh = new Map(autoDimensions(layout, id).map((f) => [f.measures as string, f as unknown as Dimension]));
+    for (const d of mine) {
+      const key = dimensionMeasures(d);
+      if (!key) continue;
+      const f = fresh.get(key);
+      if (!f) {
+        gone.add(d.id);
+        continue;
+      }
+      const same = d.points.length === f.points.length && d.points.every((p, i) => Math.abs(p[0] - f.points[i][0]) < 0.05 && Math.abs(p[1] - f.points[i][1]) < 0.05)
+        && d.dimensionType === f.dimensionType && d.axis === f.axis && d.name === f.name && d.measures === key;
+      if (same) continue;
+      d.points = f.points;
+      d.dimensionType = f.dimensionType;
+      if (f.axis) d.axis = f.axis;
+      else delete d.axis;
+      d.name = f.name;
+      d.measures = key;
+      changed = true;
+    }
+  }
+  if (gone.size) {
+    layout.elements = layout.elements.filter((e) => !gone.has(e.id));
+    changed = true;
+  }
+  if (changed) touch(layout);
+  return changed;
 }
 
 /** Racking runs, for code that wants them typed. */

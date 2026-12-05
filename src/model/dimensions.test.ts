@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Dimension, type Layout, type Point, addAutoDimensions, addElement, autoDimensions, checkLayout, createLayout, deriveWms, dimensionGeometry,
-  dimensionText, dimensionValues, extensionLines, outlines, removeElement, sceneSolids, translateElement, validateSchema,
+  dimensionText, dimensionValues, extensionLines, followDimensions, outlines, removeElement, sceneSolids, translateElement, updateElement, validateSchema,
 } from './index';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -141,5 +141,85 @@ describe('automatic dimensions', () => {
     expect(outlines(l, d)).toHaveLength(1);
     translateElement(l, d, [100, 200]);
     expect(d.points).toEqual([[100, 200], [5100, 200]]);
+  });
+});
+
+describe('automatic dimensions following what they measure', () => {
+  const site = () => {
+    const l = createLayout();
+    addElement(l, { type: 'building', id: 'b', outline: rect(0, 0, 40000, 30000) });
+    addElement(l, { type: 'racking_run', id: 'r', name: 'R1', position: [2000, 2000], rotationDeg: 0, bays: 3, bayWidthMm: 2700 });
+    addAutoDimensions(l, 'r');
+    addAutoDimensions(l, 'b');
+    return l;
+  };
+  const byMeasure = (l: Layout, forId: string, m: string) => l.elements.find((e) => e.type === 'dimension' && e.forId === forId && e.measures === m) as Dimension;
+
+  it('records what each one measures', () => {
+    const l = site();
+    expect(autoDimensions(l, 'r').map((d) => d.measures)).toEqual(['bays', 'length', 'depth']);
+    expect(autoDimensions(l, 'b').map((d) => d.measures)).toEqual(['width', 'depth']);
+  });
+
+  it('a run made longer takes its bays and length with it, and keeps an offset the person changed', () => {
+    const l = site();
+    byMeasure(l, 'r', 'length').offsetMm = -4500;
+    byMeasure(l, 'r', 'length').text = 'about 8 m';
+    updateElement(l, 'r', { bays: 5 });
+    expect(followDimensions(l)).toBe(true);
+    expect(dimensionValues(byMeasure(l, 'r', 'bays'))).toEqual([2700, 2700, 2700, 2700, 2700]);
+    expect(dimensionValues(byMeasure(l, 'r', 'length'))).toEqual([13500]);
+    expect(byMeasure(l, 'r', 'length').offsetMm).toBe(-4500);
+    expect(byMeasure(l, 'r', 'length').text).toBe('about 8 m');
+    // Nothing more to do the second time.
+    expect(followDimensions(l)).toBe(false);
+  });
+
+  it('drops a run\'s bay chain once it is too long to chain, and turns with the run', () => {
+    const l = site();
+    updateElement(l, 'r', { bays: 40 });
+    followDimensions(l);
+    expect(byMeasure(l, 'r', 'bays')).toBeUndefined();
+    expect(dimensionValues(byMeasure(l, 'r', 'length'))).toEqual([108000]);
+    updateElement(l, 'r', { rotationDeg: 90 });
+    followDimensions(l);
+    const g = dimensionGeometry(byMeasure(l, 'r', 'length'))!;
+    expect(g.dir[0]).toBeCloseTo(0);
+    expect(g.dir[1]).toBeCloseTo(1);
+  });
+
+  it('a building reshaped takes its overall sizes with it, and its door centres follow the doors', () => {
+    const l = site();
+    addElement(l, { type: 'door', id: 'd1', buildingId: 'b', edge: 0, offsetMm: 5000 });
+    addElement(l, { type: 'door', id: 'd2', buildingId: 'b', edge: 0, offsetMm: 10000 });
+    addAutoDimensions(l, 'b');
+    updateElement(l, 'b', { outline: rect(0, 0, 50000, 30000) });
+    updateElement(l, 'd2', { offsetMm: 14000 });
+    followDimensions(l);
+    expect(dimensionValues(byMeasure(l, 'b', 'width'))).toEqual([50000]);
+    expect(dimensionValues(byMeasure(l, 'b', 'doors:0'))).toEqual([5000, 14000]);
+    // One door left on the face: its running dimension has nothing to run along, so it goes.
+    removeElement(l, 'd2');
+    followDimensions(l);
+    expect(byMeasure(l, 'b', 'doors:0')).toBeUndefined();
+  });
+
+  it('follows in a file from before measures was written, going by the dimension\'s name', () => {
+    const l = site();
+    for (const e of l.elements) if (e.type === 'dimension') delete e.measures;
+    updateElement(l, 'r', { bays: 4 });
+    followDimensions(l);
+    const length = l.elements.find((e) => e.type === 'dimension' && e.name === 'R1 length') as Dimension;
+    expect(dimensionValues(length)).toEqual([10800]);
+    expect(length.measures).toBe('length');
+  });
+
+  it('leaves dimensions drawn by hand alone', () => {
+    const l = site();
+    addElement(l, { type: 'dimension', id: 'mine', dimensionType: 'aligned', points: [[2000, 2000], [10100, 2000]], offsetMm: -3000 });
+    updateElement(l, 'r', { bays: 6 });
+    followDimensions(l);
+    expect((l.elements.find((e) => e.id === 'mine') as Dimension).points).toEqual([[2000, 2000], [10100, 2000]]);
+    expect(validateSchema(l)).toEqual([]);
   });
 });

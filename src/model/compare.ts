@@ -42,8 +42,8 @@ const SIZE_FIELDS = new Set([
   'spacingYMm', 'diameterMm', 'deckHeightMm', 'endHeightMm', 'stairs', 'mmPerPx', 'mmPerUnit',
 ]);
 
-/** Fields that say nothing about the design. */
-const IGNORED = new Set(['id', 'type']);
+/** Fields that say nothing about the design. `measures` is bookkeeping an older file gains when its dimensions follow. */
+const IGNORED = new Set(['id', 'type', 'measures']);
 
 const label = (el: Element): string => {
   const r = el as unknown as Record<string, unknown>;
@@ -170,6 +170,35 @@ export function compareLayouts(before: Layout, after: Layout, units: Units = 'me
   const rank: Record<ChangeKind, number> = { removed: 0, added: 1, moved: 2, resized: 3, changed: 4 };
   changes.sort((x, y) => rank[x.kinds[0]] - rank[y.kinds[0]] || x.type.localeCompare(y.type) || x.name.localeCompare(y.name));
   return { changes, site, counts };
+}
+
+/** One change as the plan shows it: the element's outline now, and where it was before, in one colour for the change. */
+export interface ComparisonMark {
+  id: string;
+  /** Removed, added, resized (or reshaped), moved (or turned), or otherwise changed: the first that applies. */
+  kind: ChangeKind;
+  /** Its outlines in the later layout; none when it was removed. */
+  now: Point[][];
+  /** Its outlines in the earlier layout, when it was removed, moved or resized. */
+  was: Point[][];
+}
+
+const MARK_ORDER: ChangeKind[] = ['removed', 'added', 'resized', 'moved', 'changed'];
+
+/** What to draw on the plan for a comparison: each changed element where it is now and where it was. */
+export function comparisonMarks(before: Layout, after: Layout, c: LayoutComparison): ComparisonMark[] {
+  const was = new Map(before.elements.map((e) => [e.id, e]));
+  const now = new Map(after.elements.map((e) => [e.id, e]));
+  return c.changes.map((ch) => {
+    const kind = MARK_ORDER.find((k) => ch.kinds.includes(k))!;
+    const a = was.get(ch.id), b = now.get(ch.id);
+    return {
+      id: ch.id,
+      kind,
+      now: b ? outlines(after, b) : [],
+      was: a && kind !== 'added' && kind !== 'changed' ? outlines(before, a) : [],
+    };
+  });
 }
 
 /** The comparison as a few lines of plain text, for the MCP server and a copy to paste. */
