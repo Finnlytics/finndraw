@@ -34,8 +34,8 @@ Hosting or any other static host as it is. Nothing else is needed to host it.
 
 There are two samples on the File menu:
 
-- **The cold chain sample**, a small made-up cold chain warehouse with dock doors (with shelters and wheel restraints), chilled and
-  ambient stores behind cold room panels, a quarantine cage, an unknown goods area, selective
+- **The cold chain sample**, a small made-up cold chain warehouse with dock doors (with shelters
+  and wheel restraints), chilled and ambient stores behind cold room panels, a quarantine cage, an unknown goods area, selective
   racking, a pick area with shelving, packing benches under an office mezzanine, a charging area, a
   temperature mapping study of the chilled store and a yard.
 - **The Sawley RDC sample**, a large grocery regional distribution centre based on a real one near
