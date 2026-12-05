@@ -69,7 +69,7 @@ export function DimensionMarks({ dims, cam, units, selected, hover, size = 11 }:
                 const p: Point = [at[0] + out[0] * 4 * u, at[1] + out[1] * 4 * u];
                 return (
                   <text key={i} x={p[0]} y={p[1]} transform={`rotate(${across} ${p[0]} ${p[1]})`} textAnchor={flip ? 'end' : 'start'} dominantBaseline="middle"
-                    className={cn(fill, 'stroke-canvas/80 font-sans')} fontSize={size} paintOrder="stroke" strokeWidth={3 * u}>{text}</text>
+                    className={cn(fill, 'stroke-canvas font-sans')} fontSize={size} paintOrder="stroke" strokeWidth={3 * u}>{text}</text>
                 );
               }
               // Along the line, a figure that's wider than its part of the line is left off (unless it's the only one).
@@ -78,12 +78,12 @@ export function DimensionMarks({ dims, cam, units, selected, hover, size = 11 }:
               const p: Point = [at[0] + out[0] * 7 * u, at[1] + out[1] * 7 * u];
               return (
                 <text key={i} x={p[0]} y={p[1]} transform={`rotate(${angle} ${p[0]} ${p[1]})`} textAnchor="middle" dominantBaseline="middle"
-                  className={cn(fill, 'stroke-canvas/80 font-sans')} fontSize={size} paintOrder="stroke" strokeWidth={3 * u}>{text}</text>
+                  className={cn(fill, 'stroke-canvas font-sans')} fontSize={size} paintOrder="stroke" strokeWidth={3 * u}>{text}</text>
               );
             })}
             {showText && running && (() => {
               const p: Point = [feet[0][0] + out[0] * 4 * u, feet[0][1] + out[1] * 4 * u];
-              return <text x={p[0]} y={p[1]} transform={`rotate(${across} ${p[0]} ${p[1]})`} textAnchor={flip ? 'end' : 'start'} dominantBaseline="middle" className={cn(fill, 'stroke-canvas/80 font-sans')} fontSize={size} paintOrder="stroke" strokeWidth={3 * u}>0</text>;
+              return <text x={p[0]} y={p[1]} transform={`rotate(${across} ${p[0]} ${p[1]})`} textAnchor={flip ? 'end' : 'start'} dominantBaseline="middle" className={cn(fill, 'stroke-canvas font-sans')} fontSize={size} paintOrder="stroke" strokeWidth={3 * u}>0</text>;
             })()}
           </g>
         );

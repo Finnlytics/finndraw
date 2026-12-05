@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useState } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -7,11 +7,15 @@ import { cn } from '@/lib/utils';
 import { editLength, parseLength } from '@/model/units';
 import { useEditor } from './useEditor';
 
+/** The id of the row's label, so a text box in the row is named by it for screen readers. */
+const RowLabel = createContext<string | undefined>(undefined);
+
 export function Row({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+  const id = useId();
   return (
     <div className="grid grid-cols-[7.5rem_1fr] items-center gap-2" title={hint}>
-      <span className="truncate text-xs text-muted-foreground">{label}</span>
-      <div className="min-w-0">{children}</div>
+      <span id={id} className="truncate text-xs text-muted-foreground">{label}</span>
+      <div className="min-w-0"><RowLabel.Provider value={id}>{children}</RowLabel.Provider></div>
     </div>
   );
 }
@@ -20,6 +24,7 @@ export function Row({ label, children, hint }: { label: string; children: React.
 function CommitInput({ value, onCommit, className, ...rest }: { value: string; onCommit: (v: string) => boolean | void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   const [text, setText] = useState(value);
   const [bad, setBad] = useState(false);
+  const labelledBy = useContext(RowLabel);
   useEffect(() => { setText(value); setBad(false); }, [value]);
   const commit = () => {
     if (text === value) return;
@@ -28,6 +33,7 @@ function CommitInput({ value, onCommit, className, ...rest }: { value: string; o
   };
   return (
     <Input
+      aria-labelledby={rest['aria-label'] ? undefined : labelledBy}
       {...rest}
       value={text}
       aria-invalid={bad}

@@ -1276,7 +1276,8 @@ export class Editor {
 
   onKeyDown = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]')) return;
+    if (t.closest?.('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]')) return;
+    if (leaveToControl(t, e.key)) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
 
@@ -1410,6 +1411,19 @@ export class Editor {
       this.tool.refresh();
     }
   };
+}
+
+/** Keys a focused button or link works itself (Enter and Space press it, Tab and the arrows move on). */
+const CONTROL_KEYS = new Set(['Enter', ' ', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+const CONTROLS = 'button, a[href], summary, [role="button"], [role="tab"], [role="checkbox"], [role="switch"], [role="radio"], [role="slider"], [role="option"], [role="menuitem"], [role="treeitem"]';
+
+/**
+ * Whether a key belongs to the control that has focus rather than to the plan: the plan's own uses
+ * of Enter, Tab and the arrows wait until focus is on the plan (or nowhere), so the tools, menus,
+ * outliner and properties can be worked from the keyboard.
+ */
+export function leaveToControl(target: { closest?: (selector: string) => unknown } | null, key: string): boolean {
+  return CONTROL_KEYS.has(key) && !!target?.closest?.(CONTROLS);
 }
 
 function normalise(b: Point, a: Point): Point {

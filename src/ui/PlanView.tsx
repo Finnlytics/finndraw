@@ -572,7 +572,7 @@ export function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; h
       {shown.map((l) => {
         const [x, y] = toScreen(cam, l.p);
         return (
-          <text key={l.key} x={x} y={y} className={cn(l.cls, 'stroke-canvas/70 font-sans font-medium')} fontSize={l.size} textAnchor="middle" dominantBaseline="middle" paintOrder="stroke" strokeWidth={3}>
+          <text key={l.key} x={x} y={y} className={cn(l.cls, 'stroke-canvas font-sans font-medium')} fontSize={l.size} textAnchor="middle" dominantBaseline="middle" paintOrder="stroke" strokeWidth={3}>
             {l.text}
           </text>
         );
@@ -860,7 +860,7 @@ export function PlanView() {
         tabIndex={0}
         width={size.w}
         height={size.h}
-        className={cn('block touch-none select-none outline-none', cursor)}
+        className={cn('block touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', cursor)}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
