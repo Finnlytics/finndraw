@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
   type Layout, type RackingRun, deriveWms, removeElement, runBase, sceneSolids, type MappingStudy, type Point, type TruckProfile, addElement, aisleNeeded, checkLayout, convexOverlap, createLayout,
-  farthestFrom, findComponent, gridPoints, loggerPositions, mappingStudyInput, planLoggers, standardsChecks, truckFrom, whoLoggerHeights,
+  apronDepth, apronExtraNa, farthestFrom, findComponent, gridPoints, loggerPositions, mappingStudyInput, planLoggers, standardsChecks, truckFrom, whoLoggerHeights,
 } from './index';
 
 const lib = loadLibrary('components');
@@ -264,6 +264,7 @@ describe('checkLayout', () => {
     expect(r.checked.map((c) => c.id)).toEqual([
       'dock.centres', 'dock.height', 'door.width', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
       'racking.overlap', 'racking.wall', 'mezzanine.load', 'mapping.grid', 'mapping.heights', 'mapping.results',
+      'yard.swept', 'yard.apron', 'yard.bays',
     ]);
     const { CHECKS } = await import('./checks');
     expect(CHECKS.map((c) => c.id)).toEqual(r.checked.map((c) => c.id));
@@ -404,5 +405,83 @@ describe('racking on a mezzanine', () => {
     expect(flagged(l, 'mezzanine.load')[0].message).toContain('no load rating');
     removeElement(l, 'm');
     expect((l.elements.find((e) => e.id === 'r') as RackingRun).mezzanineId).toBeUndefined();
+  });
+});
+
+describe('the yard', () => {
+  const yard = (region: Layout['site']['region'] | null = 'uk') => {
+    const l = site(region ?? undefined);
+    for (const [id, x] of [['d1', 10000], ['d2', 14000], ['d3', 18000]] as const) {
+      addElement(l, { type: 'door', id, componentId: 'door.dock.eu', buildingId: 'b', edge: 0, offsetMm: x }, lib);
+    }
+    return l;
+  };
+
+  it('measures the apron straight out from each dock door to what\'s in front, against the vehicle and ARMO\'s figure', () => {
+    const l = yard();
+    // The docks face south (edge 0 runs east along y = 0). A kerb 20 m out is too close for a 16.5 m artic.
+    addElement(l, { type: 'kerb', id: 'k', name: 'Kerb', points: [[0, -20075], [60000, -20075]] }, lib);
+    const issues = flagged(l, 'yard.apron');
+    expect(issues).toHaveLength(3);
+    expect(issues[0].message).toMatch(/20 m clear in front of it to Kerb.*needs about 25 m/);
+    expect(issues[0].ref).toMatchObject({ confirmed: true, figureId: 'yard.apron.eu' });
+    expect(summary(l, 'yard.apron')).toMatchObject({ checked: 3, flagged: 3 });
+    const d = l.elements.find((e) => e.id === 'd1')!;
+    expect(apronDepth(l, d as never)?.depthMm).toBe(20000);
+  });
+
+  it('leaves trailer bays at the dock out of the apron, but not bays across the yard', () => {
+    const l = yard();
+    addElement(l, { type: 'trailer_bays', id: 'at', position: [8000, -17000], rotationDeg: 0, count: 4, bayWidthMm: 3500, bayDepthMm: 17000 }, lib);
+    expect(flagged(l, 'yard.apron')).toEqual([]);
+    addElement(l, { type: 'trailer_bays', id: 'far', position: [8000, -40000], rotationDeg: 0, count: 4, bayWidthMm: 3500, bayDepthMm: 17000 }, lib);
+    expect(flagged(l, 'yard.apron')[0].message).toMatch(/23 m clear .* Trailer bays/);
+  });
+
+  it('wants twice the vehicle plus 5 to 15 ft in North America, by door centres', () => {
+    expect(apronExtraNa(3658)).toBe(4572);
+    expect(apronExtraNa(4267)).toBe(1524);
+    expect(apronExtraNa(3962)).toBeCloseTo(3048, -1);
+    const l = site('na');
+    addElement(l, { type: 'door', id: 'd1', componentId: 'door.dock.na', buildingId: 'b', edge: 0, offsetMm: 10000 }, lib);
+    addElement(l, { type: 'kerb', points: [[0, -45075], [60000, -45075]] }, lib);
+    const [i] = flagged(l, 'yard.apron');
+    // 2 x 22.4 m plus 1.5 m for a door on its own.
+    expect(i.message).toMatch(/45 m clear.*needs about 46.3 m/);
+    expect(i.ref?.figureId).toBe('yard.apron.na');
+  });
+
+  it('says it can\'t check the apron or bays without a region, and uses the site\'s own design vehicle', () => {
+    const l = yard(null);
+    addElement(l, { type: 'trailer_bays', position: [0, -60000], rotationDeg: 0, count: 2, bayWidthMm: 3000, bayDepthMm: 12000 }, lib);
+    expect(summary(l, 'yard.apron').note).toMatch(/no region/);
+    expect(summary(l, 'yard.bays').note).toMatch(/no region/);
+    l.site.designVehicle = { id: 'rigid-10m', vehicleType: 'rigid', overallLengthMm: 10000, widthMm: 2500, frontOverhangMm: 1300, wheelbaseMm: 5500, rearOverhangMm: 3200, minTurningRadiusMm: 9000 };
+    l.site.region = 'uk';
+    expect(flagged(l, 'yard.bays').map((i) => i.message)).toEqual([expect.stringMatching(/3 m wide, under the lorry bay width, minimum of 3.5 m/)]);
+  });
+
+  it('checks trailer bays against the trailer, and bays with tractors against the whole vehicle', () => {
+    const l = yard();
+    addElement(l, { type: 'trailer_bays', id: 'short', position: [0, -60000], rotationDeg: 0, count: 2, bayWidthMm: 3500, bayDepthMm: 13000 }, lib);
+    addElement(l, { type: 'trailer_bays', id: 'ok', position: [10000, -60000], rotationDeg: 0, count: 2, bayWidthMm: 3500, bayDepthMm: 14000 }, lib);
+    addElement(l, { type: 'trailer_bays', id: 'whole', withTractor: true, position: [20000, -60000], rotationDeg: 0, count: 2, bayWidthMm: 3500, bayDepthMm: 16600 }, lib);
+    const issues = flagged(l, 'yard.bays');
+    expect(issues.map((i) => i.elementId)).toEqual(['short', 'whole']);
+    expect(issues[0].message).toMatch(/shorter than the trailer of the Articulated lorry, 16.5 m at 13.6 m/);
+    expect(issues[1].ref).toMatchObject({ figureId: 'yard.bay-length.eu', confirmed: true });
+  });
+
+  it('flags a swept path that hits something, turns too tight or jackknifes, and lists what it checked', () => {
+    const l = yard();
+    addElement(l, { type: 'parking', id: 'cars', name: 'Car park', position: [20000, -14000], rotationDeg: 0, count: 5, bayWidthMm: 2400, bayDepthMm: 4800 }, lib);
+    addElement(l, { type: 'swept_path', id: 'p', name: 'Gate to dock', points: [[-20000, -12000], [70000, -12000]] }, lib);
+    const issues = flagged(l, 'yard.swept');
+    expect(issues).toHaveLength(1);
+    expect(issues[0].message).toMatch(/Gate to dock: the tractor of the Articulated lorry, 16.5 m hits Car park, bay 1 and 4 more of its bays, \d+(\.\d)? m along the path/);
+    expect(summary(l, 'yard.swept')).toMatchObject({ checked: 1, flagged: 1 });
+    l.elements = l.elements.filter((e) => e.id !== 'cars');
+    (l.elements.find((e) => e.id === 'p') as never as { points: Point[] }).points = [[-20000, -30000], [-14000, -30000], [-14000, -24000]];
+    expect(flagged(l, 'yard.swept')[0].message).toMatch(/rounded to 6 m, tighter than the Articulated lorry, 16.5 m can turn \(10.8 m\)/);
   });
 });

@@ -44,9 +44,9 @@ describe('MCP server', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_door', 'add_element', 'add_equipment',
-      'add_mezzanine', 'add_racking_run', 'add_wall', 'add_yard_element', 'add_zone', 'create_site', 'describe_checks',
+      'add_mezzanine', 'add_racking_run', 'add_wall', 'add_yard_element', 'add_zone', 'check_swept_path', 'create_site', 'describe_checks',
       'describe_format', 'export_wms', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements',
-      'mapping_results', 'plan_mapping_study', 'remove_element', 'update_element', 'validate',
+      'mapping_results', 'plan_mapping_study', 'remove_element', 'update_element', 'validate', 'yard_report',
     ]);
   });
 
@@ -64,6 +64,25 @@ describe('MCP server', () => {
     expect(validateLayout(l).filter((i) => i.level === 'error')).toEqual([]);
     const got = await call('get_element', { path: 'site.finndraw.json', id: r.underlay.id });
     expect(got.paths).toMatch(/lines left out/);
+  });
+
+  it('checks a swept path through the yard, saves it, and reports the yard', async () => {
+    await call('create_site', { path: 'y.finndraw.json', name: 'Yard' });
+    const { added: b } = await call('add_building', { path: 'y.finndraw.json', rect: { x: 0, y: 0, width: 60000, depth: 40000 } });
+    await call('add_door', { path: 'y.finndraw.json', buildingId: b.id, edge: 0, offsetMm: 10000, componentId: 'door.dock.eu' });
+    await call('add_yard_element', { path: 'y.finndraw.json', type: 'kerb', points: [[0, -20075], [60000, -20075]] });
+    const r = await call('check_swept_path', { path: 'y.finndraw.json', points: [[-30000, -10000], [80000, -10000]] });
+    expect(r).toMatchObject({ vehicle: 'Articulated lorry, 16.5 m', hits: [], tightTurns: [] });
+    expect(r.saved).toBeUndefined();
+    const hit = await call('check_swept_path', { path: 'y.finndraw.json', points: [[-30000, -19000], [80000, -19000]], add: true, name: 'Too close' });
+    expect(hit.hits[0]).toMatchObject({ what: 'Kerb 1', part: 'tractor' });
+    expect(hit.saved).toMatch(/^swp_/);
+    const again = await call('check_swept_path', { path: 'y.finndraw.json', id: hit.saved });
+    expect(again.hits).toEqual(hit.hits);
+    const rep = await call('yard_report', { path: 'y.finndraw.json' });
+    expect(rep.aprons[0]).toMatchObject({ door: 'D01', depthMm: 20000, what: 'Kerb 1' });
+    expect(rep.designVehicle).toBeNull();
+    expect(rep.checked.map((c: { id: string }) => c.id)).toEqual(['yard.swept', 'yard.apron', 'yard.bays']);
   });
 
   it('draws a small warehouse from scratch and exports its bins', async () => {

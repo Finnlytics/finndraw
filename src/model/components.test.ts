@@ -14,7 +14,7 @@ describe('component library', () => {
     expect(validateComponent(data)).toEqual([]);
     // The file sits in the folder for its family.
     const folder = relative('components', file).split('/')[0];
-    const family = { racking: 'racking', doors: 'door', levellers: 'leveller', pallets: 'pallet', yard: 'yard', structure: 'structure', trucks: 'truck', 'cold-room': 'cold_room', mezzanines: 'mezzanine', conveyors: 'conveyor', equipment: 'equipment', areas: 'area' }[folder];
+    const family = { racking: 'racking', doors: 'door', levellers: 'leveller', pallets: 'pallet', yard: 'yard', structure: 'structure', trucks: 'truck', 'cold-room': 'cold_room', mezzanines: 'mezzanine', conveyors: 'conveyor', equipment: 'equipment', areas: 'area', vehicles: 'vehicle' }[folder];
     expect(data.family).toBe(family);
   });
 
@@ -43,6 +43,7 @@ describe('component library', () => {
       area: { polygon: [[1000, 1000], [5000, 1000], [5000, 4000], [1000, 4000]] },
       wall: { start: [1000, 20000], end: [9000, 20000] },
       conveyor: { points: [[2000, 25000], [9000, 25000]] },
+      kerb: { points: [[0, -20000], [50000, -20000]] },
     };
     for (const c of lib.filter((x) => x.elementType)) {
       const extra = placed[c.elementType!] ?? {};

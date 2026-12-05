@@ -1,0 +1,88 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "vehicle.artic-16.5m.eu",
+  "family": "vehicle",
+  "name": "Articulated lorry, 16.5 m",
+  "description": "A 4x2 tractor and 13.6 m tri-axle semi-trailer at the EU and UK maximum length, laid out as the FTA design articulated vehicle (2016). Its tightest turn is set so the outside front corner sweeps the 12.5 m radius the law requires the combination to turn within.",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "defaults": {
+    "vehicleType": "articulated",
+    "overallLengthMm": 16480,
+    "widthMm": 2550,
+    "frontOverhangMm": 1360,
+    "wheelbaseMm": 3800,
+    "rearOverhangMm": 1000,
+    "fifthWheelLeadMm": 680,
+    "trailerLengthMm": 13610,
+    "trailerWidthMm": 2550,
+    "kingpinToFrontMm": 1610,
+    "kingpinToAxleMm": 7800,
+    "minTurningRadiusMm": 10800
+  },
+  "clearances": [
+    {
+      "name": "maximum length of an articulated vehicle",
+      "valueMm": 16500,
+      "source": "Council Directive 96/53/EC, Annex I, 1.1; UK Road Vehicles (Construction and Use) Regulations 1986, regulation 7, table item 3A",
+      "confirmed": true
+    },
+    {
+      "name": "maximum width",
+      "valueMm": 2550,
+      "source": "Council Directive 96/53/EC, Annex I, 1.2 (2.60 m for conditioned bodies)",
+      "confirmed": true
+    },
+    {
+      "name": "swept circle, outer radius",
+      "valueMm": 12500,
+      "source": "Council Directive 96/53/EC, Annex I, 1.5; UK Construction and Use Regulations 1986, regulation 13A(1)",
+      "confirmed": true
+    },
+    {
+      "name": "swept circle, inner radius",
+      "valueMm": 5300,
+      "source": "Council Directive 96/53/EC, Annex I, 1.5; UK Construction and Use Regulations 1986, regulation 13A(1)",
+      "confirmed": true
+    },
+    {
+      "name": "kingpin to the rear of the semi-trailer, maximum",
+      "valueMm": 12000,
+      "source": "Council Directive 96/53/EC, Annex I, 1.6",
+      "confirmed": true
+    },
+    {
+      "name": "tractor and trailer geometry (overhangs, wheelbase, kingpin to bogie)",
+      "valueMm": 16480,
+      "source": "FTA Design Articulated Vehicle (2016), as reproduced in Amey's AMIDS swept path report, figure 1. The fifth wheel lead, tractor rear overhang, kingpin to trailer front and kingpin to bogie centre are worked out from its figures",
+      "confirmed": true,
+      "note": "Read in Amey's copy, not in FTA's own document"
+    },
+    {
+      "name": "steering axle's tightest path, radius",
+      "valueMm": 10800,
+      "source": "Worked out from the 12.5 m outer radius and the FTA geometry: the radius at which the outside front corner sweeps 12.5 m in a steady turn",
+      "confirmed": false,
+      "note": "Real tractors can turn tighter (the FTA tractor's kerb to kerb radius is 6.6 m). Check against your fleet or swept path software"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Council Directive 96/53/EC, consolidated text, Annex I",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:01996L0053-20190814",
+      "confirmed": true
+    },
+    {
+      "title": "The Road Vehicles (Construction and Use) Regulations 1986, regulations 7 and 13A",
+      "url": "https://www.legislation.gov.uk/uksi/1986/1078/regulation/13A",
+      "confirmed": true
+    },
+    {
+      "title": "FTA Design Articulated Vehicle (2016), reproduced in Amey, AMIDS swept path report, figure 1",
+      "url": "https://docs.planning.org.uk/20220531/224/RCBORMMWH8R00/yfvedagrqo7qexp2.pdf",
+      "confirmed": true
+    }
+  ]
+}

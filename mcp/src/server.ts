@@ -7,6 +7,7 @@ import {
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
+  type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType,
 } from '../../src/model';
 import { loadLibrary } from './library';
 
@@ -73,7 +74,16 @@ Equipment and areas
 
 Yard
 - gate, parking (car, van, hgv), trailer_bays and marshalling_lanes (rows laid out from position along +x, each bay
-  or lane running back along +y), and road (points with a widthMm).
+  or lane running back along +y), and road (points with a widthMm). trailer_bays withTractor: true for bays that take
+  whole vehicles rather than dropped trailers.
+- kerb: points with widthMm and heightMm; closed: true for a kerbed island.
+- swept_path: points is the path of the middle of the vehicle's steering axle, driving forwards; corners are rounded
+  to the vehicle's tightest turn (minTurningRadiusMm, or turnRadiusMm if larger). vehicle is a profile: vehicleType
+  articulated or rigid, overallLengthMm, widthMm, frontOverhangMm, wheelbaseMm, rearOverhangMm, fifthWheelLeadMm,
+  trailerLengthMm, trailerWidthMm, kingpinToFrontMm, kingpinToAxleMm, minTurningRadiusMm. check_swept_path works out
+  where the body goes and what it hits; the library has vehicle.artic-16.5m.eu and vehicle.tractor-trailer-53ft.na.
+- site.designVehicle (a vehicle profile) is the yard's largest vehicle, for the apron and trailer bay checks; when
+  missing, the region's usual one is used.
 
 Temperature mapping
 - mapping_study: loggers for a zone (zoneId), each { id, label like L03-2, position, heightMm, purpose }, with
@@ -164,6 +174,8 @@ export function summarise(el: Element): Record<string, unknown> {
     case 'equipment': return { ...base, equipmentType: el.equipmentType, position: el.position, rotationDeg: el.rotationDeg };
     case 'cad_underlay': return { ...base, fileName: el.source.fileName, units: el.source.units, position: el.position, mmPerUnit: el.mmPerUnit, rotationDeg: el.rotationDeg, layers: el.layers.length, lines: el.paths.length };
     case 'underlay': return { ...base, fileName: el.image.fileName, position: el.position, mmPerPx: el.mmPerPx, rotationDeg: el.rotationDeg, pictureInFile: !!el.image.dataUrl };
+    case 'kerb': return { ...base, points: el.points, closed: el.closed };
+    case 'swept_path': return { ...base, points: el.points, vehicle: el.vehicle.id };
     default: return { ...base, position: el.position, rotationDeg: el.rotationDeg };
   }
 }
@@ -342,13 +354,15 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('add_yard_element', {
-    description: 'Add a yard element: gate, parking (car, van or hgv), trailer_bays, marshalling_lanes (rows from position along +x, running back along +y) or road (points with a width).',
+    description: 'Add a yard element: gate, parking (car, van or hgv), trailer_bays, marshalling_lanes (rows from position along +x, running back along +y), road (points with a width) or kerb (points, closed for an island).',
     inputSchema: {
       path: pathArg,
-      type: z.enum(['gate', 'parking', 'trailer_bays', 'marshalling_lanes', 'road']),
+      type: z.enum(['gate', 'parking', 'trailer_bays', 'marshalling_lanes', 'road', 'kerb']),
       position: point.optional().describe('Not for roads'),
       rotationDeg: z.number().optional(),
-      points: z.array(point).min(2).optional().describe('Roads only'),
+      points: z.array(point).min(2).optional().describe('Roads and kerbs'),
+      closed: z.boolean().optional().describe('Kerbs: an island'),
+      withTractor: z.boolean().optional().describe('Trailer bays for whole vehicles rather than dropped trailers'),
       count: z.number().int().positive().optional(),
       widthMm: z.number().positive().optional().describe('Gates and roads'),
       vehicle: z.enum(['car', 'van', 'hgv']).optional().describe('Parking only'),
@@ -364,9 +378,9 @@ export function createServer(o: ServerOptions = {}): McpServer {
       name: z.string().optional(),
     },
   }, wrap(({ path, type, ...rest }) => {
-    if (type === 'road' && !rest.points) throw new Error('A road needs points');
-    if (type !== 'road' && !rest.position) throw new Error(`A ${type} needs a position`);
-    return add(path, { type, ...rest });
+    if ((type === 'road' || type === 'kerb') && !rest.points) throw new Error(`A ${type} needs points`);
+    if (type !== 'road' && type !== 'kerb' && !rest.position) throw new Error(`A ${type} needs a position`);
+    return add(path, { type, ...(type === 'kerb' ? { componentId: 'yard.kerb.global' } : {}), ...rest });
   }));
 
   server.registerTool('add_element', {
@@ -673,10 +687,71 @@ export function createServer(o: ServerOptions = {}): McpServer {
     return text({ ...info, made: out.report, underlay: els.find((e) => e.type === 'cad_underlay') && summarise(els.find((e) => e.type === 'cad_underlay')!), walls: out.walls.length, columns: out.columns.length, issues });
   }));
 
+  server.registerTool('check_swept_path', {
+    description: 'Drive a vehicle forwards along a path through the yard and say what its body hits (buildings, walls, columns, kerbs, parking and trailer bays, gate posts, equipment), where, and any turn tighter than it can make. Give the id of a swept_path in the layout, or points (the path of the middle of the steering axle) and a vehicle; add: true saves a new one as a swept_path element.',
+    inputSchema: {
+      path: pathArg,
+      id: z.string().optional().describe('A swept_path already in the layout'),
+      points: z.array(point).min(2).optional(),
+      vehicleComponentId: z.string().optional().describe('vehicle.artic-16.5m.eu (default) or vehicle.tractor-trailer-53ft.na; see list_components family vehicle'),
+      turnRadiusMm: z.number().positive().optional().describe('Round corners to at least this radius'),
+      clearanceMm: z.number().min(0).optional().describe('A margin kept clear round the body'),
+      add: z.boolean().optional(),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, id, points, vehicleComponentId, turnRadiusMm, clearanceMm, add: save, name }) => {
+    if (vehicleComponentId && !findComponent(library, vehicleComponentId)) throw new Error(`No vehicle ${vehicleComponentId}. Use list_components with family vehicle.`);
+    let l = files.read(path);
+    let el: SweptPath;
+    if (id) {
+      const found = findElement(l, id, 'swept_path');
+      if (!found) throw new Error(`No swept path with id ${id}`);
+      el = found;
+    } else {
+      if (!points) throw new Error('Give the id of a swept path, or points');
+      const input = { type: 'swept_path' as const, points, vehicleComponentId, turnRadiusMm, clearanceMm, name };
+      if (save) {
+        const { result } = change(path, (x) => addElement(x, input, library));
+        el = result as SweptPath;
+        l = files.read(path);
+      } else el = buildElement(l, input, library) as SweptPath;
+    }
+    const r = sweptPath(el);
+    const last = r.poses[r.poses.length - 1];
+    const round = (p: Point): Point => [Math.round(p[0]), Math.round(p[1])];
+    return text({
+      saved: save && !id ? el.id : undefined,
+      vehicle: el.vehicle.name ?? el.vehicle.id,
+      pathLengthMm: Math.round(pathLength(r.path)),
+      maxArticulationDeg: Math.round(r.maxArticulationDeg),
+      tightTurns: r.tight.map((t) => ({ point: t.index, at: t.at, radiusMm: t.radiusMm, vehicleNeedsMm: Math.max(el.turnRadiusMm ?? 0, el.vehicle.minTurningRadiusMm) })),
+      hits: sweptHits(l, el).map((h) => ({ what: h.what, id: h.id, part: h.part, alongMm: Math.round(h.atMm), vehicleFrontAxleAt: round(h.pose.front) })),
+      endsWith: last && { frontAxle: round(last.front), tractor: last.tractor.map(round), trailer: last.trailer?.map(round) },
+      note: 'Driving forwards at low speed, with the steering axle on the path. Reversing is not modelled. Check important manoeuvres with swept path software.',
+    });
+  }));
+
+  server.registerTool('yard_report', {
+    description: 'The yard against its design vehicle: the clear apron in front of each dock door and what limits it, the vehicle used, and the yard checks (swept paths, apron, trailer bays) from validate.',
+    inputSchema: { path: pathArg },
+  }, wrap(({ path }) => {
+    const l = files.read(path);
+    const v = designVehicle(l, library);
+    const docks = ofType(l, 'door').filter((d) => d.doorType === 'dock' && d.buildingId);
+    const { issues, checked } = checkLayout(l, library);
+    return text({
+      region: l.site.region ?? null,
+      designVehicle: v,
+      aprons: docks.map((d) => ({ door: d.doorNumber ?? d.id, ...apronDepth(l, d) })),
+      issues: issues.filter((i) => i.check?.startsWith('yard.')),
+      checked: checked.filter((c) => c.id.startsWith('yard.')),
+    });
+  }));
+
   server.registerTool('list_components', {
     description: 'List library components with their defaults: racking, doors, levellers, pallets, trucks, yard, structure and walls, mezzanines, conveyors, cold room panels and doors, equipment and areas. Pass a componentId when adding elements.',
     inputSchema: {
-      family: z.enum(['racking', 'door', 'leveller', 'pallet', 'yard', 'structure', 'truck', 'mezzanine', 'conveyor', 'cold_room', 'equipment', 'area']).optional(),
+      family: z.enum(['racking', 'door', 'leveller', 'pallet', 'yard', 'structure', 'truck', 'mezzanine', 'conveyor', 'cold_room', 'equipment', 'area', 'vehicle']).optional(),
       region: z.string().optional().describe('global, na, eu, uk...'),
     },
   }, wrap(({ family, region }) => {

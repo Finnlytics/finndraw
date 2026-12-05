@@ -1637,7 +1637,7 @@
       "componentId": "yard.trailer-bays.eu",
       "position": [
         2000,
-        -40000
+        -46000
       ]
     },
     {
@@ -1655,6 +1655,68 @@
         44000,
         -32000
       ]
+    },
+    {
+      "points": [
+        [
+          -23000,
+          -26000
+        ],
+        [
+          -21000,
+          -26000
+        ],
+        [
+          -21000,
+          -20500
+        ],
+        [
+          -23000,
+          -20500
+        ]
+      ],
+      "widthMm": 150,
+      "heightMm": 125,
+      "type": "kerb",
+      "id": "krb_island",
+      "name": "Gate island",
+      "componentId": "yard.kerb.global",
+      "closed": true
+    },
+    {
+      "points": [
+        [
+          -30000,
+          -16000
+        ],
+        [
+          78000,
+          -16000
+        ],
+        [
+          78000,
+          45000
+        ]
+      ],
+      "vehicle": {
+        "id": "artic-16.5m.eu",
+        "name": "Articulated lorry, 16.5 m",
+        "vehicleType": "articulated",
+        "overallLengthMm": 16480,
+        "widthMm": 2550,
+        "frontOverhangMm": 1360,
+        "wheelbaseMm": 3800,
+        "rearOverhangMm": 1000,
+        "fifthWheelLeadMm": 680,
+        "trailerLengthMm": 13610,
+        "trailerWidthMm": 2550,
+        "kingpinToFrontMm": 1610,
+        "kingpinToAxleMm": 7800,
+        "minTurningRadiusMm": 10800
+      },
+      "type": "swept_path",
+      "id": "swp_gate_east",
+      "name": "Gate to the east yard"
     },
     {
       "rotationDeg": -90,
@@ -2327,6 +2389,6 @@
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T17:52:26.703Z"
+    "updatedAt": "2026-12-05T19:02:57.401Z"
   }
 }

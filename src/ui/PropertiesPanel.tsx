@@ -1,7 +1,9 @@
 import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePlus, Plus, RefreshCw, RotateCw, Ruler, Thermometer, Trash, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { findComponent, palletFrom, truckFrom } from '@/model/components';
+import { findComponent, palletFrom, truckFrom, vehicleFrom } from '@/model/components';
+import { pathLength, sweptPath } from '@/model/swept';
+import { designVehicle, sweptHits } from '@/model/yard';
 import { aisleLoad, runLoadKg } from '@/model/checks';
 import { addLoggerPosition, loggerPositions, removeLoggerPosition, setPositionHeights, setPositionPurpose, studyCeiling } from '@/model/mapping';
 import { type CheckRef, aisleNeeded, whoLoggerHeights } from '@/model/standards';
@@ -9,7 +11,7 @@ import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/mode
 import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
-  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay, type CadUnderlay,
+  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay, type CadUnderlay, type SweptPath,
   TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
 } from '@/model/types';
 import { editLength, formatArea, parseLength } from '@/model/units';
@@ -27,6 +29,7 @@ const TYPE_LABEL: Record<Element['type'], string> = {
   racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
   marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study', mezzanine: 'Mezzanine',
   conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', underlay: 'Picture to trace over', cad_underlay: 'Drawing to trace over',
+  kerb: 'Kerb', swept_path: 'Swept path',
 };
 
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = (v) => v.replace(/_/g, ' ')) =>
@@ -95,6 +98,7 @@ function SitePanel() {
             else x.site.region = v as typeof SITE_REGIONS[number];
           })}
         />
+        <DesignVehicleField />
         <TextField label="Bin addresses" value={l.addressing.pattern} onChange={(v) => v && ed.updateLayout((x) => { x.addressing.pattern = v; })} />
         <p className="text-xs text-muted-foreground">
           Aisle 03, bay 7, level 2, position 1 reads <span className="font-mono text-foreground">{example}</span>. Tokens: {'{aisle} {bay} {level} {levelLetter} {position} {positionLetter} {run}'}, and {'{bay:3}'} pads to three digits.
@@ -591,6 +595,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
       return (
         <>
           <TextField label="Code" value={el.code} onChange={(v) => set({ code: v })} />
+          {el.type === 'trailer_bays' && <CheckField label="For whole vehicles (tractor and trailer)" value={el.withTractor} fallback={false} onChange={(v) => set({ withTractor: v || undefined })} hint="Leave unticked for trailers dropped on their own" />}
           {el.type === 'parking' && <SelectField label="Vehicle" value={el.vehicle} options={opts(['car', 'van', 'hgv'] as const, (v) => (v === 'hgv' ? 'HGV' : cap(v)))} onChange={(v) => set({ vehicle: v })} />}
           <NumberField label="Bays" value={el.count} integer min={1} onChange={(v) => v && set({ count: v })} />
           <LengthField label="Bay width" value={el.bayWidthMm} onChange={(v) => set({ bayWidthMm: v })} />
@@ -616,6 +621,17 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
         </>
       );
+    case 'kerb':
+      return (
+        <>
+          <CheckField label="An island (closed)" value={el.closed} fallback={false} onChange={(v) => set({ closed: v || undefined })} />
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => set({ widthMm: v })} />
+          <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+          <Stat label="Length" value={ed.fmt(pathLength(el.closed ? [...el.points, el.points[0]] : el.points))} />
+        </>
+      );
+    case 'swept_path':
+      return <SweptBody el={el} set={set} />;
     case 'road':
       return (
         <>
@@ -852,5 +868,66 @@ function CadBody({ el, set }: { el: CadUnderlay; set: Setter }) {
         Read in your browser from the DXF file; nothing is uploaded. Lines snap as you draw over them. The checks, the 3D model and FinnWMS leave the drawing out. Lock it once it lines up.
       </p>
     </>
+  );
+}
+
+function SweptBody({ el, set }: { el: SweptPath; set: Setter }) {
+  const ed = useEditor();
+  const vehicles = ed.library.filter((c) => c.family === 'vehicle');
+  const r = sweptPath(el);
+  const hits = sweptHits(ed.layout, el);
+  const v = el.vehicle;
+  const setV = (patch: Partial<SweptPath['vehicle']>) => set({ vehicle: { ...v, ...patch } });
+  const known = vehicles.find((c) => vehicleFrom(c).id === v.id);
+  return (
+    <>
+      <SelectField
+        label="Vehicle"
+        value={known ? v.id : '_own'}
+        options={[...vehicles.map((c) => ({ value: vehicleFrom(c).id, label: c.name })), ...(known ? [] : [{ value: '_own', label: v.name ?? 'Your own' }])]}
+        onChange={(id) => { const c = vehicles.find((x) => vehicleFrom(x).id === id); if (c) set({ vehicle: vehicleFrom(c) }); }}
+      />
+      <LengthField label="Length" value={v.overallLengthMm} onChange={(x) => setV({ overallLengthMm: x })} />
+      <LengthField label="Width" value={v.widthMm} onChange={(x) => setV({ widthMm: x, ...(v.trailerWidthMm ? { trailerWidthMm: x } : {}) })} />
+      <LengthField label="Wheelbase" value={v.wheelbaseMm} onChange={(x) => setV({ wheelbaseMm: x })} hint="Steering axle to the drive axle" />
+      {v.vehicleType === 'articulated' && <LengthField label="Kingpin to bogie" value={v.kingpinToAxleMm} onChange={(x) => setV({ kingpinToAxleMm: x })} hint="Trailer kingpin to the middle of its axles" />}
+      <LengthField label="Tightest turn" value={v.minTurningRadiusMm} onChange={(x) => setV({ minTurningRadiusMm: x })} hint="Radius of the tightest path of the middle of the steering axle" />
+      <LengthField label="Round corners to" value={el.turnRadiusMm} onChange={(x) => set({ turnRadiusMm: x || undefined })} hint="A wider radius than the vehicle's tightest turn, for a gentler path" />
+      <LengthField label="Body margin" value={el.clearanceMm} onChange={(x) => set({ clearanceMm: x || undefined })} hint="Kept clear round the vehicle for the check" />
+      <Stat label="Path length" value={ed.fmt(pathLength(r.path))} />
+      <Stat label="Most the trailer turns" value={`${Math.round(r.maxArticulationDeg)}°`} />
+      {r.tight.length > 0 && <p className="text-xs text-warning">{r.tight.length} {r.tight.length === 1 ? 'turn is' : 'turns are'} tighter than the vehicle can make: lengthen the legs either side.</p>}
+      {hits.length > 0
+        ? (
+          <ul className="space-y-0.5 text-xs">
+            {hits.slice(0, 12).map((h) => <li key={`${h.id}${h.what}`} className="text-destructive">Hits {h.what}, {ed.fmt(h.atMm)} along</li>)}
+            {hits.length > 12 && <li className="text-muted-foreground">and {hits.length - 12} more</li>}
+          </ul>
+        )
+        : <p className="text-xs text-success">Clear of everything it was checked against</p>}
+      <p className="text-[11px] text-muted-foreground">
+        The middle of the steering axle follows the path, driving forwards; the rest of the vehicle follows it at low speed. The shaded area is where its body goes. Check important manoeuvres with swept path software.
+      </p>
+    </>
+  );
+}
+
+/** The vehicle the yard is designed for: the region's usual one, or one chosen. */
+function DesignVehicleField() {
+  const ed = useEditor();
+  const l = ed.layout;
+  const vehicles = ed.library.filter((c) => c.family === 'vehicle');
+  const usual = designVehicle({ ...l, site: { ...l.site, designVehicle: undefined } }, ed.library);
+  return (
+    <SelectField
+      label="Yard vehicle"
+      value={l.site.designVehicle?.id ?? '_region'}
+      options={[{ value: '_region', label: usual ? `The region's (${usual.name})` : "The region's (set the region)" }, ...vehicles.map((c) => ({ value: vehicleFrom(c).id, label: c.name }))]}
+      onChange={(id) => ed.updateLayout((x) => {
+        const c = vehicles.find((y) => vehicleFrom(y).id === id);
+        if (c) x.site.designVehicle = vehicleFrom(c);
+        else delete x.site.designVehicle;
+      })}
+    />
   );
 }

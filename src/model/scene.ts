@@ -8,11 +8,13 @@ import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, runBase, 
 import { BEAM_MM, UPRIGHT_MM, deckThickness, rackCells, rackRows, runLength } from './racking';
 import type { Door, Element, Layout, Point, Side, ZoneType } from './types';
 import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
+import { sweptPath } from './swept';
 
 export type Material =
   | 'floor' | 'wall' | 'column' | 'rack_upright' | 'rack_beam' | 'rack_deck' | 'pallet' | 'load'
   | 'door_dock' | 'door_roller' | 'door_personnel' | 'leveller' | 'shelter' | 'aisle' | 'road' | 'marking'
-  | 'parking' | 'gate' | 'logger' | 'door_curtain' | 'mezzanine' | 'handrail' | 'conveyor' | 'equipment' | 'area' | `zone_${ZoneType}`;
+  | 'parking' | 'gate' | 'logger' | 'door_curtain' | 'mezzanine' | 'handrail' | 'conveyor' | 'equipment' | 'area' | 'kerb' | 'swept'
+  | `zone_${ZoneType}`;
 
 /** A box centred on `center` (plan x, y and height z), turned about z by rotationDeg. */
 export interface BoxSolid {
@@ -349,6 +351,20 @@ export function sceneSolids(layout: Layout, o: SceneOptions = {}): Solid[] {
         const cells = rowCells(el.position, el.rotationDeg, el.count, el.bayWidthMm, el.bayDepthMm);
         for (const c of cells) out.push({ kind: 'slab', elementId: el.id, material: 'parking', polygon: c, z0: -20, z1: 2 });
         markingsBetween(el.id, el.position, el.rotationDeg, el.count, el.bayWidthMm, el.bayDepthMm, out);
+        break;
+      }
+      case 'kerb': {
+        const polys = el.closed && el.points.length > 2 ? [el.points] : stripQuads(el.points, el.widthMm);
+        for (const q of polys) out.push({ kind: 'slab', elementId: el.id, material: 'kerb', polygon: q, z0: 0, z1: el.heightMm });
+        break;
+      }
+      case 'swept_path': {
+        // The vehicle where the path ends: the tractor (or rigid vehicle) and its trailer.
+        const r = sweptPath(el);
+        const last = r.poses[r.poses.length - 1];
+        if (!last) break;
+        out.push({ kind: 'slab', elementId: el.id, material: 'swept', polygon: last.tractor, z0: 300, z1: 3200 });
+        if (last.trailer) out.push({ kind: 'slab', elementId: el.id, material: 'swept', polygon: last.trailer, z0: 1100, z1: 4000 });
         break;
       }
       case 'marshalling_lanes':

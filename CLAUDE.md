@@ -9,7 +9,7 @@ with research on standard sizes in `../platform/finndraw/research/`.
 
 | Path | What's there |
 |---|---|
-| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), writing layout files (`serialise.ts`), generated 3D solids, units |
+| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), swept paths (`swept.ts`) and the yard checks (`yard.ts`), writing layout files (`serialise.ts`), generated 3D solids, units |
 | `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
 | `components/` | The component library, one JSON file per component, by family, and glTF models beside the components that use them |
 | `samples/` | The samples, made by `scripts/make-sample.ts`: a small cold chain warehouse, and the Sawley RDC (`scripts/sawley-rdc.ts`), a large grocery distribution centre estimated from aerial imagery of a real one. Keep its name generic: no retailer's name or branding in the repo. `samples/dxf/` has small DXF files for the tests, written by `scripts/make-dxf.ts` |
@@ -52,10 +52,12 @@ Run one heavy command (install, build, test run) at a time.
   vocabulary (`WmsVocabulary.cs` and the wms migrations in the logistics repo). Keep them lined up.
 - **Component figures need a source.** Each clearance carries its source and a `confirmed` flag.
   Don't present an unconfirmed figure as a rule.
+- **Vehicles** for swept paths and the yard checks are components in `components/vehicles/`, each
+  figure in `clearances` with its source and `confirmed` flag, as for every other component.
 - **Checks against standards** take their figures from `src/model/standards.ts`, each with its
   source, a `confirmed` flag (true only when the figure was read in that source) and what to check it
   against. A check reports what it looked at as well as what it flagged, and nothing says a layout
-  complies with a standard. Every check has a test in `src/model/checks.test.ts`.
+  complies with a standard. Every check has a test in `src/model/checks.test.ts` (the swept path geometry in `swept.test.ts`).
 - **Editing in 3D** goes through the same model operations and `MoveDrag` as the plan; the 3D view
   only turns pointer positions into plan points. Drawing and reshaping stay in the plan.
 - **Nothing leaves the browser.** Pictures, DXF drawings and logger readings are read in the

@@ -139,6 +139,44 @@ export const FIGURES = {
     url: WHO_URL, confirmed: true,
     checkAgainst: 'your mapping protocol',
   },
+  apronNa: {
+    id: 'yard.apron.na', name: 'apron in front of dock doors', value: 2, regions: ['na'],
+    shown: 'Twice the longest vehicle, plus 5 to 15 ft (1.5 to 4.6 m) by door centres',
+    source: 'Rite-Hite, Loading Dock Design part 1 (2012), quoting the American Trucking Associations: the drive approach is twice the longest tractor-trailer plus 5 to 15 ft depending on door centres (a 75 ft rig on 12 ft centres needs 165 ft). FinnDraw takes 15 ft at 12 ft centres or less and 5 ft at 14 ft or more, in a straight line between',
+    url: 'https://www.ritehite.com/en/AM/News/2012/Blog/Loading-Dock-Design-Pt1', confirmed: true,
+    checkAgainst: 'swept path software for your vehicles, door centres and approach, and MHI\'s Dock Planning 101',
+  },
+  apronEu: {
+    id: 'yard.apron.eu', name: 'apron in front of dock doors', value: 25000, regions: ['eu', 'uk', 'apac', 'latam', 'mena'],
+    shown: '25 m for a 16.5 m articulated lorry: its length plus 8.5 m',
+    source: 'ARMO, Industrial Loading Bay Planning Manual (MdP-2017), p.7, articulated lorry: 18 m from the dock wall to the front of a parked vehicle and 25 m to the circulation lane. FinnDraw scales it to other vehicles as their length plus 8.5 m',
+    url: 'https://www.armoweb.it/wp-content/uploads/2018/03/Guida-al-punto-di-carico_MdP2017-ING.pdf', confirmed: true,
+    checkAgainst: 'swept path software for your vehicles and approach, and the dock maker\'s planning guide',
+  },
+  bayWidthNa: {
+    id: 'yard.bay-width.na', name: 'truck stall width, minimum', value: 3658, regions: ['na'],
+    source: 'FHWA Truck Parking Development Handbook (2022), table 6, from the California Highway Design Manual: long vehicle stalls at least 12 ft wide; back-in slots at warehouses are often 15 to 20 ft',
+    url: 'https://www.governmentattic.org/51docs/FHWATrkPkgHdbk2022.pdf', confirmed: true,
+    checkAgainst: 'the local zoning or parking code',
+  },
+  bayWidthEu: {
+    id: 'yard.bay-width.eu', name: 'lorry bay width, minimum', value: 3500, regions: ['eu', 'uk', 'apac', 'latam', 'mena'],
+    source: 'Thurrock Council, Parking Design and Development Standards (2022), table 1: an articulated lorry bay is 17.0 by 3.5 m. A UK council\'s standard; no EU-wide figure was found',
+    url: 'https://www.thurrock.gov.uk/sites/default/files/assets/documents/parking-strategy-standards-2022-v02.pdf', confirmed: true,
+    checkAgainst: 'the local authority\'s parking standards',
+  },
+  bayLengthNa: {
+    id: 'yard.bay-length.na', name: 'stall length for a tractor-trailer, minimum', value: 22555, regions: ['na'],
+    source: 'FHWA Truck Parking Development Handbook (2022), table 7: a straight back-in stall for a WB-67 is 74 ft deep',
+    url: 'https://www.governmentattic.org/51docs/FHWATrkPkgHdbk2022.pdf', confirmed: true,
+    checkAgainst: 'the local zoning or parking code',
+  },
+  bayLengthEu: {
+    id: 'yard.bay-length.eu', name: 'lorry bay length, minimum', value: 17000, regions: ['eu', 'uk', 'apac', 'latam', 'mena'],
+    source: 'Thurrock Council, Parking Design and Development Standards (2022), table 1: an articulated lorry bay is 17.0 by 3.5 m',
+    url: 'https://www.thurrock.gov.uk/sites/default/files/assets/documents/parking-strategy-standards-2022-v02.pdf', confirmed: true,
+    checkAgainst: 'the local authority\'s parking standards',
+  },
 } satisfies Record<string, Figure>;
 
 export type FigureKey = keyof typeof FIGURES;

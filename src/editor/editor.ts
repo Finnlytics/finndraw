@@ -32,6 +32,7 @@ const PREFS_KEY = 'finndraw:prefs';
 export const TOOL_KEYS: Record<string, ToolName> = {
   ' ': 'select', v: 'select', b: 'building', w: 'wall', c: 'columns', d: 'door', z: 'zone', r: 'racking', a: 'aisle',
   o: 'road', g: 'gate', p: 'parking', t: 'trailer_bays', m: 'marshalling', n: 'mezzanine', k: 'conveyor', e: 'equipment', u: 'area',
+  j: 'kerb', s: 'swept_path',
 };
 
 /** Keys that start a measurements box entry, and keys that can continue one. */
@@ -82,6 +83,8 @@ export interface ToolOptions {
   areaComponentId: string;
   /** The truck new aisles get, for the aisle width check; empty for none. */
   truckComponentId: string;
+  /** The vehicle new swept paths are drawn for. */
+  vehicleComponentId: string;
 }
 
 export class Editor {
@@ -111,6 +114,7 @@ export class Editor {
     equipmentComponentId: 'equipment.packing-bench.eu',
     areaComponentId: 'area.mhe-charging.eu',
     truckComponentId: '',
+    vehicleComponentId: 'vehicle.artic-16.5m.eu',
   };
 
   overlay: Overlay = emptyOverlay();

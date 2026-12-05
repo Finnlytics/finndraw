@@ -35,5 +35,7 @@ export const ID_PREFIX = {
   area: 'are',
   underlay: 'pic',
   cad_underlay: 'cad',
+  kerb: 'krb',
+  swept_path: 'swp',
   logger: 'lg',
 } as const;

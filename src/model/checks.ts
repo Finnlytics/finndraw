@@ -17,6 +17,7 @@ import type { Aisle, Building, Door, Layout, Point, RackingRun, SiteRegion } fro
 import { add, centroid, closestOnSegment, convexOverlap, dot, edges, pointInPolygon, rotate, scale, sub } from './vec2';
 import { mappingChecks } from './mapping';
 import { resultsChecks } from './results';
+import { yardChecks } from './yard';
 
 export interface CheckIssue {
   level: 'error' | 'warning';
@@ -511,6 +512,7 @@ export function standardsChecks(layout: Layout, library: ComponentLibrary = []):
   mezzanineChecks(layout, c);
   mappingChecks(layout, c);
   resultsChecks(layout, c);
+  yardChecks(layout, library, c);
   return { issues: c.issues, checked: c.checked };
 }
 
@@ -540,4 +542,7 @@ export const CHECKS: CheckInfo[] = [
   { id: 'mapping.grid', title: 'Temperature mapping logger grid', looksAt: 'Each mapping study\'s logger positions: inside its zone, and no point of the zone further from a logger than a 10 m grid allows; temperature controlled zones without a study', figures: refs('whoGrid') },
   { id: 'mapping.heights', title: 'Temperature mapping logger heights', looksAt: 'The heights at each grid position against the WHO heights for the ceiling', figures: refs('whoHeights') },
   { id: 'mapping.results', title: 'Temperature mapping results', looksAt: 'Studies with readings: readings outside the zone\'s temperature range, loggers with no readings, readings shorter than the planned study', figures: [] },
+  { id: 'yard.swept', title: 'Swept paths', looksAt: 'Each swept path, driven forwards with its corners rounded to the vehicle\'s tightest turn: where the vehicle\'s body hits a building, wall, column, kerb, parking or trailer bay (not the bay it starts or ends in), gate post or equipment; turns tighter than the vehicle can make; a trailer past 90° to its tractor', figures: [] },
+  { id: 'yard.apron', title: 'Apron in front of dock doors', looksAt: 'The clear depth straight out from each dock door, across its width, to the nearest obstacle or the site boundary, against the design vehicle\'s length plus room to manoeuvre', figures: refs('apronNa', 'apronEu') },
+  { id: 'yard.bays', title: 'Trailer bays for the vehicle', looksAt: 'Trailer bays and HGV parking: the bay length against the trailer (or the whole vehicle for bays with tractors) and the regional bay width', figures: refs('bayWidthNa', 'bayWidthEu', 'bayLengthNa', 'bayLengthEu') },
 ];

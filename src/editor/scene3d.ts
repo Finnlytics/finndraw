@@ -26,6 +26,7 @@ const MATERIAL_TOKEN: Record<string, string> = {
   door_personnel: '--fd-door-personnel', leveller: '--fd-leveller', shelter: '--fd-column', aisle: '--fd-aisle', road: '--fd-road',
   marking: '--fd-marking', parking: '--fd-parking', gate: '--fd-gate', logger: '--fd-logger', door_curtain: '--fd-door-roller',
   mezzanine: '--fd-mezzanine', handrail: '--fd-rack-beam', conveyor: '--fd-conveyor', equipment: '--fd-equipment', area: '--fd-area',
+  kerb: '--fd-kerb', swept: '--fd-swept',
 };
 
 const ZONE_TOKEN: Record<string, string> = {
@@ -40,7 +41,7 @@ function materialToken(m: Material): string {
   return MATERIAL_TOKEN[m] ?? '--fd-wall';
 }
 
-const OPACITY: Partial<Record<string, number>> = { wall: 0.5, aisle: 0.35, door_curtain: 0.45, area: 0.3 };
+const OPACITY: Partial<Record<string, number>> = { wall: 0.5, aisle: 0.35, door_curtain: 0.45, area: 0.3, swept: 0.55 };
 
 const v3 = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
 

@@ -4,6 +4,8 @@ import { heatGrid, heatPoints, studyRange, studySummary } from '@/model/results'
 import { STAIR_GOING_MM, buildingEdge, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
 import { cadCorners } from '@/model/cad';
+import { sweptPath } from '@/model/swept';
+import { sweptHits } from '@/model/yard';
 import { loggerPositions } from '@/model/mapping';
 import { rackRows, runLength } from '@/model/racking';
 import type { CadPath, CadUnderlay, Element, Layout, Point, ZoneType } from '@/model/types';
@@ -239,6 +241,38 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
     case 'cad_underlay':
       // Drawn by UnderlayLayer, under everything else.
       return null;
+    case 'kerb': {
+      if (el.closed && el.points.length > 2) {
+        return <polygon points={pts(el.points)} className={cn('fill-kerb/25', edge ?? 'stroke-kerb', g)} strokeWidth={sel || hov ? w : 1.5} {...NS} />;
+      }
+      const d = `M${el.points.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
+      return (
+        <g className={g}>
+          <path d={d} className={cn('fill-none', sel ? 'stroke-select' : hov ? 'stroke-select/70' : 'stroke-kerb')} strokeWidth={Math.max(el.widthMm, 1)} strokeLinejoin="round" />
+          <path d={d} className="fill-none stroke-kerb" strokeWidth={1.5} {...NS} />
+        </g>
+      );
+    }
+    case 'swept_path': {
+      const r = sweptPath(el);
+      const bodies: Point[][] = r.poses.flatMap((p) => (p.trailer ? [p.tractor, p.trailer] : [p.tractor]));
+      const last = r.poses[r.poses.length - 1];
+      const hits = ghost ? [] : sweptHits(layout, el);
+      const line = (p: Point[]) => `M${p.map((q) => `${q[0]} ${q[1]}`).join(' L')}`;
+      return (
+        <g className={g}>
+          {/* One path of every position the body takes: with nonzero filling, the overlaps fill once. */}
+          <path d={pathOf(bodies)} className="fill-swept/15 stroke-none" fillRule="nonzero" />
+          {r.tracks.map((t, i) => <path key={i} d={line(t)} className="fill-none stroke-swept/70" strokeWidth={1} {...NS} />)}
+          <path d={line(r.path)} className={cn('fill-none', edge ?? 'stroke-swept')} strokeWidth={sel || hov ? 2.5 : 1.5} {...NS} />
+          <path d={line(el.points)} className="fill-none stroke-swept/50" strokeWidth={1} strokeDasharray="6 4" {...NS} />
+          {last && <path d={pathOf(last.trailer ? [last.tractor, last.trailer] : [last.tractor])} className="fill-swept/30 stroke-swept" strokeWidth={1.5} {...NS} />}
+          {hits.map((h, i) => (
+            <path key={i} d={pathOf([h.part === 'trailer' ? h.pose.trailer! : h.pose.tractor])} className="fill-destructive/25 stroke-destructive" strokeWidth={1.5} {...NS} />
+          ))}
+        </g>
+      );
+    }
     case 'road': {
       const d = `M${el.points.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
       return (
@@ -254,7 +288,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
 /** Every element, in drawing order: zones under the building's contents, the yard first. */
 const ORDER: Record<Element['type'], number> = {
   road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
-  area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11, underlay: -1, cad_underlay: -1,
+  area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11, underlay: -1, cad_underlay: -1, kerb: 1, swept_path: 12,
 };
 
 

@@ -22,7 +22,7 @@ import { SNAP_LABEL, type Snap, type SnapKind, infer, snapColour } from './snap'
 export type ToolName =
   | 'select' | 'building' | 'wall' | 'columns' | 'door' | 'zone' | 'racking' | 'aisle' | 'road' | 'gate'
   | 'parking' | 'trailer_bays' | 'marshalling' | 'mezzanine' | 'conveyor' | 'equipment' | 'area'
-  | 'picture_scale' | 'picture_straighten';
+  | 'kerb' | 'swept_path' | 'picture_scale' | 'picture_straighten';
 
 export interface PtrEvt {
   /** Cursor on the plan, in millimetres. */
@@ -484,13 +484,15 @@ const rectPts = (a: Point, b: Point): Point[] => [a, [b[0], a[1]], b, [a[0], b[1
 class LineTool extends Tool {
   private pts: Point[] = [];
 
-  constructor(ed: Editor, private kind: 'wall' | 'aisle' | 'road' | 'conveyor') {
+  constructor(ed: Editor, private kind: 'wall' | 'aisle' | 'road' | 'conveyor' | 'kerb' | 'swept_path') {
     super(ed);
     this.hint = {
       wall: 'Click the start and end of each wall; it carries on from the last end. Pick the wall or cold room panel on the left. Esc to stop.',
       aisle: 'Click the start and end of the aisle centreline. The width is on the left.',
       road: 'Click along the road, then Enter or double-click to finish.',
       conveyor: 'Click along the conveyor, then Enter or double-click to finish. A spiral conveyor goes down with one click at its centre.',
+      kerb: 'Click along the kerb, then Enter or double-click to finish. Click the first point again to close it into an island.',
+      swept_path: 'Click along the path the front of the vehicle takes (the middle of its steering axle), driving forwards, then Enter or double-click. Corners are rounded to its tightest turn.',
     }[kind];
   }
 
@@ -500,11 +502,18 @@ class LineTool extends Tool {
 
   busy() { return this.pts.length > 0; }
 
+  /** Drawn through any number of points, finished with Enter. */
+  private multi() {
+    return this.kind === 'road' || this.kind === 'conveyor' || this.kind === 'kerb' || this.kind === 'swept_path';
+  }
+
   private input(points: Point[]): ElementInput {
     const o = this.ed.options;
     if (this.kind === 'wall') return { type: 'wall', componentId: o.wallComponentId, start: points[0], end: points[1] };
     if (this.kind === 'conveyor') return { type: 'conveyor', componentId: o.conveyorComponentId, points };
     if (this.kind === 'aisle') return { type: 'aisle', start: points[0], end: points[1], widthMm: o.aisleWidthMm, truckComponentId: o.truckComponentId || undefined };
+    if (this.kind === 'kerb') return { type: 'kerb', componentId: 'yard.kerb.global', points };
+    if (this.kind === 'swept_path') return { type: 'swept_path', points, vehicleComponentId: o.vehicleComponentId };
     return { type: 'road', points, widthMm: o.roadWidthMm };
   }
 
@@ -521,6 +530,13 @@ class LineTool extends Tool {
     }
     const from = this.pts[this.pts.length - 1];
     if (from && dist(from, p) < 1) return;
+    // A kerb closes into an island on its first point.
+    if (this.kind === 'kerb' && this.pts.length >= 3 && dist(this.pts[0], p) * this.ed.plan.zoom < 8) {
+      this.place({ ...this.input(this.pts), closed: true });
+      this.pts = [];
+      this.cancel();
+      return;
+    }
     this.pts.push(p);
     if (this.kind === 'wall' && this.pts.length === 2) {
       this.place(this.input(this.pts));
@@ -535,7 +551,7 @@ class LineTool extends Tool {
   onDouble() { this.onEnter(); }
 
   onEnter() {
-    if ((this.kind === 'road' || this.kind === 'conveyor') && this.pts.length >= 2) this.place(this.input(this.pts));
+    if (this.multi() && this.pts.length >= 2) this.place(this.input(this.pts));
     this.pts = [];
     this.cancel();
   }
@@ -550,7 +566,7 @@ class LineTool extends Tool {
       this.drawSnap(o, s);
     } else if (from) {
       const pts = [...this.pts, s.p];
-      o.ghosts.push(buildElement(this.ed.layout, this.input(this.kind === 'road' || this.kind === 'conveyor' ? pts : [from, s.p]), this.ed.library));
+      o.ghosts.push(buildElement(this.ed.layout, this.input(this.multi() ? pts : [from, s.p]), this.ed.library));
       this.ed.setMeasure(dist(from, s.p));
       this.drawSnap(o, s, from, this.ed.fmt(dist(from, s.p)));
     } else {
@@ -992,5 +1008,7 @@ export function makeTool(name: ToolName, ed: Editor): Tool {
     case 'mezzanine': return new OutlineTool(ed, 'mezzanine');
     case 'conveyor': return new LineTool(ed, 'conveyor');
     case 'columns': return new ColumnsTool(ed);
+    case 'kerb': return new LineTool(ed, 'kerb');
+    case 'swept_path': return new LineTool(ed, 'swept_path');
   }
 }

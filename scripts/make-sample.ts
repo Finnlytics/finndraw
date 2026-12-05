@@ -119,8 +119,10 @@ for (let i = 0; i < 2; i++) {
 // Yard
 add({ type: 'road', id: 'rd_main', name: 'Yard road', componentId: 'yard.road-two-way.global', points: [[-25000, -16000], [78000, -16000], [78000, 50000]] });
 add({ type: 'gate', id: 'gat_main', name: 'Main gate', componentId: 'yard.gate.global', code: 'G1', position: [-20000, -19650], rotationDeg: 90 });
-add({ type: 'trailer_bays', id: 'trb_south', name: 'Trailer park', code: 'TP', componentId: 'yard.trailer-bays.eu', position: [2000, -40000], count: 8 });
+add({ type: 'trailer_bays', id: 'trb_south', name: 'Trailer park', code: 'TP', componentId: 'yard.trailer-bays.eu', position: [2000, -46000], count: 8 });
 add({ type: 'parking', id: 'prk_staff', name: 'Staff car park', code: 'C', componentId: 'yard.parking-car.global', position: [44000, -32000], count: 12 });
+add({ type: 'kerb', id: 'krb_island', name: 'Gate island', componentId: 'yard.kerb.global', closed: true, points: [[-23000, -26000], [-21000, -26000], [-21000, -20500], [-23000, -20500]] });
+add({ type: 'swept_path', id: 'swp_gate_east', name: 'Gate to the east yard', vehicleComponentId: 'vehicle.artic-16.5m.eu', points: [[-30000, -16000], [78000, -16000], [78000, 45000]] });
 add({ type: 'parking', id: 'prk_visitors', name: 'HGV waiting', code: 'H', componentId: 'yard.parking-hgv.global', position: [-18000, 0], rotationDeg: -90, count: 3 });
 
 // A temperature mapping study of the chilled store, from the WHO grid. Fixed ids keep the file stable.

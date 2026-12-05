@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   AlignJustify, BrickWall, Car, ChevronDown, ChevronRight, DoorOpen, Fence, Grid2x2, LandPlot, Layers, type LucideIcon,
-  Layers2, MousePointer2, MoveHorizontal, Package, Route, SquareDashed, Truck, Warehouse, Waypoints,
+  Layers2, MousePointer2, MoveHorizontal, Package, Route, Spline, SquareDashed, SquareRoundCorner, Truck, Warehouse, Waypoints,
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -40,6 +40,8 @@ const SECTIONS: { title: string; items: ToolItem[] }[] = [
     { tool: 'parking', icon: Car, label: 'Parking', key: 'P' },
     { tool: 'trailer_bays', icon: Truck, label: 'Trailer bays', key: 'T' },
     { tool: 'marshalling', icon: AlignJustify, label: 'Marshalling lanes', key: 'M' },
+    { tool: 'kerb', icon: SquareRoundCorner, label: 'Kerb', key: 'J' },
+    { tool: 'swept_path', icon: Spline, label: 'Swept path', key: 'S' },
   ] },
 ];
 
@@ -157,6 +159,9 @@ function ToolOptions() {
     case 'area':
       body = <OptionSelect label="Area" value={o.areaComponentId} options={comps((c) => c.elementType === 'area')} onChange={(v) => ed.setOption('areaComponentId', v)} />;
       break;
+    case 'swept_path':
+      body = <OptionSelect label="Vehicle" value={o.vehicleComponentId} options={comps((c) => c.family === 'vehicle')} onChange={(v) => ed.setOption('vehicleComponentId', v)} />;
+      break;
     case 'gate':
       body = <Check label="Turn a quarter (Tab)" checked={o.flip} onChange={(v) => ed.setOption('flip', v)} />;
       break;
@@ -224,7 +229,7 @@ const GROUPS: { type: Element['type'][]; title: string }[] = [
   { type: ['aisle'], title: 'Aisles' },
   { type: ['wall', 'column', 'column_grid'], title: 'Walls and columns' },
   { type: ['mezzanine', 'conveyor', 'equipment', 'area'], title: 'Equipment and areas' },
-  { type: ['road', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes'], title: 'Yard' },
+  { type: ['road', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes', 'kerb', 'swept_path'], title: 'Yard' },
   { type: ['mapping_study'], title: 'Mapping studies' },
   { type: ['underlay', 'cad_underlay'], title: 'Pictures and drawings' },
 ];

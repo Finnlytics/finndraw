@@ -14,6 +14,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
       ['A', 'Aisle'],
       ['N, K, E, U', 'Mezzanine, conveyor, equipment (packing benches, chargers, tanks), area (charging, ante room, office)'],
       ['O, G, P, T, M', 'Road, gate, parking, trailer bays, marshalling lanes'],
+      ['J, S', 'Kerb (click its first point again for an island), swept path of a vehicle'],
       ['I', 'Trace over a picture or a DXF drawing: pick one, or drop it on the plan'],
     ],
   },

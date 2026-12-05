@@ -34,7 +34,8 @@
         "conveyor",
         "cold_room",
         "equipment",
-        "area"
+        "area",
+        "vehicle"
       ]
     },
     "name": {
@@ -78,7 +79,8 @@
         "mezzanine",
         "conveyor",
         "equipment",
-        "area"
+        "area",
+        "kerb"
       ]
     },
     "defaults": {

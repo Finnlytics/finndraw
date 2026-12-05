@@ -179,6 +179,10 @@
             "mena"
           ],
           "description": "Where the site is, for checks whose figures differ by region. na is North America."
+        },
+        "designVehicle": {
+          "$ref": "#/$defs/vehicle",
+          "description": "The largest vehicle the yard is designed for, for the apron and trailer bay checks. When missing, the region's usual one."
         }
       }
     },
@@ -347,7 +351,9 @@
             "equipment",
             "area",
             "underlay",
-            "cad_underlay"
+            "cad_underlay",
+            "kerb",
+            "swept_path"
           ]
         }
       },
@@ -590,6 +596,30 @@
           },
           "then": {
             "$ref": "#/$defs/cad_underlay"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "kerb"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/kerb"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "swept_path"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/swept_path"
           }
         }
       ]
@@ -1419,6 +1449,10 @@
         },
         "code": {
           "type": "string"
+        },
+        "withTractor": {
+          "type": "boolean",
+          "description": "The bays take whole vehicles rather than trailers dropped on their own"
         }
       }
     },
@@ -2315,6 +2349,167 @@
         },
         "hidden": {
           "type": "boolean"
+        }
+      }
+    },
+    "vehicle": {
+      "description": "A road vehicle for swept paths and yard checks: an articulated vehicle (tractor and semi-trailer) or a rigid one. Lengths are along the vehicle, in millimetres.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "required": [
+        "id",
+        "vehicleType",
+        "overallLengthMm",
+        "widthMm",
+        "frontOverhangMm",
+        "wheelbaseMm",
+        "rearOverhangMm",
+        "minTurningRadiusMm"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "vehicleType": {
+          "enum": [
+            "articulated",
+            "rigid"
+          ]
+        },
+        "overallLengthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "frontOverhangMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "wheelbaseMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "rearOverhangMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "fifthWheelLeadMm": {
+          "type": "number"
+        },
+        "trailerLengthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "trailerWidthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "kingpinToFrontMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "kingpinToAxleMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "minTurningRadiusMm": {
+          "$ref": "#/$defs/positiveMm",
+          "description": "The tightest path the middle of the steering axle can follow"
+        }
+      }
+    },
+    "kerb": {
+      "description": "A kerb in the yard, or a kerbed island when closed. Swept paths must stay off it.",
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "points",
+        "widthMm",
+        "heightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "kerb"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "closed": {
+          "type": "boolean"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/mm"
+        }
+      }
+    },
+    "swept_path": {
+      "description": "The path a vehicle drives forwards through the yard: points is the path of the middle of its steering axle, with corners rounded to at least its tightest turn. FinnDraw works out where its body goes and checks it against the site.",
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "points",
+        "vehicle"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "swept_path"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "vehicle": {
+          "$ref": "#/$defs/vehicle"
+        },
+        "turnRadiusMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "clearanceMm": {
+          "$ref": "#/$defs/mm"
         }
       }
     }

@@ -2,7 +2,7 @@
  * Operations on a layout, shared by the editor and the MCP server. Each one changes the layout in
  * place and returns what it made. None of them knows about React or three.js.
  */
-import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, truckFrom } from './components';
+import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, truckFrom, vehicleFrom } from './components';
 import { RACKING_PRESETS } from './defaults';
 import { clampDoorOffset, doorEdge, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
@@ -93,6 +93,8 @@ function typeDefaults(type: ElementType, input: ElementInput): Record<string, un
     case 'equipment': return { equipmentType: 'other', rotationDeg: 0, widthMm: 1000, depthMm: 1000, heightMm: 1000 };
     case 'area': return { areaType: 'other', polygon: [] };
     case 'underlay': return { name: 'Picture', rotationDeg: 0, mmPerPx: 50, opacity: 0.5 };
+    case 'kerb': return { points: [], widthMm: 150, heightMm: 125 };
+    case 'swept_path': return { points: [] };
     case 'cad_underlay': return { name: 'Drawing', rotationDeg: 0, mmPerUnit: 1, opacity: 0.7, layers: [], paths: [] };
   }
 }
@@ -123,7 +125,7 @@ function nextName(layout: Layout, type: ElementType, base: string): string {
 const BASE_NAMES: Partial<Record<ElementType, string>> = {
   building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Columns', racking_run: 'Run', gate: 'Gate',
   parking: 'Parking', trailer_bays: 'Trailer bays', marshalling_lanes: 'Marshalling', road: 'Road',
-  mezzanine: 'Mezzanine', conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area',
+  mezzanine: 'Mezzanine', conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', kerb: 'Kerb', swept_path: 'Swept path',
 };
 
 /**
@@ -146,13 +148,18 @@ export function buildElement(layout: Layout, input: ElementInput, library: Compo
     if (tc) fromComp.truck = truckFrom(tc);
     delete fromComp.truckComponentId;
   }
+  // A swept path takes its vehicle from a vehicle component, by default the EU articulated lorry.
+  if (input.type === 'swept_path' && !input.vehicle) {
+    const vc = findComponent(library, (input.vehicleComponentId as string | undefined) ?? 'vehicle.artic-16.5m.eu');
+    if (vc) fromComp.vehicle = vehicleFrom(vc);
+  }
   if (typeof fromComp.levellerComponentId === 'string') {
     const lc = findComponent(library, fromComp.levellerComponentId);
     if (lc) fromComp.leveller = levellerFrom(lc);
     delete fromComp.levellerComponentId;
   }
   const typed = { ...input, ...fromComp, ...stripUndefined(input) } as ElementInput;
-  const { truckComponentId: _t, ...given } = stripUndefined(input);
+  const { truckComponentId: _t, vehicleComponentId: _v, ...given } = stripUndefined(input);
   const el = {
     ...typeDefaults(input.type, typed),
     ...fromComp,

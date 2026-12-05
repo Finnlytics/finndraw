@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.kerb.global",
+  "family": "yard",
+  "name": "Kerb",
+  "description": "A kerb line, or a kerbed island when closed. Swept paths are checked against it.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "kerb",
+  "defaults": {
+    "widthMm": 150,
+    "heightMm": 125
+  },
+  "sources": [
+    {
+      "title": "Planning size for a standard kerb; check against the highway or civil engineer's details",
+      "confirmed": false
+    }
+  ]
+}

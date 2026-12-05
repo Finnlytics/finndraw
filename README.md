@@ -59,7 +59,7 @@ There are two samples on the File menu:
   its properties changes that. Moving the mezzanine moves the racking on it.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
   R racking, A aisle, O, G, P, T and M for roads, gates, parking, trailer bays and marshalling
-  lanes, and N, K, E and U for mezzanines, conveyors, equipment (packing benches, chargers, sprinkler
+  lanes, J and S for kerbs and swept paths, and N, K, E and U for mezzanines, conveyors, equipment (packing benches, chargers, sprinkler
   tanks) and areas (MHE charging, ante rooms, offices, plant). V or Space selects. The Wall tool
   draws partitions, fire walls, mesh cages or cold room panels, and the Door tool puts doors in
   those walls as well as the building's outside walls, including high speed doors, strip curtains
@@ -138,6 +138,39 @@ and the npm DXF parsers were either unmaintained (`dxf-parser`'s last release wa
 brought rendering code FinnDraw doesn't need. Three small test drawings are in
 [`samples/dxf/`](samples/dxf/), written by [`scripts/make-dxf.ts`](scripts/make-dxf.ts).
 
+## The yard
+
+The yard is drawn with roads, gates, parking, trailer bays, marshalling lanes and kerbs (J; click
+the first point again to make a kerbed island), and FinnYMS will work from the same layout. Three
+checks look at it against the vehicles that use it.
+
+- **Swept paths.** The Swept path tool (S) draws the path the front of a vehicle takes through the
+  yard: click along it, then Enter. FinnDraw rounds the corners to the vehicle's tightest turn and
+  drives the vehicle along it: the middle of the steering axle follows the path, the drive axle
+  follows at the wheelbase and the trailer's axles follow the kingpin, as swept path software does
+  at low speed. The plan shades where the body goes, draws the tracks of its outside corners and
+  wheels, and marks in red where it hits a building, wall, column, kerb, parking or trailer bay
+  (not the bay the path starts or ends in), gate post or equipment. A turn too tight for the legs
+  either side, or a trailer past 90° to its tractor, is flagged too. It's forwards only for now.
+- **The apron in front of dock doors.** The clear depth straight out from each dock door, across
+  its width, to the nearest obstacle or the site boundary, against the yard's design vehicle: its
+  length plus room to manoeuvre. Trailer bays that start at the dock are where the trailers stand,
+  so they don't count.
+- **Trailer bays.** Bay length against the trailer (or the whole vehicle, for bays marked for
+  whole vehicles and HGV parking) and the regional bay width.
+
+The yard's design vehicle is set under Site; by default it's the region's usual one. The vehicles
+are library components in [`components/vehicles/`](components/vehicles/), each figure with its
+source and whether it was read there:
+
+| Vehicle | Figures | Source | Confirmed |
+|---|---|---|---|
+| Articulated lorry, 16.5 m (EU and UK) | 16.5 m long, 2.55 m wide, turns within a 12.5 m outer and 5.3 m inner circle, kingpin to rear 12 m | Directive 96/53/EC Annex I; UK Construction and Use Regulations 1986, regulations 7 and 13A | Yes |
+| | Overhangs, 3.8 m wheelbase, 7.8 m kingpin to bogie | FTA Design Articulated Vehicle (2016), read in Amey's copy | Yes |
+| | Steering axle's tightest path 10.8 m | Worked out so the outside front corner sweeps the 12.5 m circle | No |
+| Tractor-trailer, 53 ft (WB-67, North America) | 73.5 ft long, 8.5 ft wide, 4 ft front overhang, 45.5 ft kingpin to tandem, 45 ft design turning radius | AASHTO Green Book via FHWA's Truck Parking Development Handbook, the Freight Curriculum and Portland's truck design guide | Yes |
+| | 41 ft centreline turning radius | AASHTO via TxDOT and Iowa DOT, not read cleanly | No |
+
 ## Checks against the standards
 
 The checks list on the right runs as you draw, and the MCP server's `validate` tool returns the
@@ -162,6 +195,9 @@ a racking, fire or dock specialist should still check the design.
 | Racking on a mezzanine | The run's full load over its footprint against the deck's rated load; runs off the edge of the deck; floor racking reaching into a deck above; uprights above the building | The deck's rating as entered | |
 | Temperature mapping grid and heights | A logger every 5 to 10 m; at floor, 1.2 m and 3.0 m up to a 3.6 m ceiling, a vertical array above | WHO TRS 992 Annex 5, Supplement 8 | Yes |
 | Temperature mapping results | Readings outside the zone's range, loggers with no readings, readings shorter than the planned study | The zone's range | |
+| Swept paths | Where the vehicle's body hits something, turns too tight, and jackknifing | The vehicle profile | See the vehicles above |
+| Apron in front of dock doors | Twice the vehicle plus 5 to 15 ft by door centres in North America; 25 m for a 16.5 m artic (its length plus 8.5 m) elsewhere | Rite-Hite quoting the ATA; ARMO's loading bay planning manual | Yes, with FinnDraw's reading of the 5 to 15 ft range |
+| Trailer bays | 12 ft wide and 74 ft long for tractor-trailers in North America; 3.5 by 17 m in Europe and the UK | FHWA Truck Parking Development Handbook; Thurrock Council's parking standards | Yes (one UK council's standard for Europe) |
 
 The figures live in [`src/model/standards.ts`](src/model/standards.ts) and the checks in
 [`src/model/checks.ts`](src/model/checks.ts), each with a test. The site's region (Site panel)
@@ -259,6 +295,13 @@ The rules that matter:
   `mmPerUnit`, `layers`, and `paths` (flat lists of x and y), `circles` and `texts` in drawing
   units from the origin; drawing only). A reader should skip element types it doesn't know: new ones are
   added within v1.
+- **The yard.** `kerb` (points, `widthMm`, `heightMm`, `closed` for an island) and `swept_path`
+  (`points`, the path of the middle of the steering axle driving forwards, and a `vehicle`, with
+  optional `turnRadiusMm` and `clearanceMm`). A vehicle profile has `vehicleType` (articulated or
+  rigid), `overallLengthMm`, `widthMm`, `frontOverhangMm`, `wheelbaseMm`, `rearOverhangMm`,
+  `fifthWheelLeadMm`, `trailerLengthMm`, `trailerWidthMm`, `kingpinToFrontMm`, `kingpinToAxleMm`
+  and `minTurningRadiusMm`. `site.designVehicle` is the yard's largest vehicle, and a
+  `trailer_bays` row with `withTractor` takes whole vehicles.
 - **For the checks**, `site.region` (`na`, `eu`, `uk`, `apac`, `latam`, `mena`) picks regional
   figures, a building's `sprinklers` (with `deflectorHeightMm` and `inRack`) turns on the sprinkler
   checks, and an aisle's `truck` (a truck profile: type, `turningRadiusMm`, `loadDistanceMm`,
@@ -346,7 +389,8 @@ The tools:
 | `add_building`, `add_wall`, `add_columns`, `add_door` | Structure: outlines, partitions, fire walls, cold room panels and cages, columns and column grids, doors in outside walls or in walls |
 | `add_zone`, `add_racking_run`, `add_aisle` | Storage: zones with FinnWMS's rules, racking (on the floor or a mezzanine) and aisles with their truck |
 | `add_mezzanine`, `add_conveyor`, `add_equipment`, `add_area` | Decks with their load rating and stairs, conveyors and spirals, packing benches, chargers and tanks, and floor that isn't stock |
-| `add_yard_element` | Gates, parking, trailer bays, marshalling lanes and roads |
+| `add_yard_element` | Gates, parking, trailer bays, marshalling lanes, roads and kerbs |
+| `check_swept_path`, `yard_report` | Drive a vehicle along a path and say what it hits (and save it as a swept path); the apron in front of each dock door and the yard checks |
 | `add_element`, `update_element`, `remove_element` | Anything else as raw JSON, changes and removals |
 | `list_elements`, `get_element` | What's in a layout (a picture's data and long readings are left out of replies) |
 | `validate`, `describe_checks` | The problems found, what each check looked at, and each figure's source and whether it's confirmed |
@@ -417,9 +461,9 @@ Not built yet, in no particular order:
   export formats once real files are to hand.
 - Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the
   makers' tables, and truck profiles from real data sheets.
-- Clearances from racking to columns and other structure (only walls are checked), transverse flues
-  between runs end to end, the point loads of racking on a mezzanine deck, and swept paths in the
-  yard.
+- The point loads of racking on a mezzanine deck.
+- Reversing in swept paths (into a dock or a bay), and steering speed, so a swept path can show a
+  vehicle backing onto a door.
 
 ## Licence
 

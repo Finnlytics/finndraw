@@ -1,0 +1,75 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "vehicle.tractor-trailer-53ft.na",
+  "family": "vehicle",
+  "name": "Tractor-trailer, 53 ft (WB-67)",
+  "description": "The AASHTO WB-67 interstate semitrailer design vehicle: a tractor and 53 ft trailer, 73.5 ft long, with the kingpin over the drive tandem. Its tightest turn is the AASHTO centreline turning radius of 41 ft.",
+  "regions": [
+    "na"
+  ],
+  "defaults": {
+    "vehicleType": "articulated",
+    "overallLengthMm": 22403,
+    "widthMm": 2591,
+    "frontOverhangMm": 1219,
+    "wheelbaseMm": 5944,
+    "rearOverhangMm": 900,
+    "fifthWheelLeadMm": 0,
+    "trailerLengthMm": 16154,
+    "trailerWidthMm": 2591,
+    "kingpinToFrontMm": 914,
+    "kingpinToAxleMm": 13868,
+    "minTurningRadiusMm": 12497
+  },
+  "clearances": [
+    {
+      "name": "overall length (73.5 ft), width (8.5 ft), front overhang (4 ft), rear overhang from the tandem (4.5 ft)",
+      "valueMm": 22403,
+      "source": "AASHTO Green Book (2018) table 2-4a, as reproduced in the Freight Curriculum, table 2.1",
+      "confirmed": true,
+      "note": "Read in the reproduction, not the Green Book itself"
+    },
+    {
+      "name": "trailer 53 ft, tractor nose to kingpin 23.5 ft, kingpin to rear tandem 45.5 ft",
+      "valueMm": 13868,
+      "source": "FHWA Truck Parking Development Handbook (2022), table 5, citing the Green Book (2018). The 19.5 ft wheelbase, the kingpin over the tandem and the 3 ft kingpin to trailer front are worked out from it",
+      "confirmed": true
+    },
+    {
+      "name": "minimum design turning radius (outside front wheel)",
+      "valueMm": 13716,
+      "source": "AASHTO (2001) via City of Portland, Designing for Truck Movements (2008), appendix B-1: 45 ft",
+      "confirmed": true
+    },
+    {
+      "name": "centreline turning radius (steering axle)",
+      "valueMm": 12497,
+      "source": "AASHTO Green Book, 41 ft, as given in TxDOT's Roadway Design Manual table 4-1 and Iowa DOT 6A-2",
+      "confirmed": false,
+      "note": "TxDOT's table read scrambled; Iowa DOT's page couldn't be read"
+    },
+    {
+      "name": "tractor rear overhang behind the drive tandem",
+      "valueMm": 900,
+      "source": "A typical figure; the design vehicle doesn't give it and the trailer covers it",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "FHWA Truck Parking Development Handbook (2022), table 5",
+      "url": "https://www.governmentattic.org/51docs/FHWATrkPkgHdbk2022.pdf",
+      "confirmed": true
+    },
+    {
+      "title": "Freight Curriculum, physical dimensions and weights, table 2.1 (AASHTO 2018 table 2-4a)",
+      "url": "https://swash17.github.io/FreightCurriculum/physical-dimensions-and-weights.html",
+      "confirmed": true
+    },
+    {
+      "title": "City of Portland, Designing for Truck Movements and Other Large Vehicles (2008), appendix B-1",
+      "url": "https://www.portland.gov/sites/default/files/2020-05/designing-for-truck-movements-and-other-large-vehicles-in-portland.pdf",
+      "confirmed": true
+    }
+  ]
+}

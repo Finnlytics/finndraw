@@ -51,6 +51,12 @@ export interface Site {
    * door widths). na is North America; eu and uk are Europe and the UK.
    */
   region?: SiteRegion;
+  /**
+   * The largest vehicle the yard is designed for, used by the apron depth and trailer bay checks.
+   * When missing, the region's usual one: a 16.5 m articulated lorry in Europe and the UK, a 53 ft
+   * tractor-trailer in North America.
+   */
+  designVehicle?: VehicleProfile;
 }
 
 export const SITE_REGIONS = ['na', 'eu', 'uk', 'apac', 'latam', 'mena'] as const;
@@ -87,7 +93,9 @@ export type Element =
   | Equipment
   | Area
   | Underlay
-  | CadUnderlay;
+  | CadUnderlay
+  | Kerb
+  | SweptPath;
 
 export type ElementType = Element['type'];
 
@@ -454,6 +462,8 @@ export interface TrailerBays extends Base {
   bayWidthMm: number;
   bayDepthMm: number;
   code?: string;
+  /** The bays take whole vehicles, tractor and all, rather than trailers dropped on their own. */
+  withTractor?: boolean;
 }
 
 /** Marshalling lanes where loads are assembled before loading, side by side along local +x. */
@@ -726,4 +736,62 @@ export interface CadText {
   height: number;
   rotationDeg?: number;
   align?: 'start' | 'middle' | 'end';
+}
+
+export const VEHICLE_TYPES = ['articulated', 'rigid'] as const;
+export type VehicleType = (typeof VEHICLE_TYPES)[number];
+
+/**
+ * A road vehicle for swept paths and yard checks: an articulated vehicle (a tractor pulling a
+ * semi-trailer on its fifth wheel) or a rigid one. Lengths are along the vehicle.
+ */
+export interface VehicleProfile {
+  /** Names the profile, e.g. "artic-16.5m" or "wb-67". */
+  id: string;
+  name?: string;
+  vehicleType: VehicleType;
+  overallLengthMm: number;
+  /** Width of the tractor or rigid vehicle, mirrors left out. */
+  widthMm: number;
+  /** Front of the cab to the steering axle. */
+  frontOverhangMm: number;
+  /** Steering axle to the drive axle (the middle of a drive bogie). */
+  wheelbaseMm: number;
+  /** Drive axle to the back of the tractor or rigid vehicle. */
+  rearOverhangMm: number;
+  /** How far the fifth wheel (the kingpin) is ahead of the drive axle. */
+  fifthWheelLeadMm?: number;
+  trailerLengthMm?: number;
+  trailerWidthMm?: number;
+  /** Kingpin to the front of the semi-trailer. */
+  kingpinToFrontMm?: number;
+  /** Kingpin to the middle of the semi-trailer's axle bogie. */
+  kingpinToAxleMm?: number;
+  /** The tightest path the middle of the steering axle can follow, as a radius. */
+  minTurningRadiusMm: number;
+}
+
+/** A kerb in the yard, or a kerbed island when closed. Swept paths must stay off it. */
+export interface Kerb extends Base {
+  type: 'kerb';
+  points: Point[];
+  /** An island: the points go round it. */
+  closed?: boolean;
+  widthMm: number;
+  heightMm: number;
+}
+
+/**
+ * The path a vehicle drives through the yard, driving forwards, and the vehicle. `points` is the
+ * path of the middle of its steering axle as sketched; corners are rounded to at least the
+ * vehicle's tightest turn (or `turnRadiusMm` if larger) before its swept path is worked out.
+ */
+export interface SweptPath extends Base {
+  type: 'swept_path';
+  points: Point[];
+  vehicle: VehicleProfile;
+  /** Radius to round the sketched corners to. Default the vehicle's minimum. */
+  turnRadiusMm?: number;
+  /** A margin kept clear round the vehicle's body for the check. Default 0. */
+  clearanceMm?: number;
 }
