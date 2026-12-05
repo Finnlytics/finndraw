@@ -9,12 +9,12 @@ with research on standard sizes in `../platform/finndraw/research/`.
 
 | Path | What's there |
 |---|---|
-| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), swept paths (`swept.ts`) and the yard checks (`yard.ts`), writing layout files (`serialise.ts`), the round trip with FinnWMS (`finnwms.ts`: reading FinnWMS's layout answer, and FinnWMS's limits), the site generator (`generate.ts`: a site laid out from a brief, with its presets), generated 3D solids, units |
+| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), swept paths (`swept.ts`) and the yard checks (`yard.ts`), writing layout files (`serialise.ts`), the round trip with FinnWMS (`finnwms.ts`: reading FinnWMS's layout answer, and FinnWMS's limits), the site generator (`generate.ts`: a site laid out from a brief, with its presets), sharing a view in a link (`share.ts`), generated 3D solids, units |
 | `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
 | `components/` | The component library, one JSON file per component, by family, and glTF models beside the components that use them |
 | `samples/` | The samples, made by `scripts/make-sample.ts`: a small cold chain warehouse, the Sawley RDC (`scripts/sawley-rdc.ts`), a large grocery distribution centre estimated from aerial imagery of a real one, a cross dock from the site generator (`scripts/cross-dock.ts`) and a hospital store (`scripts/hospital-store.ts`). Keep the Sawley sample's name generic: no retailer's name or branding in the repo. The script stops if a sample has any problem. `samples/dxf/` has small DXF files for the tests, written by `scripts/make-dxf.ts` |
 | `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys, pictures, readings import, heat map, the drawers on narrow screens), `samples.ts` (the samples on the File menu and the empty plan), `keep.ts` (the working copy and recent files in IndexedDB), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `picture.ts` (reading a picture in the browser), `camera.ts` and `scene3d.ts` (three.js, with pictures, CAD lines and heat map sheets) |
-| `src/ui/` | React components: the app shell, plan view (SVG, with pictures and CAD drawings under it and the heat map over it), 3D view, sidebar, properties, study results with the logger chart (`LoggerChart.tsx`), the readings and DXF import dialogs, status bar, help, the FinnWMS steps (`FinnWmsDialog.tsx`), the brief dialog (`BriefDialog.tsx`) and the Frame button |
+| `src/ui/` | React components: the app shell, plan view (SVG, with pictures and CAD drawings under it and the heat map over it), 3D view, sidebar, properties, study results with the logger chart (`LoggerChart.tsx`), the readings and DXF import dialogs, status bar, help, the FinnWMS steps (`FinnWmsDialog.tsx`), the brief dialog (`BriefDialog.tsx`), Share a view (`ShareDialog.tsx`, and the viewer's header in `App.tsx`) and the Frame button |
 | `src/components/ui/` | shadcn primitives copied from the logistics frontend |
 | `mcp/` | The MCP server (a workspace package), built to `mcp/dist/finndraw-mcp.mjs` |
 
@@ -75,11 +75,21 @@ Run one heavy command (install, build, test run) at a time.
 - **The site generator is deterministic.** `generateSite` takes ids from what each element is and
   the layout's id from the brief, and uses no time or chance, so the same brief gives the same
   file; a test holds it to that, and the presets must pass their checks with nothing unmet. Change
-  a preset and the cross dock sample changes with it (`npm run sample`).
+  a preset, or what the generator lays out (columns, offices, roads), and the cross dock sample
+  changes with it (`npm run sample`). Everything it lays out has to pass the checks as they
+  stand: the column grid is spaced from the racking check's own figures, for one.
 - **Narrow screens.** The tools panel is full at `xl`, a rail of icons with a drawer from `md`, and
   a drawer from the header below; the properties are a panel from `lg` and a drawer below. Touch
   goes through the same pointer handlers as the mouse (`pointerType` touch), with two fingers to
   pinch and pan. Test at 768 and 1024 px wide.
+- **Touch.** Pixel tolerances on the plan go through `ed.px(n)` (or `ed.pxScale`), which grows them
+  for a finger (`TOUCH_SCALE`); don't divide by the zoom directly. A tool that finishes on Enter
+  gets the Finish bar on touch for free through `onEnter`.
+- **The viewer** (`#view`, `ed.readOnly`) changes nothing and keeps nothing: `commit`, `begin`,
+  `setTool` and `autosave` refuse, the select tool only selects, and the properties sit in a
+  disabled fieldset. A new way to change the layout must respect `readOnly`. A link carries the
+  layout after `#view=` (`share.ts`, version `v1.`); changing that encoding needs a new prefix,
+  read beside the old one, as links already sent keep working.
 - **Editing in 3D** goes through the same model operations and `MoveDrag` as the plan; the 3D view
   only turns pointer positions into plan points. Drawing and reshaping stay in the plan.
 - **Nothing leaves the browser.** Pictures, DXF drawings and logger readings are read in the

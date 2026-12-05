@@ -133,6 +133,7 @@ export function BriefDialog() {
           <NumberBox label={brief.racking === 'shelving' ? 'Shelf locations wanted' : 'Pallet positions wanted'} value={brief.palletPositions} onChange={(palletPositions) => set({ palletPositions })} hint="With no footprint, the building is made big enough for them" />
           <NumberBox label="Clear height" suffix="m" value={clearM} onChange={(v) => set({ clearHeightMm: v === undefined ? undefined : Math.round(v * 1000) })} hint="Floor to the underside of the roof at the eaves" />
           <NumberBox label="Dock doors" value={brief.dockDoors} onChange={(v) => set({ dockDoors: v === undefined ? undefined : Math.round(v) })} hint="0 gives a level roller shutter for deliveries" />
+          <NumberBox label="Sorter spurs" value={brief.sortDestinations || undefined} onChange={(v) => set({ sortDestinations: v === undefined ? undefined : Math.round(v) })} hint="A sliding shoe sorter along the dispatch floor with this many spurs towards the doors. Empty for none" />
           <div className="space-y-1 sm:col-span-2">
             <span className="text-xs text-muted-foreground">Dock faces (goods in on the first ticked: {faces[0]})</span>
             <div className="flex flex-wrap gap-4">
@@ -156,7 +157,6 @@ export function BriefDialog() {
           <SelectField label="Aisle truck" value={brief.truck ?? 'reach'} options={BRIEF_TRUCKS.map((t) => ({ value: t, label: TRUCK_LABELS[t] }))} onChange={(truck) => set({ truck })} />
           <SelectField label="Yard" value={brief.yard ?? 'medium'} options={YARD_SIZES.map((y) => ({ value: y, label: YARD_LABELS[y] }))} onChange={(yard) => set({ yard })} />
           <NumberBox label="Pick mezzanine" suffix="m²" value={brief.mezzanineM2 || undefined} onChange={(v) => set({ mezzanineM2: v === undefined ? undefined : Math.round(v) })} hint="Shelving on a deck over the ambient store, at the far end of its aisles, with packing benches under it. Empty for none" />
-          <NumberBox label="Sorter spurs" value={brief.sortDestinations || undefined} onChange={(v) => set({ sortDestinations: v === undefined ? undefined : Math.round(v) })} hint="A sliding shoe sorter along the dispatch floor with this many spurs towards the doors. Empty for none" />
           <div className="flex flex-wrap gap-x-4 gap-y-2 sm:col-span-2">
             {([
               ['sprinklers', 'Sprinklers in the roof', brief.sprinklers ?? brief.kind !== 'store'],

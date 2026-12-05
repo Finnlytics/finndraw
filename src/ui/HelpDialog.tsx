@@ -60,6 +60,8 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
     keys: [
       ['Tap, one finger', 'Select, draw and move as with the mouse; on empty floor with Select, pans the plan; in 3D, orbits'],
       ['Two fingers', 'Pinch to zoom and move to pan, in the plan and in 3D'],
+      ['Finish, Cancel', 'While drawing an outline, a wall or a path, the bar over the plan ends it, as Enter and Esc do'],
+      ['Corners', 'Handles grow and snapping reaches further once a finger has touched the plan; a mouse puts them back'],
       ['Header buttons', 'On a narrow screen, open the tools and the properties as drawers'],
     ],
   },

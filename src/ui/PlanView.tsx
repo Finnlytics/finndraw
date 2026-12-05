@@ -510,11 +510,21 @@ const toWorld = (c: Cam, x: number, y: number): Point => [(x - c.w / 2) / c.z + 
 function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; heatStudy?: string }) {
   const out: { key: string; p: Point; text: string; cls: string; size: number }[] = [];
   const dots: { key: string; p: Point }[] = [];
+  /** A name that fits across its shape on screen, or its code when only that fits, or nothing. */
+  const fit = (polys: Point[][], size: number, name?: string, code?: string): string | null => {
+    const xs = polys.flat().map((q) => q[0]);
+    const across = xs.length ? (Math.max(...xs) - Math.min(...xs)) * cam.z : 0;
+    const wide = (t: string) => t.length * size * 0.6;
+    if (name && wide(name) <= across) return name;
+    if (code && wide(code) <= across) return code;
+    return null;
+  };
   for (const el of layout.elements) {
     const polys = outlines(layout, el);
     const a = polys.reduce((s, p) => s + area(p), 0) * cam.z * cam.z;
     if (el.type === 'zone') {
-      if (a > 3000) out.push({ key: el.id, p: centroid(el.polygon), text: el.name, cls: ZONE_CLASS[el.zoneType].text, size: 12 });
+      const text = a > 3000 ? fit(polys, 12, el.name, el.code) : null;
+      if (text) out.push({ key: el.id, p: centroid(el.polygon), text, cls: ZONE_CLASS[el.zoneType].text, size: 12 });
     } else if (el.type === 'aisle') {
       // At the start of the aisle, a little way in, so it doesn't sit on a zone line.
       const l = Math.hypot(el.end[0] - el.start[0], el.end[1] - el.start[1]) || 1;
@@ -528,7 +538,8 @@ function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; heatStud
       const L = runLength(el);
       if (L * cam.z > 80 && cam.z > 0.03 && el.name) out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-foreground/80', size: 10 });
     } else if (el.type === 'area' || el.type === 'mezzanine' || el.type === 'equipment') {
-      if (a > 4000 && el.name) out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: el.type === 'area' ? 'fill-area' : el.type === 'mezzanine' ? 'fill-mezzanine' : 'fill-muted-foreground', size: 11 });
+      const text = a > 4000 ? fit(polys, 11, el.name, el.type === 'equipment' ? el.code : undefined) : null;
+      if (text) out.push({ key: el.id, p: centroid(polys[0]), text, cls: el.type === 'area' ? 'fill-area' : el.type === 'mezzanine' ? 'fill-mezzanine' : 'fill-muted-foreground', size: 11 });
     } else if (el.type === 'mapping_study') {
       for (const gr of loggerPositions(el)) {
         // Below about 7 px across, the plan-sized dots are lost, so draw them at screen size.
@@ -537,7 +548,8 @@ function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; heatStud
         if (cam.z > 0.025 && el.id !== heatStudy) out.push({ key: `${el.id}${gr.prefix}${gr.position.join(',')}`, p: [gr.position[0], gr.position[1] - 900], text: gr.prefix, cls: 'fill-logger', size: 10 });
       }
     } else if (el.type === 'building' || el.type === 'trailer_bays' || el.type === 'parking' || el.type === 'marshalling_lanes' || el.type === 'gate') {
-      if (a > 6000 && el.name && el.type !== 'building') out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-muted-foreground', size: 11 });
+      const text = a > 6000 && el.type !== 'building' ? fit(polys, 11, el.name, 'code' in el ? el.code : undefined) : null;
+      if (text) out.push({ key: el.id, p: centroid(polys[0]), text, cls: 'fill-muted-foreground', size: 11 });
     }
   }
   // Drop labels that would sit on one already placed: zones first, as the list was built.

@@ -48,11 +48,13 @@ There are four samples on the File menu, under "Open a sample":
   sample to try a large site with.
 - **The cross dock sample**, laid out by the site generator from its "Cross dock" preset (see
   below): 24 dock doors on two faces, in on the south and out on the north, two staging lanes
-  behind each door, a little pallet racking in the middle, and a yard with trailer parks.
+  behind each door, a little pallet racking in the middle, offices and welfare, and a yard with
+  trailer parks and a road round to both aprons.
 - **The hospital store sample**, a small made-up hospital stores building: shelving worked on
   foot, a pharmacy cold room behind cold room panels with a temperature mapping study, a
   controlled drugs cage of mesh walls with its own door, quarantine and returns, one dock door,
-  and packing benches and trolley bays for the wards.
+  packing benches and trolley bays for the wards, a van door for ward dispatch, and swept paths
+  for its 3.5 t van backing onto the dock and up to the ward dispatch door.
 
 Every sample passes its own checks. `npm run sample` rebuilds them from
 [`scripts/make-sample.ts`](scripts/make-sample.ts), [`scripts/sawley-rdc.ts`](scripts/sawley-rdc.ts),
@@ -68,12 +70,16 @@ and stops if a sample has a problem.
   Switching between Plan, Split and 3D keeps the plan on the same part of the site, fitted to its
   new size. The Frame button over each view frames the selection in both views, allowing for its
   height in 3D, or the whole site with nothing selected (F and Shift+F do the same).
-- **Tablets and touch.** Below 1280 px wide the tools are a column of icons on the left, the
-  active tool's options sit over the plan, and the button at the top of the column opens the
+- **Tablets, phones and touch.** Below 1280 px wide the tools are a column of icons on the left,
+  the active tool's options sit over the plan, and the button at the top of the column opens the
   tools, options and the site's elements as a drawer. Below 1024 px the properties and checks
-  open as a drawer from the header, and below 768 px so do the tools. One finger draws, selects
-  and moves as the mouse does, pans the plan when it starts on empty floor with the Select tool,
-  and orbits in 3D; two fingers pinch to zoom and move to pan in both views.
+  open as a drawer from the header, and below 768 px so do the tools; on a phone the header drops
+  the logo, redo, loads and theme buttons to fit. One finger draws, selects and moves as the
+  mouse does, pans the plan when it starts on empty floor with the Select tool, and orbits in 3D;
+  two fingers pinch to zoom and move to pan in both views. Once a finger touches the plan, the
+  corner handles are twice the size and picking, snapping and the distance a drag must go before
+  it counts reach two and a half times as far (a mouse puts them back), and while an outline, wall
+  or path is part drawn a Finish and Cancel bar over the plan does what Enter and Esc do.
 - **Racking on a mezzanine.** Draw a run on a mezzanine's deck and it stands on it; "Stands on" in
   its properties changes that. Moving the mezzanine moves the racking on it.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
@@ -108,6 +114,30 @@ and stops if a sample has a problem.
 The keyboard button at the top, or ?, lists every key. With nothing drawn, the plan offers a blank
 site, a picture to trace over, a site from a brief and the four samples.
 
+## Sharing a view
+
+File, then "Share a view", makes a link that opens the site read-only, so you can send a design to a
+colleague without the editor's tools. Nothing is uploaded anywhere:
+
+- **A small site goes in the link itself.** The layout, without its pictures, CAD drawings or
+  logger readings, is deflated and written after `#view=` in the link. Browsers never send the
+  part of a link after # to a server, so the layout only goes where you send the link, and the
+  page reads it in the colleague's browser. The four samples come to 3,000 to 10,000 characters.
+- **A big site goes as a file.** Links over 60,000 characters can be cut short by mail and chat
+  apps, so for a bigger site the dialog gives the viewer's own link
+  (<https://finnlytics-draw.web.app/#view>) and the layout file to send with it; the colleague
+  opens the file in the viewer (or drops it on the plan), and it's read in their browser.
+
+What the viewer does: the plan and 3D views, Plan, Split and 3D, framing, loads, units and the
+theme; selecting anything shows its properties (greyed out, so nothing can be changed) and the
+checks list on the right as usual; a left drag on empty floor pans. What it doesn't do: no tools,
+no moving, reshaping or deleting, no saving, and nothing is kept in the browser, so opening a view
+never touches the sites you have kept. Pictures, CAD drawings and readings aren't in a link (send
+the file for those), the heat map controls are greyed out with the rest of the properties, and a
+link is the site as it was when it was made, not a live copy. Anyone with the link can see the
+layout, so treat it as you would the file. "Edit a copy" leaves the viewer and opens the site in
+the editor with an id of its own, kept in the browser from then on.
+
 ## Starting a site from a brief
 
 File, then "New site from a brief" (or "A site from a brief" on an empty plan), lays out a whole
@@ -115,12 +145,17 @@ site from a few numbers, so a design starts close to right and you change it fro
 
 - **Kind**: a warehouse, a cross dock (doors on two faces, staging lanes, little storage) or a
   store (shelving worked on foot).
-- **Size**: the footprint in m², or the storage positions wanted (pallet positions, or shelf
-  locations for shelving), or both. With only positions, the building is made big enough for
-  them; with a footprint, a shortfall is reported.
+- **Size**: the footprint in m², or the building's exact width (along the south face) and depth,
+  or the storage positions wanted (pallet positions, or shelf locations for shelving), or a size
+  and positions. With only positions, the building is made big enough for them; with a footprint
+  or a width and depth, a shortfall is reported, and so are dock doors that don't fit along the
+  faces. A width and depth take the place of a footprint.
 - **Clear height**, **dock doors** and **which faces** they're on (goods in on the first),
   **temperature zones** and their share of the storage floor, **racking type**, **aisle truck**,
   **yard size**, sprinklers and region.
+- **Columns** in the racking's flues (on by default, off for a store), **offices and welfare**
+  (on by default), a **pick mezzanine** of a given area, and a **sorter** with a given number of
+  spurs.
 
 The dialog shows what the brief gives as you type (the building, positions, levels, aisles, doors
 and bins, anything it couldn't fit, and whether the checks flag anything), with four presets to
@@ -150,9 +185,31 @@ How it lays a site out ([`src/model/generate.ts`](src/model/generate.ts)):
 - **Temperature zones** side by side across the aisles at their shares, with 150 mm cold room
   panels (200 mm next to frozen) wherever a cold zone meets another zone or open floor, and a high
   speed door in (a hinged cold room door where there's no truck).
+- **Columns** stand in the flues of back-to-back runs, widened so each row keeps 2% of its
+  uprights clear of them (the racking to columns check's figure), every few back-to-back runs
+  across the aisles (about 24 m) and every few bays along them (about 12 m, a whole number of
+  bays, so each stands where an upright would). So they miss the aisles and the checks pass. The
+  columns in the outside walls and over the dock floor aren't drawn, and a block with no
+  back-to-back runs (a cross dock's little racking, a narrow cold store) is left a clear span.
+- **Offices and welfare** at the end of the goods in face, as deep as its dock floor: 12 m and 9 m
+  along the face (6 and 5 m for a building under 3,000 m² or 1,500 positions, 3 and 4 m in a
+  store), with the staff entrance into the offices. The dock floor's zones stop short of them.
+- **A pick mezzanine**, when the brief gives its area: a deck from the library over the first
+  ambient zone at the far end of its aisles, with shelving on it (aisles M01, M02 and so on along
+  the deck's long side, each location taken at 40 kg so the deck's rating holds), packing benches
+  under it, its stairs at the side, and a cross aisle between it and the racking. It's its own
+  pick zone. It needs room for shelving on the deck under the sprinklers, so a low building or a
+  cross dock says it couldn't fit one.
+- **A sorter**, when the brief gives a number of spurs: the library's sliding shoe sorter along the
+  inner edge of the dispatch floor (the second dock face, or the dispatch half of the only one),
+  its spurs reaching towards the doors, in a band added to that floor so the floor in front of
+  the doors stays as deep. The face is made long enough for the spurs; each is a staging bin for
+  FinnWMS.
 - **The yard**: an apron in front of each dock face as deep as the apron check asks for the
   region's design vehicle, trailer bays beyond the goods in apron (half, one or one and a half per
-  dock door), a car park on a face without doors, a road along the goods in apron and a gate.
+  dock door), a car park on a face without doors or a road, a gate, and a road from the gate along
+  the goods in apron, round the end of the building and along every other dock face's apron (a
+  cross dock's outbound apron too); a dock face beside the gate gets a branch of its own.
 - **Checks.** It runs every check on the result. The presets pass with nothing flagged, and a
   brief that can't be met says what it couldn't fit (doors that would stretch the building past
   about four times as long as it's deep, positions that don't fit a footprint, a clear height too
@@ -160,8 +217,8 @@ How it lays a site out ([`src/model/generate.ts`](src/model/generate.ts)):
 - **The same brief gives the same site**: ids come from what each element is, and the layout's id
   from the brief, which the layout keeps in `meta.generatedFrom`. The editor gives an opened site an
   id of its own, so laying out the same brief again never replaces a copy kept in the browser.
-- **Not laid out**: columns (add the building's grid and the checks say where it meets racking),
-  offices and welfare, mezzanines, conveyors and sorters, and mapping studies (plan one from a cold
+- **Not laid out**: the columns in the outside walls and over the dock floor, conveyors other than
+  the sorter, a sorter's induction, two-storey offices, and mapping studies (plan one from a cold
   zone's properties). Figures are planning figures for a first layout, not a design.
 
 ## Tracing over a picture
@@ -261,14 +318,16 @@ checks look at it against the vehicles that use it.
   the vehicle stopped as a dashed outline, and every leg's corners and starting swing are checked:
   a forward leg that sets off further round than the steering lock (the angle at the steering axle
   on the vehicle's tightest turn) is flagged.
-- **Reversing onto dock doors and into trailer bays.** For each swept path whose last leg reverses:
+- **Reversing onto dock doors, level doors and into trailer bays.** For each swept path whose last leg reverses:
   the dock door it backs onto (or how far it ends from the nearest), whether one back corner of the
   trailer stands further out than the leveller's lip allows (8 in, from MHI's figures), whether
   it's further off the door's centre than half the difference between the trailer's and the
   leveller's widths, whether it stops further out than the lip reaches, and sight or blind side.
   A path that ends with the back of the vehicle in a trailer bay (or an HGV parking bay) backs into
   that bay instead: it says which, and flags a trailer (or the whole vehicle, for bays with
-  tractors and HGV parking) left more than 100 mm outside the bay's lines.
+  tractors and HGV parking) left more than 100 mm outside the bay's lines. A van can back up to a
+  level door in an outside wall (a roller shutter, high speed door or strip curtain) instead: it
+  says which, and flags only the back going into the wall, as there's no leveller.
 - **The apron in front of dock doors.** The clear depth straight out from each dock door, across
   its width, to the nearest obstacle or the site boundary, against the yard's design vehicle: its
   length plus room to manoeuvre. Trailer bays that start at the dock are where the trailers stand,
@@ -288,6 +347,8 @@ source and whether it was read there:
 | | Steering axle's tightest path 10.8 m | Worked out so the outside front corner sweeps the 12.5 m circle | No |
 | Tractor-trailer, 53 ft (WB-67, North America) | 73.5 ft long, 8.5 ft wide, 4 ft front overhang, 45.5 ft kingpin to tandem, 45 ft design turning radius | AASHTO Green Book via FHWA's Truck Parking Development Handbook, the Freight Curriculum and Portland's truck design guide | Yes |
 | | 41 ft centreline turning radius | AASHTO via TxDOT and Iowa DOT, not read cleanly | No |
+| Van, 3.5 t, long wheelbase (rigid) | 6.85 m long, 1.99 m wide, 4.325 m wheelbase, 1.0 m front overhang, 14.6 m kerb to kerb turning circle | The maker's figures for a long wheelbase 3.5 t chassis cab, as listed by CarExpert | Yes |
+| | 1.5 m rear overhang (from the length; the listing's own figure doesn't add up), steering axle's tightest path 6.6 m (from the turning circle, taking a 1.72 m track) | Worked out | No |
 
 ## Checks against the standards
 
@@ -596,7 +657,7 @@ The tools:
 |---|---|
 | `describe_format` | The layout format: units, coordinates, every element type and how racking faces its aisle. Read it first |
 | `create_site` | A new, empty layout file |
-| `generate_site` | A whole site laid out from a brief or a preset (see "Starting a site from a brief"), checked, with what it couldn't fit |
+| `generate_site` | A whole site laid out from a brief or a preset (see "Starting a site from a brief"): its size, columns, offices, a pick mezzanine, a sorter and a road to every apron, checked, with what it couldn't fit |
 | `add_building`, `add_wall`, `add_columns`, `add_door` | Structure: outlines, partitions, fire walls, cold room panels and cages, columns (turned or square) and column grids, doors in outside walls or in walls, with dock shelters, seals and vehicle restraints |
 | `add_zone`, `add_racking_run`, `add_aisle` | Storage: zones with FinnWMS's rules, racking (on the floor or a mezzanine) and aisles with their truck |
 | `add_mezzanine`, `add_conveyor`, `add_equipment`, `add_area` | Decks with their load rating and stairs, conveyors and spirals, packing benches, chargers and tanks, and floor that isn't stock |
@@ -692,13 +753,15 @@ Not built yet, in no particular order:
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
 - From DXF: hatches, raster images and paper space layouts aren't read. Reading wall thickness
   from hatches would help with real drawings.
-- The site generator: columns on a grid that misses the racking, offices and welfare, more yard
-  roads (only the goods in apron has one), mezzanines and sorters, and a brief that names the
-  building's own width and depth.
-- On touch, vertex handles and snapping tolerances are the mouse's size; bigger targets for fingers
-  would help, and drawing on a phone-sized screen is cramped.
-- Plan labels that don't fit are dropped (a small zone's name next to a bigger one, say); placing
-  them better, or showing them on hover, would help on busy plans.
+- The site generator: columns in the outside walls and across the dock floor (the grid is only in
+  the racking's flues), a mezzanine beside the racking rather than across the zone's whole width,
+  loop sorters (cross-belt and tilt-tray), two-storey offices, and offices sized by headcount.
+- On touch, the finger hides the point being placed; a loupe or an offset cursor would help for
+  precise points. The tool options are only in the drawer on a phone.
+- A shared view with its pictures and readings (they make links too long; send the file), and the
+  heat map controls in the viewer (greyed out with the properties).
+- Plan labels that don't fit across their shape now show the zone's code or nothing; placing them
+  better, or showing them on hover, would still help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,
   LogTag, ELPRO) once there are real exports to test against.
 - FinnWMS's import of the export (that's FinnWMS's side).
