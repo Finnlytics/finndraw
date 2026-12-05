@@ -160,7 +160,7 @@ const REACHING: TruckType[] = ['reach', 'pallet_truck', 'stacker', 'order_picker
 /**
  * The right-angle stacking aisle a truck needs with a load, by Toyota's aisle width guide:
  *
- * - pallet trucks, stackers, reach trucks, low-level order pickers: Wa + √((l6 − x)² + (b12/2)²) + a
+ * - pallet trucks, stackers, reach trucks, low-level order pickers: Wa + √((l6 - x)² + (b12/2)²) + a
  * - three-wheel counterbalance, high-level order pickers, and four-wheel counterbalance when
  *   b12 > 2·b13: Wa + √((l6 + x)² + (b12/2)²) + a
  * - four-wheel counterbalance when b12 ≤ 2·b13: Wa + x + l6 + a
@@ -176,7 +176,7 @@ export function aisleNeeded(truck: TruckProfile, load: TruckLoad): { widthMm: nu
   if (truck.truckType === 'vna_turret') return null;
   const r = (v: number) => Math.round(v);
   if (REACHING.includes(truck.truckType)) {
-    return { widthMm: r(wa + Math.hypot(l6 - x, b12 / 2) + a), formula: 'Wa + √((l6 − x)² + (b12/2)²) + a' };
+    return { widthMm: r(wa + Math.hypot(l6 - x, b12 / 2) + a), formula: 'Wa + √((l6 - x)² + (b12/2)²) + a' };
   }
   if (truck.truckType === 'counterbalance_4_wheel' && truck.innerTurningRadiusMm !== undefined && b12 <= 2 * truck.innerTurningRadiusMm) {
     return { widthMm: r(wa + x + l6 + a), formula: 'Wa + x + l6 + a' };

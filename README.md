@@ -268,9 +268,15 @@ figures. Load tables and clearances in particular need to come from the maker or
 Not built yet, in no particular order:
 
 - glTF models for more than equipment (doors, levellers, racking frames), and more models.
-- Racking on a mezzanine (bins at deck level), sortation, pick-to-light and vehicle restraints from the research backlog.
+- Racking on a mezzanine (bins at deck level), sortation, pick-to-light and vehicle restraints
+  from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
-- FinnWMS's import of the layout (that's FinnWMS's side).
+- FinnWMS's import of the export (that's FinnWMS's side).
+- Results for temperature mapping studies (logger readings shown over the plan), and studies for
+  Quality.
+- Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the
+  makers' tables, and truck profiles from real data sheets.
+- Flue spaces between separate racking runs, rack to wall clearances, and swept paths in the yard.
 
 ## Licence
 
