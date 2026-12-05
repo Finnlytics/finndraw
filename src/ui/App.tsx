@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect } from 'react';
 import {
-  Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, ImagePlus, Keyboard, Map as MapIcon, Menu, Redo2, Save, Undo2, Warehouse,
+  Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, Map as MapIcon, Menu, Redo2, Save, TriangleAlert, Undo2, Warehouse, X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub,
+  DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { ViewMode } from '@/editor/editor';
@@ -29,6 +30,50 @@ const VIEWS: { value: ViewMode; label: string; icon: typeof MapIcon }[] = [
   { value: '3d', label: '3D', icon: Box },
 ];
 
+const ago = (at: number) => {
+  const m = Math.round((Date.now() - at) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+
+/** Sites kept in this browser, newest first: the copy as you left it, or the file when it was too big. */
+function RecentMenu() {
+  const ed = useEditor();
+  const list = ed.recentFiles;
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger disabled={!list.length}><History />Recent</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-80">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Kept in this browser, never uploaded</DropdownMenuLabel>
+        {list.map((r) => {
+          const current = r.key === ed.layout.id;
+          return (
+            <DropdownMenuItem key={r.key} onClick={() => void ed.openRecent(r.key)} disabled={current} className="items-start">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{r.name}{current && ' (open)'}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {r.fileName} · {size(r.bytes)} · {ago(r.at)}{r.unsaved && r.kept ? ' · changes not saved to the file' : ''}{!r.kept ? ' · too big to keep: opens the file' : ''}
+                </span>
+              </span>
+              {!current && (
+                <span role="button" tabIndex={-1} aria-label={`Forget ${r.fileName}`} title="Forget it (removes the browser's copy, not your file)"
+                  className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); void ed.forgetRecent(r.key); }}>
+                  <X className="h-3.5 w-3.5" />
+                </span>
+              )}
+            </DropdownMenuItem>
+          );
+        })}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
 export function App() {
   const ed = useEditor();
   const theme = useThemeMode();
@@ -38,7 +83,7 @@ export function App() {
     window.addEventListener('keydown', ed.onKeyDown);
     window.addEventListener('keyup', ed.onKeyUp);
     const beforeUnload = (e: BeforeUnloadEvent) => {
-      if (ed.dirty) e.preventDefault();
+      if (!ed.safeToClose) e.preventDefault();
     };
     window.addEventListener('beforeunload', beforeUnload);
     return () => {
@@ -56,7 +101,7 @@ export function App() {
     <div className="flex h-full flex-col bg-background font-sans text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur md:px-4">
         <Logo size="sm" className="mr-2" />
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(o) => { if (o) void ed.refreshRecent(); }}>
           <DropdownMenuTrigger asChild>
             <button type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
               <Menu className="h-4 w-4" />
@@ -66,6 +111,7 @@ export function App() {
           <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuItem onClick={() => ed.newLayout()}><FilePlus />New site</DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.open()}><FolderOpen />Open<DropdownMenuShortcut>⌘O</DropdownMenuShortcut></DropdownMenuItem>
+            <RecentMenu />
             <DropdownMenuItem onClick={() => ed.loadSample('cold-chain')}><Warehouse />Open the cold chain sample</DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.loadSample('sawley')}><Warehouse />Open the Sawley RDC sample</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -83,8 +129,16 @@ export function App() {
         <div className="hidden min-w-0 items-center gap-2 sm:flex">
           <span className="truncate text-sm font-medium">{ed.layout.name}</span>
           <span className="truncate text-xs text-muted-foreground">{ed.fileName}</span>
-          {ed.dirty && <span className="h-2 w-2 shrink-0 rounded-full bg-warning" title="Not saved to a file yet (it's kept in this browser)" />}
+          {ed.dirty && !ed.keepWarning && <span className="h-2 w-2 shrink-0 rounded-full bg-warning" title="Not saved to a file yet (it's kept in this browser)" />}
         </div>
+        {ed.keepWarning && ed.dirty && (
+          <button type="button" onClick={() => ed.save()} title={ed.keepWarning}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-2.5 text-xs font-medium text-foreground hover:bg-warning/20">
+            <TriangleAlert className="h-3.5 w-3.5 text-warning" />
+            <span className="hidden md:inline">{ed.keepState.state === 'unavailable' ? 'Not kept in this browser: save to a file' : 'Too big to keep in this browser: save to a file'}</span>
+            <span className="md:hidden">Save to a file</span>
+          </button>
+        )}
 
         <div className="ml-auto flex items-center gap-1">
           <button type="button" className={iconButton} onClick={() => ed.undo()} disabled={!ed.canUndo} title="Undo (Ctrl or Cmd+Z)" aria-label="Undo"><Undo2 className="h-4 w-4" /></button>

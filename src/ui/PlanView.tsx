@@ -758,7 +758,7 @@ export function PlanView() {
       )}
       <ScaleBar zoom={cam.z} />
       <HeatLegend />
-      {!ed.layout.elements.length && ed.toolName === 'select' && <EmptyHint />}
+      {!ed.layout.elements.length && ed.toolName === 'select' && !ed.restoring && <EmptyHint />}
     </div>
   );
 }

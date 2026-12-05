@@ -25,8 +25,8 @@ import { type HeatMode, type ReadingsInput, setReadings } from '@/model/results'
 import { LIBRARY } from './library';
 import { type SnapTargets, snapTargets } from './snap';
 import { MoveDrag, type Overlay, type Tool, type ToolName, emptyOverlay, makeTool } from './tools';
+import { Keep, type KeepState, type RecentEntry, indexedDbBackend, keepProblem } from './keep';
 
-const AUTOSAVE_KEY = 'finndraw:autosave';
 const PREFS_KEY = 'finndraw:prefs';
 
 export const TOOL_KEYS: Record<string, ToolName> = {
@@ -43,6 +43,15 @@ interface FileHandle {
   name: string;
   createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }>;
   getFile(): Promise<File>;
+  queryPermission?(o: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
+  requestPermission?(o: { mode: 'read' | 'readwrite' }): Promise<PermissionState>;
+}
+
+/** Ask again for a handle kept from an earlier visit; the browser asks the person. */
+async function permitted(h: FileHandle, mode: 'read' | 'readwrite') {
+  if (!h.queryPermission || !h.requestPermission) return true;
+  if ((await h.queryPermission({ mode })) === 'granted') return true;
+  return (await h.requestPermission({ mode })) === 'granted';
 }
 type PickerWindow = Window & {
   showSaveFilePicker?: (o: object) => Promise<FileHandle>;
@@ -139,6 +148,13 @@ export class Editor {
   private handle: FileHandle | null = null;
   dirty = false;
   private autosaveDirty = false;
+  /** The copy kept in the browser (IndexedDB) and the recent files list. */
+  private keeper = new Keep(null);
+  keepState: KeepState = { state: 'starting' };
+  /** True until the working copy from the last visit has been read. */
+  restoring = true;
+  recentFiles: RecentEntry[] = [];
+  private keeping = false;
   private undoStack: string[] = [];
   private redoStack: string[] = [];
   /** Bumped on every change to the layout, so views know to redraw. */
@@ -158,19 +174,56 @@ export class Editor {
         this.view = prefs.view ?? this.view;
         this.showLoads = prefs.showLoads ?? this.showLoads;
       }
-      const saved = localStorage.getItem(AUTOSAVE_KEY);
-      if (saved) {
-        const { layout, fileName } = JSON.parse(saved);
-        if (!validateSchema(layout).length) {
-          this.layout = layout;
-          this.fileName = fileName ?? this.fileName;
-        }
-      }
     } catch {
-      // Corrupt or blocked storage: start empty.
+      // Blocked storage: the defaults.
     }
     this.setTool('select');
-    setInterval(() => this.autosave(), 3000);
+    void this.startKeeping();
+  }
+
+  /** Open IndexedDB, move an old localStorage copy into it, and reopen the working copy. */
+  private async startKeeping() {
+    try {
+      this.keeper = new Keep(await indexedDbBackend());
+      const storage = (() => { try { return localStorage; } catch { return null; } })();
+      await this.keeper.migrate(storage, (l) => !validateSchema(l).length);
+      const w = await this.keeper.working();
+      // Only if nothing has been drawn while it was being read.
+      if (w?.text && this.rev === 0 && !this.layout.elements.length) {
+        const layout = JSON.parse(w.text);
+        if (!validateSchema(layout).length) {
+          this.layout = layout;
+          this.fileName = w.fileName;
+          this.handle = (w.handle as FileHandle | undefined) ?? null;
+          this.dirty = w.unsaved;
+          this.changed();
+          this.zoomExtents();
+        }
+      }
+      this.keepState = this.keeper.available ? (w ? (w.text ? { state: 'kept', bytes: w.bytes, at: w.at } : { state: 'too_big', bytes: w.bytes }) : { state: 'starting' }) : { state: 'unavailable' };
+      await this.refreshRecent();
+    } catch {
+      this.keepState = { state: 'unavailable' };
+    }
+    this.restoring = false;
+    this.emit();
+    setInterval(() => void this.autosave(), 3000);
+  }
+
+  /** Read the recent files list again (for the File menu). */
+  async refreshRecent() {
+    this.recentFiles = await this.keeper.recent().catch(() => []);
+    this.emit();
+  }
+
+  /** True when closing the page loses nothing: saved to a file, or kept in the browser with nothing waiting. */
+  get safeToClose() {
+    return !this.dirty || (this.keepState.state === 'kept' && !this.autosaveDirty && !this.keeping);
+  }
+
+  /** What's wrong with the copy kept in the browser, if anything, for the header. */
+  get keepWarning(): string | null {
+    return keepProblem(this.keepState);
   }
 
   // --- change notification -------------------------------------------------
@@ -780,14 +833,62 @@ export class Editor {
     return true;
   }
 
-  private autosave() {
-    if (!this.autosaveDirty) return;
+  /** Keep the working copy in the browser, if it changed. A failure says so in the header. */
+  async autosave(force = false) {
+    if ((!this.autosaveDirty && !force) || this.keeping || this.restoring) return;
+    this.keeping = true;
+    this.autosaveDirty = false;
+    const before = this.keepState.state;
     try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ layout: this.layout, fileName: this.fileName }));
-      this.autosaveDirty = false;
-    } catch {
-      // Storage full or blocked; saving to a file still works.
+      this.keepState = await this.keeper.keep(this.layout, { fileName: this.fileName, unsaved: this.dirty, handle: this.handle ?? undefined });
+    } catch (e) {
+      this.keepState = { state: 'failed', bytes: 0, reason: (e as Error).message };
+    } finally {
+      this.keeping = false;
     }
+    if (this.keepState.state !== before) {
+      const problem = this.keepWarning;
+      if (problem && this.keepState.state !== 'unavailable') this.flash(problem);
+      else this.emit();
+    }
+  }
+
+  /** Open a recent file: the copy kept in the browser, or the file itself when it was too big to keep. */
+  async openRecent(key: string) {
+    if (key === this.layout.id) return;
+    // The current site is kept first, so switching loses nothing kept.
+    await this.autosave(true);
+    if (this.dirty && this.keepState.state !== 'kept' && !confirm('This site is too big to keep in the browser. Discard unsaved changes?')) return;
+    const r = await this.keeper.get(key);
+    if (!r) {
+      this.flash('That file is no longer kept in this browser');
+      return this.refreshRecent();
+    }
+    try {
+      let data: unknown;
+      const h = r.handle as FileHandle | undefined;
+      if (r.text) data = JSON.parse(r.text);
+      else if (h && await permitted(h, 'read')) data = JSON.parse(await (await h.getFile()).text());
+      else {
+        this.flash(`${r.fileName} was too big to keep in this browser: open the file itself (File, then Open)`);
+        return;
+      }
+      if (this.load(data, r.fileName)) {
+        this.handle = h ?? null;
+        this.dirty = !!r.text && r.unsaved;
+        this.flash(`Opened ${r.fileName}${r.text ? ' as kept in this browser' : ''}${this.dirty ? ', with changes not saved to the file' : ''}`);
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') this.flash(`Couldn't open ${r.fileName}: ${(e as Error).message}`);
+    }
+    await this.refreshRecent();
+  }
+
+  /** Take a file off the recent list and out of the browser. */
+  async forgetRecent(key: string) {
+    if (key === this.layout.id) return;
+    await this.keeper.forget(key);
+    await this.refreshRecent();
   }
 
   newLayout() {
@@ -817,6 +918,7 @@ export class Editor {
         if (saveAs || !this.handle) {
           this.handle = await w.showSaveFilePicker({ suggestedName: this.fileName, types: PICKER_TYPES });
         }
+        if (!await permitted(this.handle, 'readwrite')) throw Object.assign(new Error('the browser wasn\'t allowed to write to the file'), { name: 'NotAllowedError' });
         const s = await this.handle.createWritable();
         await s.write(text);
         await s.close();
@@ -825,6 +927,7 @@ export class Editor {
         download(this.fileName, text);
       }
       this.dirty = false;
+      this.autosaveDirty = true;
       this.flash(`Saved ${this.fileName}`);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') this.flash(`Save failed: ${(e as Error).message}`);
