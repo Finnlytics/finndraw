@@ -1,0 +1,15 @@
+{
+  "name": "@finndraw/mcp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MCP server for FinnDraw layouts: lets Claude and other agents draw logistics sites.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "finndraw-mcp": "dist/finndraw-mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  }
+}

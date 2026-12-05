@@ -1,0 +1,276 @@
+/*
+ * styles.css: the single CSS layer for FinnDraw.
+ *
+ * The --shadcn-* tokens are copied from the Finnlytics logistics frontend
+ * (logistics/frontend/src/shadcn-tokens.css), so FinnDraw looks like the rest
+ * of Finnlytics. Dark is the brand default, so :root carries the dark values
+ * and light mode comes from [data-theme='light'].
+ *
+ * The --fd-* tokens are FinnDraw's own drawing colours (zones, racking, yard),
+ * read by the plan view through Tailwind classes and by the 3D view at runtime.
+ * Every token is defined for both themes. Components never hardcode a colour.
+ */
+
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@layer base {
+  :root,
+  [data-theme='dark'] {
+    --shadcn-background: 222 84% 5%;
+    --shadcn-foreground: 210 40% 98%;
+    --shadcn-card: 222 47% 11%;
+    --shadcn-card-foreground: 210 40% 98%;
+    --shadcn-popover: 222 47% 11%;
+    --shadcn-popover-foreground: 210 40% 98%;
+    --shadcn-primary: 217 91% 60%;
+    --shadcn-primary-foreground: 222 84% 5%;
+    --shadcn-secondary: 217 33% 17%;
+    --shadcn-secondary-foreground: 210 40% 98%;
+    --shadcn-muted: 217 33% 17%;
+    --shadcn-muted-foreground: 215 20% 65%;
+    --shadcn-accent: 258 90% 66%;
+    --shadcn-accent-foreground: 0 0% 100%;
+    --shadcn-destructive: 0 73% 50%;
+    --shadcn-destructive-foreground: 210 40% 98%;
+    --shadcn-success: 142 71% 45%;
+    --shadcn-success-foreground: 0 0% 100%;
+    --shadcn-warning: 45 93% 47%;
+    --shadcn-warning-foreground: 222 47% 11%;
+    --shadcn-info: 189 94% 43%;
+    --shadcn-info-foreground: 0 0% 100%;
+    --shadcn-border: 217 33% 20%;
+    --shadcn-input: 217 33% 20%;
+    --shadcn-ring: 217 91% 60%;
+    --shadcn-radius: 0.625rem;
+
+    --brand-from: 217 91% 60%;
+    --brand-to: 258 90% 66%;
+
+    /* Drawing colours */
+    --fd-canvas: 222 60% 7%;
+    --fd-grid-minor: 217 33% 13%;
+    --fd-grid-major: 217 33% 19%;
+    --fd-ground: 222 30% 14%;
+    --fd-floor: 217 20% 26%;
+    --fd-wall: 215 16% 62%;
+    --fd-column: 215 14% 48%;
+    --fd-rack-upright: 217 91% 60%;
+    --fd-rack-beam: 25 95% 55%;
+    --fd-rack-deck: 215 16% 47%;
+    --fd-pallet: 33 45% 52%;
+    --fd-load: 39 30% 76%;
+    --fd-door-dock: 45 93% 47%;
+    --fd-door-roller: 189 94% 43%;
+    --fd-door-personnel: 142 71% 45%;
+    --fd-leveller: 215 14% 40%;
+    --fd-aisle: 45 93% 47%;
+    --fd-road: 220 10% 30%;
+    --fd-marking: 0 0% 92%;
+    --fd-parking: 220 12% 36%;
+    --fd-gate: 0 73% 55%;
+    --fd-select: 258 90% 70%;
+    --fd-snap-endpoint: 142 71% 45%;
+    --fd-snap-midpoint: 189 94% 43%;
+    --fd-snap-edge: 0 73% 55%;
+    --fd-axis-x: 0 73% 55%;
+    --fd-axis-y: 142 71% 45%;
+    --fd-guide: 258 60% 72%;
+    --fd-zone-ambient: 142 50% 45%;
+    --fd-zone-chilled: 199 89% 55%;
+    --fd-zone-frozen: 224 80% 65%;
+    --fd-zone-quarantine: 0 73% 55%;
+    --fd-zone-returns: 280 60% 62%;
+    --fd-zone-unknown: 30 90% 55%;
+    --fd-zone-restricted: 340 75% 58%;
+    --fd-zone-staging: 45 93% 50%;
+    --fd-zone-crossdock: 170 70% 42%;
+    --fd-zone-hazardous: 15 90% 52%;
+    --fd-zone-pick: 258 80% 68%;
+    --fd-zone-bulk: 215 25% 55%;
+    --fd-zone-receiving: 189 80% 45%;
+    --fd-zone-packing: 300 50% 60%;
+    --fd-zone-dispatch: 60 70% 45%;
+  }
+
+  [data-theme='light'] {
+    --shadcn-background: 0 0% 100%;
+    --shadcn-foreground: 222 47% 11%;
+    --shadcn-card: 0 0% 100%;
+    --shadcn-card-foreground: 222 47% 11%;
+    --shadcn-popover: 0 0% 100%;
+    --shadcn-popover-foreground: 222 47% 11%;
+    --shadcn-primary: 221 83% 53%;
+    --shadcn-primary-foreground: 0 0% 100%;
+    --shadcn-secondary: 214 32% 91%;
+    --shadcn-secondary-foreground: 222 47% 11%;
+    --shadcn-muted: 214 32% 91%;
+    --shadcn-muted-foreground: 215 16% 47%;
+    --shadcn-accent: 258 90% 66%;
+    --shadcn-accent-foreground: 0 0% 100%;
+    --shadcn-destructive: 0 84% 60%;
+    --shadcn-destructive-foreground: 0 0% 100%;
+    --shadcn-success: 142 71% 45%;
+    --shadcn-success-foreground: 0 0% 100%;
+    --shadcn-warning: 45 93% 47%;
+    --shadcn-warning-foreground: 222 47% 11%;
+    --shadcn-info: 189 94% 43%;
+    --shadcn-info-foreground: 0 0% 100%;
+    --shadcn-border: 214 32% 91%;
+    --shadcn-input: 214 32% 91%;
+    --shadcn-ring: 221 83% 53%;
+
+    --fd-canvas: 210 33% 98%;
+    --fd-grid-minor: 214 32% 93%;
+    --fd-grid-major: 214 25% 85%;
+    --fd-ground: 100 12% 86%;
+    --fd-floor: 210 16% 90%;
+    --fd-wall: 215 20% 35%;
+    --fd-column: 215 16% 45%;
+    --fd-rack-upright: 221 83% 50%;
+    --fd-rack-beam: 25 95% 50%;
+    --fd-rack-deck: 215 16% 60%;
+    --fd-pallet: 33 45% 50%;
+    --fd-load: 39 30% 70%;
+    --fd-door-dock: 40 90% 45%;
+    --fd-door-roller: 189 94% 38%;
+    --fd-door-personnel: 142 71% 38%;
+    --fd-leveller: 215 14% 55%;
+    --fd-aisle: 40 90% 45%;
+    --fd-road: 220 10% 55%;
+    --fd-marking: 0 0% 100%;
+    --fd-parking: 220 10% 70%;
+    --fd-gate: 0 73% 50%;
+    --fd-select: 258 90% 58%;
+    --fd-snap-endpoint: 142 71% 36%;
+    --fd-snap-midpoint: 189 94% 36%;
+    --fd-snap-edge: 0 73% 50%;
+    --fd-axis-x: 0 73% 50%;
+    --fd-axis-y: 142 71% 36%;
+    --fd-guide: 258 60% 55%;
+    --fd-zone-ambient: 142 55% 38%;
+    --fd-zone-chilled: 199 89% 45%;
+    --fd-zone-frozen: 224 76% 52%;
+    --fd-zone-quarantine: 0 73% 50%;
+    --fd-zone-returns: 280 55% 52%;
+    --fd-zone-unknown: 30 90% 48%;
+    --fd-zone-restricted: 340 70% 50%;
+    --fd-zone-staging: 42 90% 45%;
+    --fd-zone-crossdock: 170 70% 35%;
+    --fd-zone-hazardous: 15 90% 48%;
+    --fd-zone-pick: 258 70% 58%;
+    --fd-zone-bulk: 215 25% 48%;
+    --fd-zone-receiving: 189 80% 38%;
+    --fd-zone-packing: 300 45% 50%;
+    --fd-zone-dispatch: 55 80% 38%;
+  }
+}
+
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-border: hsl(var(--shadcn-border));
+  --color-input: hsl(var(--shadcn-input));
+  --color-ring: hsl(var(--shadcn-ring));
+  --color-background: hsl(var(--shadcn-background));
+  --color-foreground: hsl(var(--shadcn-foreground));
+  --color-primary: hsl(var(--shadcn-primary));
+  --color-primary-foreground: hsl(var(--shadcn-primary-foreground));
+  --color-secondary: hsl(var(--shadcn-secondary));
+  --color-secondary-foreground: hsl(var(--shadcn-secondary-foreground));
+  --color-destructive: hsl(var(--shadcn-destructive));
+  --color-destructive-foreground: hsl(var(--shadcn-destructive-foreground));
+  --color-muted: hsl(var(--shadcn-muted));
+  --color-muted-foreground: hsl(var(--shadcn-muted-foreground));
+  --color-accent: hsl(var(--shadcn-accent));
+  --color-accent-foreground: hsl(var(--shadcn-accent-foreground));
+  --color-popover: hsl(var(--shadcn-popover));
+  --color-popover-foreground: hsl(var(--shadcn-popover-foreground));
+  --color-card: hsl(var(--shadcn-card));
+  --color-card-foreground: hsl(var(--shadcn-card-foreground));
+  --color-success: hsl(var(--shadcn-success));
+  --color-success-foreground: hsl(var(--shadcn-success-foreground));
+  --color-warning: hsl(var(--shadcn-warning));
+  --color-warning-foreground: hsl(var(--shadcn-warning-foreground));
+  --color-info: hsl(var(--shadcn-info));
+  --color-info-foreground: hsl(var(--shadcn-info-foreground));
+
+  --color-canvas: hsl(var(--fd-canvas));
+  --color-grid-minor: hsl(var(--fd-grid-minor));
+  --color-grid-major: hsl(var(--fd-grid-major));
+  --color-ground: hsl(var(--fd-ground));
+  --color-floor: hsl(var(--fd-floor));
+  --color-wall: hsl(var(--fd-wall));
+  --color-column: hsl(var(--fd-column));
+  --color-rack-upright: hsl(var(--fd-rack-upright));
+  --color-rack-beam: hsl(var(--fd-rack-beam));
+  --color-rack-deck: hsl(var(--fd-rack-deck));
+  --color-pallet: hsl(var(--fd-pallet));
+  --color-door-dock: hsl(var(--fd-door-dock));
+  --color-door-roller: hsl(var(--fd-door-roller));
+  --color-door-personnel: hsl(var(--fd-door-personnel));
+  --color-leveller: hsl(var(--fd-leveller));
+  --color-aisle: hsl(var(--fd-aisle));
+  --color-road: hsl(var(--fd-road));
+  --color-marking: hsl(var(--fd-marking));
+  --color-parking: hsl(var(--fd-parking));
+  --color-gate: hsl(var(--fd-gate));
+  --color-select: hsl(var(--fd-select));
+  --color-snap-endpoint: hsl(var(--fd-snap-endpoint));
+  --color-snap-midpoint: hsl(var(--fd-snap-midpoint));
+  --color-snap-edge: hsl(var(--fd-snap-edge));
+  --color-axis-x: hsl(var(--fd-axis-x));
+  --color-axis-y: hsl(var(--fd-axis-y));
+  --color-guide: hsl(var(--fd-guide));
+  --color-zone-ambient: hsl(var(--fd-zone-ambient));
+  --color-zone-chilled: hsl(var(--fd-zone-chilled));
+  --color-zone-frozen: hsl(var(--fd-zone-frozen));
+  --color-zone-quarantine: hsl(var(--fd-zone-quarantine));
+  --color-zone-returns: hsl(var(--fd-zone-returns));
+  --color-zone-unknown: hsl(var(--fd-zone-unknown));
+  --color-zone-restricted: hsl(var(--fd-zone-restricted));
+  --color-zone-staging: hsl(var(--fd-zone-staging));
+  --color-zone-crossdock: hsl(var(--fd-zone-crossdock));
+  --color-zone-hazardous: hsl(var(--fd-zone-hazardous));
+  --color-zone-pick: hsl(var(--fd-zone-pick));
+  --color-zone-bulk: hsl(var(--fd-zone-bulk));
+  --color-zone-receiving: hsl(var(--fd-zone-receiving));
+  --color-zone-packing: hsl(var(--fd-zone-packing));
+  --color-zone-dispatch: hsl(var(--fd-zone-dispatch));
+
+  --radius-lg: var(--shadcn-radius);
+  --radius-md: calc(var(--shadcn-radius) - 2px);
+  --radius-sm: calc(var(--shadcn-radius) - 4px);
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, hsl(var(--brand-from)), hsl(var(--brand-to)));
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--shadcn-border));
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html,
+  body {
+    background-color: hsl(var(--shadcn-background));
+    color: hsl(var(--shadcn-foreground));
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
