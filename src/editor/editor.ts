@@ -26,7 +26,7 @@ import { type HeatMode, type ReadingsInput, setReadings } from '@/model/results'
 import { LIBRARY } from './library';
 import { type SnapTargets, snapTargets } from './snap';
 import { MoveDrag, type Overlay, type Tool, type ToolName, emptyOverlay, makeTool } from './tools';
-import { Keep, type KeepState, type RecentEntry, indexedDbBackend, keepProblem } from './keep';
+import { Keep, type KeepState, type RecentEntry, indexedDbBackend, keepProblem, keyOf } from './keep';
 
 const PREFS_KEY = 'finndraw:prefs';
 
@@ -156,6 +156,11 @@ export class Editor {
   restoring = true;
   recentFiles: RecentEntry[] = [];
   private keeping = false;
+  /** The key the open site was last kept under, so a Save as replaces it rather than adding another. */
+  private keptKey: string | null = null;
+
+  /** The key the open site is kept under. */
+  get currentKey() { return keyOf(this.layout.id, this.fileName); }
   private undoStack: string[] = [];
   private redoStack: string[] = [];
   /** Bumped on every change to the layout, so views know to redraw. */
@@ -197,6 +202,7 @@ export class Editor {
           this.fileName = w.fileName;
           this.handle = (w.handle as FileHandle | undefined) ?? null;
           this.dirty = w.unsaved;
+          this.keptKey = w.key;
           this.changed();
           this.zoomExtents();
         }
@@ -822,6 +828,7 @@ export class Editor {
     }
     this.tool.cancel();
     this.bigByKey.clear();
+    this.keptKey = null;
     this.layout = rest as unknown as Layout;
     this.fileName = fileName;
     this.selection = [];
@@ -841,7 +848,8 @@ export class Editor {
     this.autosaveDirty = false;
     const before = this.keepState.state;
     try {
-      this.keepState = await this.keeper.keep(this.layout, { fileName: this.fileName, unsaved: this.dirty, handle: this.handle ?? undefined });
+      this.keepState = await this.keeper.keep(this.layout, { fileName: this.fileName, unsaved: this.dirty, handle: this.handle ?? undefined, replaces: this.keptKey });
+      this.keptKey = this.currentKey;
     } catch (e) {
       this.keepState = { state: 'failed', bytes: 0, reason: (e as Error).message };
     } finally {
@@ -856,10 +864,8 @@ export class Editor {
 
   /** Open a recent file: the copy kept in the browser, or the file itself when it was too big to keep. */
   async openRecent(key: string) {
-    if (key === this.layout.id) return;
-    // The current site is kept first, so switching loses nothing kept.
-    await this.autosave(true);
-    if (this.dirty && this.keepState.state !== 'kept' && !confirm('This site is too big to keep in the browser. Discard unsaved changes?')) return;
+    if (key === this.currentKey) return;
+    if (!await this.mayLeave()) return;
     const r = await this.keeper.get(key);
     if (!r) {
       this.flash('That file is no longer kept in this browser');
@@ -887,20 +893,31 @@ export class Editor {
 
   /** Take a file off the recent list and out of the browser. */
   async forgetRecent(key: string) {
-    if (key === this.layout.id) return;
+    if (key === this.currentKey) return;
     await this.keeper.forget(key);
     await this.refreshRecent();
   }
 
-  newLayout() {
-    if (this.dirty && !confirm('Discard unsaved changes?')) return;
+  /**
+   * Whether the current site can be put aside for another: it's kept in the browser first, so
+   * unsaved changes are still under File, then Recent. Only a site too big to keep asks first.
+   */
+  private async mayLeave(): Promise<boolean> {
+    if (!this.dirty) return true;
+    await this.autosave(true);
+    if (this.keepState.state === 'kept') return true;
+    return confirm('This site isn\'t kept in the browser and has changes not saved to a file. Discard them?');
+  }
+
+  async newLayout() {
+    if (!await this.mayLeave()) return;
     this.load(createLayout({ name: 'Untitled site' }), 'untitled.finndraw.json');
     this.handle = null;
   }
 
   /** Open one of the samples. Each loads on its own, so the app doesn't carry them. */
   async loadSample(which: 'cold-chain' | 'sawley' = 'cold-chain') {
-    if (this.dirty && !confirm('Discard unsaved changes?')) return;
+    if (!await this.mayLeave()) return;
     const { default: sample } = which === 'sawley'
       ? await import('../../samples/sawley-rdc.finndraw.json')
       : await import('../../samples/cold-chain-warehouse.finndraw.json');
@@ -936,7 +953,7 @@ export class Editor {
   }
 
   async open() {
-    if (this.dirty && !confirm('Discard unsaved changes?')) return;
+    if (!await this.mayLeave()) return;
     const w = window as PickerWindow;
     try {
       let file: File;
@@ -993,9 +1010,19 @@ export class Editor {
     this.emit();
   }
 
+  /** Open a layout file dropped on the plan: a FinnDraw layout, or FinnWMS's answer for a facility's layout. */
+  async openDropped(file: File) {
+    if (!await this.mayLeave()) return;
+    try {
+      this.openData(JSON.parse(await file.text()), file.name, null);
+    } catch (e) {
+      this.flash(`Couldn't read ${file.name}: ${(e as Error).message}`);
+    }
+  }
+
   /** Pick a file saved from FinnWMS's layout answer (or any layout) and open it. Files only: FinnWMS's API isn't called. */
   async openFromFinnWms() {
-    if (this.dirty && this.keepState.state !== 'kept' && !confirm('Discard unsaved changes?')) return;
+    if (!await this.mayLeave()) return;
     const file = await new Promise<File | null>((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';

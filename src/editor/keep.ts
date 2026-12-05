@@ -3,7 +3,8 @@
  * IndexedDB. localStorage holds about 5 MB, which a site with a picture or a CAD drawing outgrows;
  * IndexedDB holds far more. Nothing here leaves the browser.
  *
- * Each recent file is one record, keyed by the layout's id: its name, file name, size, when it was
+ * Each recent file is one record, keyed by the layout's id and file name (so a copy of a design,
+ * such as the one FinnWMS keeps, doesn't replace yours): its name, file name, size, when it was
  * last kept, whether it had changes not saved to a file, the text of the layout itself (unless it
  * was too big to keep) and, in Chrome and Edge, the file handle, so saving goes back to the same
  * file. The working copy is the record the `working` pointer names.
@@ -18,7 +19,7 @@ export const RECENT_MAX = 8;
 export const LEGACY_KEY = 'finndraw:autosave';
 
 export interface RecentFile {
-  /** The layout's id. */
+  /** The layout's id and file name (keyOf). */
   key: string;
   name: string;
   fileName: string;
@@ -65,6 +66,9 @@ export function keepProblem(s: KeepState): string | null {
   }
 }
 
+/** The key a site is kept under: its layout's id and its file name. */
+export const keyOf = (layoutId: string, fileName: string) => `${layoutId}|${fileName}`;
+
 export class Keep {
   constructor(private db: KeepBackend | null) {}
 
@@ -74,29 +78,31 @@ export class Keep {
    * Keep the working copy. Returns how it went: kept, too big, or refused by the browser. A layout
    * too big to keep is still listed under recent files, without its text.
    */
-  async keep(layout: Layout, o: { fileName: string; unsaved: boolean; handle?: unknown; text?: string }): Promise<KeepState> {
+  async keep(layout: Layout, o: { fileName: string; unsaved: boolean; handle?: unknown; text?: string; replaces?: string | null }): Promise<KeepState> {
     if (!this.db) return { state: 'unavailable' };
     const text = o.text ?? JSON.stringify(layout);
     const bytes = text.length;
     const base: RecentFile = {
-      key: layout.id, name: layout.name, fileName: o.fileName, at: Date.now(), bytes, unsaved: o.unsaved,
+      key: keyOf(layout.id, o.fileName), name: layout.name, fileName: o.fileName, at: Date.now(), bytes, unsaved: o.unsaved,
       ...(o.handle ? { handle: o.handle } : {}),
     };
     let result: KeepState;
     if (bytes > KEEP_LIMIT_BYTES) {
-      await this.db.put('recent', layout.id, { ...base, tooBig: true });
+      await this.db.put('recent', base.key, { ...base, tooBig: true });
       result = { state: 'too_big', bytes };
     } else {
       try {
-        await this.db.put('recent', layout.id, { ...base, text });
+        await this.db.put('recent', base.key, { ...base, text });
         result = { state: 'kept', bytes, at: base.at };
       } catch (e) {
         // Usually the browser's quota. Remember the file's name at least.
-        await this.db.put('recent', layout.id, { ...base, tooBig: true }).catch(() => undefined);
+        await this.db.put('recent', base.key, { ...base, tooBig: true }).catch(() => undefined);
         result = { state: 'failed', bytes, reason: (e as Error).name === 'QuotaExceededError' ? 'its storage is full' : (e as Error).message || 'it refused' };
       }
     }
-    await this.db.put('kv', 'working', layout.id);
+    await this.db.put('kv', 'working', base.key);
+    // The same site under a new file name (after Save as): the old record goes.
+    if (o.replaces && o.replaces !== base.key) await this.db.delete('recent', o.replaces);
     await this.trim();
     return result;
   }

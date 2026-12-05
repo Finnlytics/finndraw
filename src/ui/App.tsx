@@ -51,7 +51,7 @@ function RecentMenu() {
       <DropdownMenuSubContent className="w-80">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Kept in this browser, never uploaded</DropdownMenuLabel>
         {list.map((r) => {
-          const current = r.key === ed.layout.id;
+          const current = r.key === ed.currentKey;
           return (
             <DropdownMenuItem key={r.key} onClick={() => void ed.openRecent(r.key)} disabled={current} className="items-start">
               <span className="min-w-0 flex-1">

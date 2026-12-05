@@ -715,11 +715,12 @@ export function PlanView() {
         if (!f) return;
         e.preventDefault();
         if (f.type.startsWith('image/') || /\.(dxf|dwg)$/i.test(f.name)) return void ed.addPicture(f);
+        if (/\.json$/i.test(f.name)) return void ed.openDropped(f);
         const readings = all.filter((x) => /\.(csv|txt|tsv)$/i.test(x.name));
         const study = ed.selection.map((id) => ed.element(id)).find((x) => x?.type === 'mapping_study')
           ?? (ofType(ed.layout, 'mapping_study').length === 1 ? ofType(ed.layout, 'mapping_study')[0] : undefined);
         if (readings.length && study) return void ed.startReadingsImport(study.id, readings);
-        ed.flash(readings.length ? 'Select the mapping study the readings are for, then drop them again' : 'Drop a picture or DXF drawing to trace over, or logger readings (CSV) onto a selected mapping study');
+        ed.flash(readings.length ? 'Select the mapping study the readings are for, then drop them again' : 'Drop a picture or DXF drawing to trace over, a layout (or a layout saved from FinnWMS) to open, or logger readings (CSV) onto a selected mapping study');
       }}
     >
       <svg

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout } from '@/model/ops';
-import { KEEP_LIMIT_BYTES, Keep, LEGACY_KEY, RECENT_MAX, keepProblem, memoryBackend } from './keep';
+import { KEEP_LIMIT_BYTES, Keep, LEGACY_KEY, RECENT_MAX, keepProblem, keyOf, memoryBackend } from './keep';
 
 const storage = (items: Record<string, string>) => ({
   getItem: (k: string) => items[k] ?? null,
@@ -48,6 +48,17 @@ describe('keeping work in the browser', () => {
     expect(list).toHaveLength(RECENT_MAX);
     expect(list[0].name).toBe(`Site ${RECENT_MAX + 2}`);
     expect(list.every((r) => !('text' in r))).toBe(true);
+  });
+
+  it('keeps a copy of the same design under another file name apart, and a Save as replaces the old name', async () => {
+    const keep = new Keep(memoryBackend());
+    const layout = createLayout({ name: 'Leeds DC' });
+    await keep.keep(layout, { fileName: 'leeds.finndraw.json', unsaved: true });
+    // The copy FinnWMS keeps has the same id: it mustn't replace the person's own.
+    await keep.keep(layout, { fileName: 'leeds-dc.finnwms-v3.finndraw.json', unsaved: true });
+    expect((await keep.recent()).map((r) => r.fileName).sort()).toEqual(['leeds-dc.finnwms-v3.finndraw.json', 'leeds.finndraw.json']);
+    await keep.keep(layout, { fileName: 'leeds-2027.finndraw.json', unsaved: false, replaces: keyOf(layout.id, 'leeds.finndraw.json') });
+    expect((await keep.recent()).map((r) => r.fileName).sort()).toEqual(['leeds-2027.finndraw.json', 'leeds-dc.finnwms-v3.finndraw.json']);
   });
 
   it('moves the old localStorage copy into IndexedDB, then removes it', async () => {

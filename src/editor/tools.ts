@@ -673,6 +673,7 @@ class LineTool extends Tool {
     this.rev = null;
     this.editing = null;
     this.hint = this.baseHint;
+    if (this.ed.toolName === this.kind) this.ed.hint = this.hint;
     super.cancel();
   }
 }

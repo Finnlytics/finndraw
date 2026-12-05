@@ -66,7 +66,7 @@ export function PropertiesPanel() {
 
 function SelectionActions({ focusable = true }: { focusable?: boolean }) {
   const ed = useEditor();
-  const turnable = ed.selection.some((id) => { const el = ed.element(id); return el && 'rotationDeg' in el; });
+  const turnable = ed.selection.some((id) => { const el = ed.element(id); return el && ('rotationDeg' in el || el.type === 'column'); });
   return (
     <div className="flex flex-wrap gap-1.5">
       <Button size="sm" variant="outline" onClick={() => ed.duplicateSelection()} title="Duplicate (Ctrl or Cmd+D)"><Copy />Duplicate</Button>
@@ -119,7 +119,7 @@ function SitePanel() {
         <Stat label="Pallet positions" value={pallets.toLocaleString('en-GB')} />
         <Stat label="Dock doors" value={w.docks.length} />
         <Stat label="Yard slots" value={w.yardSlots.length} />
-        <Button size="sm" variant="outline" className="mt-1 w-full" onClick={() => ed.exportWms()}>Export for FinnWMS</Button>
+        <Button size="sm" variant="outline" className="mt-1 w-full" onClick={() => ed.setFinnWmsDialog('send')}>Set up in FinnWMS</Button>
       </Section>
     </>
   );
@@ -938,7 +938,7 @@ function ShelterFields({ el, set }: { el: Extract<Element, { type: 'door' }>; se
         value={shelterValue}
         options={[
           { value: 'none', label: 'None' },
-          ...(el.shelter && !s ? [{ value: '_yes', label: 'A shelter (not chosen)' }] : []),
+          ...(el.shelter && !s ? [{ value: '_yes', label: 'Yes, type not set' }] : []),
           ...shelters.map((c) => ({ value: c.id, label: c.name })),
           ...(s && shelterValue === '_own' ? [{ value: '_own', label: 'Your own' }] : []),
         ]}
