@@ -475,7 +475,7 @@ const toScreen = (c: Cam, p: Point): Point => [(p[0] - c.cx) * c.z + c.w / 2, c.
 const toWorld = (c: Cam, x: number, y: number): Point => [(x - c.w / 2) / c.z + c.cx, (c.h / 2 - y) / c.z + c.cy];
 
 /** Names on the plan, in screen space so they stay upright and readable. */
-function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
+function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; heatStudy?: string }) {
   const out: { key: string; p: Point; text: string; cls: string; size: number }[] = [];
   const dots: { key: string; p: Point }[] = [];
   for (const el of layout.elements) {
@@ -501,7 +501,8 @@ function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
       for (const gr of loggerPositions(el)) {
         // Below about 7 px across, the plan-sized dots are lost, so draw them at screen size.
         if (350 * cam.z < 3.5) dots.push({ key: `${el.id}${gr.position.join(',')}`, p: gr.position });
-        if (cam.z > 0.025) out.push({ key: `${el.id}${gr.prefix}${gr.position.join(',')}`, p: [gr.position[0], gr.position[1] - 900], text: gr.prefix, cls: 'fill-logger', size: 10 });
+        // With its heat map showing, the figures mark the positions instead.
+        if (cam.z > 0.025 && el.id !== heatStudy) out.push({ key: `${el.id}${gr.prefix}${gr.position.join(',')}`, p: [gr.position[0], gr.position[1] - 900], text: gr.prefix, cls: 'fill-logger', size: 10 });
       }
     } else if (el.type === 'building' || el.type === 'trailer_bays' || el.type === 'parking' || el.type === 'marshalling_lanes' || el.type === 'gate') {
       if (a > 6000 && el.name && el.type !== 'building') out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-muted-foreground', size: 11 });
@@ -743,7 +744,7 @@ export function PlanView() {
           <HeatLayer ed={ed} />
         </g>
         <HeatLabels ed={ed} cam={cam} />
-        <Labels layout={ed.layout} cam={cam} />
+        <Labels layout={ed.layout} cam={cam} heatStudy={ed.heat?.studyId} />
         <Handles ed={ed} cam={cam} />
         <OverlayLayer overlay={ed.overlay} layout={ed.layout} cam={cam} />
       </svg>

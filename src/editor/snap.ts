@@ -95,17 +95,75 @@ export interface SnapTargets {
   points: { p: Point; kind: 'endpoint' | 'midpoint' | 'intersection' }[];
   segs: [Point, Point][];
   guides: Guide[];
+  /** CAD drawings' line ends and lines, by grid cell, so snapping only looks near the cursor. */
+  cad?: CadIndex;
+}
+
+/** A uniform grid over CAD drawings' snap targets. */
+export interface CadIndex {
+  cell: number;
+  points: Map<string, Point[]>;
+  segs: Map<string, [Point, Point][]>;
+}
+
+const CAD_CELL_MM = 5000;
+const cellKey = (i: number, j: number) => `${i},${j}`;
+
+function cadIndex(): CadIndex {
+  return { cell: CAD_CELL_MM, points: new Map(), segs: new Map() };
+}
+
+function indexPoint(ix: CadIndex, p: Point) {
+  const k = cellKey(Math.floor(p[0] / ix.cell), Math.floor(p[1] / ix.cell));
+  const list = ix.points.get(k);
+  if (list) list.push(p);
+  else ix.points.set(k, [p]);
+}
+
+function indexSeg(ix: CadIndex, s: [Point, Point]) {
+  const i0 = Math.floor(Math.min(s[0][0], s[1][0]) / ix.cell), i1 = Math.floor(Math.max(s[0][0], s[1][0]) / ix.cell);
+  const j0 = Math.floor(Math.min(s[0][1], s[1][1]) / ix.cell), j1 = Math.floor(Math.max(s[0][1], s[1][1]) / ix.cell);
+  // A very long line goes in every cell its box covers, up to a limit; longer ones are rare in plans.
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) return;
+  for (let i = i0; i <= i1; i++) {
+    for (let j = j0; j <= j1; j++) {
+      const k = cellKey(i, j);
+      const list = ix.segs.get(k);
+      if (list) list.push(s);
+      else ix.segs.set(k, [s]);
+    }
+  }
+}
+
+/** The CAD targets in the cells within r of p. */
+function nearCad(ix: CadIndex | undefined, p: Point, r: number): { points: Point[]; segs: [Point, Point][] } {
+  const out = { points: [] as Point[], segs: [] as [Point, Point][] };
+  if (!ix) return out;
+  const i0 = Math.floor((p[0] - r) / ix.cell), i1 = Math.floor((p[0] + r) / ix.cell);
+  const j0 = Math.floor((p[1] - r) / ix.cell), j1 = Math.floor((p[1] + r) / ix.cell);
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > 2500) return out;
+  const seen = new Set<[Point, Point]>();
+  for (let i = i0; i <= i1; i++) {
+    for (let j = j0; j <= j1; j++) {
+      const k = cellKey(i, j);
+      for (const q of ix.points.get(k) ?? []) out.points.push(q);
+      for (const sg of ix.segs.get(k) ?? []) if (!seen.has(sg)) { seen.add(sg); out.segs.push(sg); }
+    }
+  }
+  return out;
 }
 
 export function snapTargets(layout: Layout, library: ComponentLibrary, exclude?: Set<string>): SnapTargets {
   const points: SnapTargets['points'] = [];
   const segs: [Point, Point][] = [];
+  let cad: CadIndex | undefined;
   for (const el of layout.elements) {
     if (exclude?.has(el.id)) continue;
     // A CAD drawing's line ends and lines, to trace over it. Not its midpoints: there are too many.
     if (el.type === 'cad_underlay') {
-      for (const p of cadSnapPoints(el)) points.push({ p, kind: 'endpoint' });
-      segs.push(...cadSegments(el));
+      cad = cad ?? cadIndex();
+      for (const p of cadSnapPoints(el)) indexPoint(cad, p);
+      for (const sg of cadSegments(el)) indexSeg(cad, sg);
       continue;
     }
     // Racking bays and zone outlines give a lot of points; corners are plenty.
@@ -128,7 +186,7 @@ export function snapTargets(layout: Layout, library: ComponentLibrary, exclude?:
       if (x && x.t >= 0 && x.t <= 1) points.push({ p: x.point, kind: 'intersection' });
     }
   }
-  return { points, segs, guides };
+  return { points, segs, guides, cad };
 }
 
 /** Work out where the cursor means: points first, then axis and inference lines, then edges, guides and the grid. */
@@ -138,6 +196,7 @@ export function infer(ctx: SnapContext, targets: SnapTargets, cursor: Point, fro
 
   let point: Snap | null = null;
   let best = tol(SNAP_PX);
+  const near = enabled ? nearCad(targets.cad, cursor, tol(SNAP_PX + 2)) : { points: [], segs: [] };
   if (enabled) {
     for (const c of targets.points) {
       const d = dist(c.p, cursor) - (c.kind === 'endpoint' ? tol(2) : 0);
@@ -146,11 +205,18 @@ export function infer(ctx: SnapContext, targets: SnapTargets, cursor: Point, fro
         point = { p: c.p, kind: c.kind };
       }
     }
+    for (const p of near.points) {
+      const d = dist(p, cursor) - tol(2);
+      if (d < best) {
+        best = d;
+        point = { p, kind: 'endpoint' };
+      }
+    }
   }
   let edge: { seg: [Point, Point]; point: Point } | null = null;
   if (enabled) {
     let eb = tol(EDGE_PX);
-    for (const s of targets.segs) {
+    for (const s of [...targets.segs, ...near.segs]) {
       const h = closestOnSegment(cursor, s[0], s[1]);
       if (h.d < eb) {
         eb = h.d;

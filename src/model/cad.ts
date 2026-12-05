@@ -384,7 +384,7 @@ export function straightenCad(u: CadUnderlay, a: Point, b: Point): Pick<CadUnder
 }
 
 /** Most line pieces offered for snapping from one drawing, so a huge drawing doesn't slow the pointer. */
-export const MAX_CAD_SNAP_SEGMENTS = 60000;
+export const MAX_CAD_SNAP_SEGMENTS = 250000;
 
 /** The drawing's line pieces on the plan, for snapping, on layers that are showing. */
 export function cadSegments(u: CadUnderlay): [Point, Point][] {

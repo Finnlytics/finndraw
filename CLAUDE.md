@@ -13,8 +13,8 @@ with research on standard sizes in `../platform/finndraw/research/`.
 | `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
 | `components/` | The component library, one JSON file per component, by family, and glTF models beside the components that use them |
 | `samples/` | The samples, made by `scripts/make-sample.ts`: a small cold chain warehouse, and the Sawley RDC (`scripts/sawley-rdc.ts`), a large grocery distribution centre estimated from aerial imagery of a real one. Keep its name generic: no retailer's name or branding in the repo. `samples/dxf/` has small DXF files for the tests, written by `scripts/make-dxf.ts` |
-| `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys, pictures, readings import, heat map), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `picture.ts` (reading a picture in the browser), `camera.ts` and `scene3d.ts` (three.js) |
-| `src/ui/` | React components: the app shell, plan view (SVG, with pictures under it and the heat map over it), 3D view, sidebar, properties, study results and the readings import dialog, status bar, help |
+| `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys, pictures, readings import, heat map), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `picture.ts` (reading a picture in the browser), `camera.ts` and `scene3d.ts` (three.js, with pictures, CAD lines and heat map sheets) |
+| `src/ui/` | React components: the app shell, plan view (SVG, with pictures and CAD drawings under it and the heat map over it), 3D view, sidebar, properties, study results with the logger chart (`LoggerChart.tsx`), the readings and DXF import dialogs, status bar, help |
 | `src/components/ui/` | shadcn primitives copied from the logistics frontend |
 | `mcp/` | The MCP server (a workspace package), built to `mcp/dist/finndraw-mcp.mjs` |
 

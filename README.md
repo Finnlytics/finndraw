@@ -22,7 +22,7 @@ npm install
 npm run dev        # the editor on http://localhost:5173
 npm test           # the model, component library, snapping and MCP server tests
 npm run build      # type-check, then build the static site into dist/ and the MCP server
-npm run sample     # rebuild the samples from scripts/
+npm run sample     # rebuild the samples and the test DXF files from scripts/
 npm run models     # rebuild the example glTF models
 ```
 
@@ -458,6 +458,12 @@ Not built yet, in no particular order:
 - Sortation, pick-to-light and vehicle restraints from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
+- Big CAD drawings and pictures can outgrow the browser's own store (about 5 MB), so the copy kept
+  while you work stops updating; saving to a file still works. Keeping big data in IndexedDB
+  would fix that.
+- From DXF: rotated columns come in as squares lined up with the plan (columns have no rotation
+  yet), and hatches, raster images and paper space layouts aren't read. Columns with a rotation,
+  and reading wall thickness from hatches, would help with real drawings.
 - Plan labels that don't fit are dropped (a small zone's name next to a bigger one, say); placing
   them better, or showing them on hover, would help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,

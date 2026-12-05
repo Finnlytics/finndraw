@@ -88,3 +88,26 @@ describe('moving by dragging (plan and 3D)', async () => {
     expect(steps.at(-1)).toBe('abandon');
   });
 });
+
+describe('snapping to a CAD drawing', () => {
+  const layout = createLayout();
+  addElement(layout, {
+    type: 'cad_underlay', source: { units: 'metres', unitsFrom: 'file', origin: [0, 0] }, position: [100000, 0], rotationDeg: 0, mmPerUnit: 1000,
+    layers: [{ name: 'A' }, { name: 'B', hidden: true }],
+    paths: [{ layer: 0, points: [0, 0, 20, 0, 20, 10] }, { layer: 1, points: [0, 5, 20, 5] }],
+  });
+  const targets = snapTargets(layout, library);
+  const ctx = { layout, library, zoom: 0.02, inf: newInference(), lock: null };
+
+  it('keeps its lines in a grid index, and snaps to their ends and corners', () => {
+    expect(targets.segs).toEqual([]);
+    expect(targets.cad?.segs.size).toBeGreaterThan(1);
+    expect(infer(ctx, targets, [100300, -200])).toMatchObject({ kind: 'endpoint', p: [100000, 0] });
+    expect(infer(ctx, targets, [120200, 300])).toMatchObject({ kind: 'endpoint', p: [120000, 0] });
+  });
+
+  it('snaps onto a line far from its ends, but not to hidden layers', () => {
+    expect(infer(ctx, targets, [110000, 200])).toMatchObject({ kind: 'edge', p: [110000, 0] });
+    expect(infer(ctx, targets, [110000, 5100]).kind).not.toBe('edge');
+  });
+});

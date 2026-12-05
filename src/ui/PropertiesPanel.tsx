@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePlus, Plus, RefreshCw, RotateCw, Ruler, Thermometer, Trash, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,8 +45,12 @@ const REGION_LABELS: Record<(typeof SITE_REGIONS)[number], string> = {
 export function PropertiesPanel() {
   const ed = useEditor();
   const sel = ed.selection.map((id) => ed.element(id)).filter((e): e is Element => !!e);
+  // A new selection starts at the top of the panel, not wherever the last one was scrolled to.
+  const panel = useRef<HTMLElement>(null);
+  const key = ed.selection.join(',');
+  useEffect(() => { panel.current?.scrollTo({ top: 0 }); }, [key]);
   return (
-    <aside className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-card lg:flex" aria-label="Properties">
+    <aside ref={panel} className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-card lg:flex" aria-label="Properties">
       {sel.length === 0 && <SitePanel />}
       {sel.length === 1 && <ElementPanel el={sel[0]} />}
       {sel.length > 1 && (

@@ -113,7 +113,7 @@ export function SelectField<T extends string>({ label, value, options, onChange,
 }) {
   const select = (
     <Select value={value} onValueChange={(v) => onChange(v as T)}>
-      <SelectTrigger className="h-8 px-2 text-sm" aria-label={label}>
+      <SelectTrigger className="h-8 px-2 text-sm [&>span]:min-w-0 [&>span]:text-left [&>svg]:shrink-0" aria-label={label}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -127,7 +127,7 @@ export function SelectField<T extends string>({ label, value, options, onChange,
   return (
     <Row label={label}>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>
-        <SelectTrigger className="h-8 px-2 text-sm">
+        <SelectTrigger className="h-8 px-2 text-sm [&>span]:min-w-0 [&>span]:text-left [&>svg]:shrink-0" aria-label={label}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
