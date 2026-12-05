@@ -84,6 +84,14 @@ export function BriefDialog() {
     set({ temperatureZones: TEMPS.flatMap((t) => next.filter((x) => x.zone === t)) });
   };
   const clearM = brief.clearHeightMm !== undefined ? brief.clearHeightMm / 1000 : undefined;
+  const widthM = brief.widthMm !== undefined ? brief.widthMm / 1000 : undefined;
+  const depthM = brief.depthMm !== undefined ? brief.depthMm / 1000 : undefined;
+  const exact = brief.widthMm !== undefined && brief.depthMm !== undefined;
+  // Width and depth take the place of the footprint.
+  const setSize = (w: number | undefined, d: number | undefined) => set({
+    widthMm: w === undefined ? undefined : Math.round(w * 1000), depthMm: d === undefined ? undefined : Math.round(d * 1000),
+    ...(w !== undefined && d !== undefined && { footprintM2: undefined }),
+  });
 
   return (
     <Dialog open={ed.briefOpen} onOpenChange={(o) => ed.setBrief(o)}>
@@ -117,7 +125,11 @@ export function BriefDialog() {
           </div>
           <SelectField label="Kind" value={brief.kind} options={SITE_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))} onChange={(kind) => set({ kind })} />
           <SelectField label="Region" value={brief.region ?? 'uk'} options={SITE_REGIONS.map((r) => ({ value: r, label: REGION_LABELS[r] }))} onChange={(region) => set({ region })} />
-          <NumberBox label="Footprint" suffix="m²" value={brief.footprintM2} onChange={(footprintM2) => set({ footprintM2 })} hint="The building's floor area. Leave it empty to size the building from the positions" />
+          <NumberBox label="Footprint" suffix="m²" value={exact ? undefined : brief.footprintM2} onChange={(footprintM2) => set({ footprintM2, widthMm: undefined, depthMm: undefined })} hint="The building's floor area. Leave it empty to size the building from the positions, or give its width and depth instead" />
+          <div className="grid grid-cols-2 gap-2">
+            <NumberBox label="Or width (west to east)" suffix="m" value={widthM} onChange={(v) => setSize(v, depthM)} hint="The building's exact size outside the walls: width along the south face, depth north to south. Give both" />
+            <NumberBox label="by depth" suffix="m" value={depthM} onChange={(v) => setSize(widthM, v)} />
+          </div>
           <NumberBox label={brief.racking === 'shelving' ? 'Shelf locations wanted' : 'Pallet positions wanted'} value={brief.palletPositions} onChange={(palletPositions) => set({ palletPositions })} hint="With no footprint, the building is made big enough for them" />
           <NumberBox label="Clear height" suffix="m" value={clearM} onChange={(v) => set({ clearHeightMm: v === undefined ? undefined : Math.round(v * 1000) })} hint="Floor to the underside of the roof at the eaves" />
           <NumberBox label="Dock doors" value={brief.dockDoors} onChange={(v) => set({ dockDoors: v === undefined ? undefined : Math.round(v) })} hint="0 gives a level roller shutter for deliveries" />
@@ -143,9 +155,19 @@ export function BriefDialog() {
           <SelectField label="Racking" value={brief.racking ?? 'selective_pallet'} options={BRIEF_RACKING.map((r) => ({ value: r, label: RACKING_LABELS[r] }))} onChange={(racking) => set({ racking })} />
           <SelectField label="Aisle truck" value={brief.truck ?? 'reach'} options={BRIEF_TRUCKS.map((t) => ({ value: t, label: TRUCK_LABELS[t] }))} onChange={(truck) => set({ truck })} />
           <SelectField label="Yard" value={brief.yard ?? 'medium'} options={YARD_SIZES.map((y) => ({ value: y, label: YARD_LABELS[y] }))} onChange={(yard) => set({ yard })} />
-          <div className="flex items-center gap-2">
-            <Checkbox id="brief-sprinklers" checked={brief.sprinklers ?? brief.kind !== 'store'} onCheckedChange={(c) => set({ sprinklers: c === true })} />
-            <Label htmlFor="brief-sprinklers" className="text-sm font-normal">Sprinklers in the roof</Label>
+          <NumberBox label="Pick mezzanine" suffix="m²" value={brief.mezzanineM2 || undefined} onChange={(v) => set({ mezzanineM2: v === undefined ? undefined : Math.round(v) })} hint="Shelving on a deck over the ambient store, at the far end of its aisles, with packing benches under it. Empty for none" />
+          <NumberBox label="Sorter spurs" value={brief.sortDestinations || undefined} onChange={(v) => set({ sortDestinations: v === undefined ? undefined : Math.round(v) })} hint="A sliding shoe sorter along the dispatch floor with this many spurs towards the doors. Empty for none" />
+          <div className="flex flex-wrap gap-x-4 gap-y-2 sm:col-span-2">
+            {([
+              ['sprinklers', 'Sprinklers in the roof', brief.sprinklers ?? brief.kind !== 'store'],
+              ['columns', 'Columns in the racking\'s flues', brief.columns ?? brief.kind !== 'store'],
+              ['offices', 'Offices and welfare', brief.offices ?? true],
+            ] as const).map(([k, label, on]) => (
+              <div key={k} className="flex items-center gap-2">
+                <Checkbox id={`brief-${k}`} checked={on} onCheckedChange={(c) => set({ [k]: c === true })} />
+                <Label htmlFor={`brief-${k}`} className="text-sm font-normal">{label}</Label>
+              </div>
+            ))}
           </div>
         </div>
 

@@ -397,6 +397,14 @@ function columnList(layout: Layout): { id: string; what: string; poly: Point[] }
   return out;
 }
 
+/** Each row of a run on the plan, so the flue between back-to-back rows isn't counted as racking. */
+function rowOutlines(run: RackingRun): Point[][] {
+  const rr = (run.rotationDeg * Math.PI) / 180;
+  const toW = (x: number, y: number): Point => [run.position[0] + x * Math.cos(rr) - y * Math.sin(rr), run.position[1] + x * Math.sin(rr) + y * Math.cos(rr)];
+  const L = run.bays * run.bayWidthMm;
+  return rackRows(run).map((r) => [toW(0, r.y0), toW(L, r.y0), toW(L, r.y1), toW(0, r.y1)]);
+}
+
 function columnClearanceChecks(layout: Layout, c: Collector) {
   const runs = ofType(layout, 'racking_run');
   const cols = columnList(layout);
@@ -406,9 +414,10 @@ function columnClearanceChecks(layout: Layout, c: Collector) {
     const need = { cross: (run.uprightHeightMm * cross.value) / 100, down: (run.uprightHeightMm * down.value) / 100 };
     const reach = Math.max(need.cross, need.down);
     const along = rotate([1, 0], run.rotationDeg);
-    const fp = runFootprint(run);
+    // Row by row, so a column standing in the flue of a back-to-back run is measured to each row beside it.
+    const rows = rowOutlines(run);
     let near = false, worst: { d: number; isEnd: boolean; what: string } | null = null;
-    for (const col of cols) {
+    for (const col of cols) for (const fp of rows) {
       const g = polygonGap(fp, col.poly);
       if (g.d > reach + 1) continue;
       near = true;
@@ -612,14 +621,7 @@ function overlapChecks(layout: Layout, c: Collector) {
   for (let i = 0; i < runs.length; i++) {
     const run = runs[i];
     // Each row on its own, so the flue between back-to-back rows isn't counted as racking.
-    const rows = rackRows(run).map((r) => {
-      const toW = (x: number, y: number): Point => {
-        const rr = (run.rotationDeg * Math.PI) / 180;
-        return [run.position[0] + x * Math.cos(rr) - y * Math.sin(rr), run.position[1] + x * Math.sin(rr) + y * Math.cos(rr)];
-      };
-      const L = run.bays * run.bayWidthMm;
-      return [toW(0, r.y0), toW(L, r.y0), toW(L, r.y1), toW(0, r.y1)];
-    });
+    const rows = rowOutlines(run);
     const hit = new Set<string>();
     // A run on a deck only meets what reaches up past the deck.
     const base = runBase(layout, run);

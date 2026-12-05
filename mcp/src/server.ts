@@ -31,8 +31,9 @@ Units and ids
 - A reader skips element types and fields it doesn't know; fields starting x- are extensions, kept but not read.
 
 Starting a site
-- generate_site lays out a whole site from a brief (a warehouse, cross dock or store: footprint or positions wanted,
-  clear height, dock doors and their faces, temperature zones and their shares, racking, aisle truck, yard size),
+- generate_site lays out a whole site from a brief (a warehouse, cross dock or store: footprint, exact width and depth
+  or positions wanted, clear height, dock doors and their faces, temperature zones and their shares, racking, aisle
+  truck, yard size, and optionally columns, offices, a pick mezzanine and a sorter),
   using the library and the checks, and says what it couldn't fit. Presets: ${SITE_PRESETS.map((p) => p.id).join(', ')}.
   It's often quicker to generate a site close to what's wanted and change it than to draw it element by element.
   The layout keeps its brief in meta.generatedFrom. Then use the tools below to change it.
@@ -288,7 +289,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('generate_site', {
-    description: 'Lay out a whole site from a short brief and write it to a new layout file: the building sized from a footprint or the storage positions wanted, dock doors on the faces asked for, receiving and dispatch floor, temperature zones behind cold room panels, racking with aisles the truck can work, and a yard. It runs the checks on the result and says what it couldn\'t fit. The same brief always gives the same site. Start from a preset (presetId) and change what differs, then edit the file with the other tools.',
+    description: 'Lay out a whole site from a short brief and write it to a new layout file: the building sized from a footprint, its exact width and depth, or the storage positions wanted, dock doors on the faces asked for, receiving and dispatch floor, offices and welfare, temperature zones behind cold room panels, racking with aisles the truck can work, a column grid in the racking\'s flues, a pick mezzanine or a sorter if asked, and a yard with a road to every apron. It runs the checks on the result and says what it couldn\'t fit. The same brief always gives the same site. Start from a preset (presetId) and change what differs, then edit the file with the other tools.',
     inputSchema: {
       path: pathArg,
       overwrite: z.boolean().optional().describe('Replace a file that already exists'),
@@ -308,6 +309,12 @@ export function createServer(o: ServerOptions = {}): McpServer {
       truck: z.enum(BRIEF_TRUCKS).optional().describe('The aisle truck: sets the aisle width and the top level. Default the racking\'s usual one'),
       yard: z.enum(YARD_SIZES).optional().describe('none, or a yard with aprons, trailer bays and a car park in three sizes'),
       sprinklers: z.boolean().optional(),
+      widthMm: z.number().min(5000).optional().describe('The building\'s exact width along the south face (x), outside the walls. Give with depthMm; together they take the place of footprintM2'),
+      depthMm: z.number().min(5000).optional().describe('The building\'s exact depth, south to north (y). Give with widthMm'),
+      columns: z.boolean().optional().describe('A column grid standing in the flues of back-to-back racking (widened to keep the racking clear), spaced in whole bays so it misses the aisles. Default on, off for a store'),
+      offices: z.boolean().optional().describe('Offices and a welfare area at the end of the goods in face, with the staff entrance into the offices. Default on'),
+      mezzanineM2: z.number().min(0).optional().describe('A pick mezzanine of about this many m² over the ambient store at the far end of its aisles: shelving on its deck, packing benches under it, stairs at its side'),
+      sortDestinations: z.number().int().min(0).optional().describe('A sliding shoe sorter along the dispatch floor with this many spurs towards the doors, each a staging bin for FinnWMS. The face is made long enough for them'),
     },
   }, wrap(({ path, overwrite, presetId, ...given }) => {
     if (existsSync(files.resolve(path)) && !overwrite) throw new Error(`${files.resolve(path)} already exists. Pass overwrite: true to replace it.`);

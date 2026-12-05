@@ -12,7 +12,7 @@ import { rackingPreset, ZONE_LABELS } from './defaults';
 import { deriveBins } from './derive';
 import { addElement, buildElement, createLayout, type ElementInput } from './ops';
 import { hasDecks, palletFaceMm } from './racking';
-import { ofType } from './geometry';
+import { ofType, STAIR_GOING_MM, STAIR_RISE_MM } from './geometry';
 import { aisleNeeded, figureFor } from './standards';
 import type { Layout, Point, RackingRun, RackingType, SiteRegion, TruckProfile } from './types';
 import { checkLayout, type Issue } from './validate';
@@ -62,10 +62,27 @@ export interface SiteBrief {
   truck?: BriefTruck;
   yard?: YardSize;
   sprinklers?: boolean;
+  /**
+   * The building's exact size outside the walls, in mm: widthMm along the south face (x) and depthMm north to south
+   * (y). Give both. They take the place of footprintM2, which is left out when they're given.
+   */
+  widthMm?: number;
+  depthMm?: number;
+  /** A column grid standing in the flues of back-to-back racking, clear of the aisles. Default on, off for a store. */
+  columns?: boolean;
+  /** Offices and a welfare area (canteen, lockers, toilets) at the end of the goods in face. Default on. */
+  offices?: boolean;
+  /** A pick mezzanine of about this many m², with shelving on its deck and packing benches under it. */
+  mezzanineM2?: number;
+  /** A sliding shoe sorter along the dispatch floor with this many spurs on the door side. */
+  sortDestinations?: number;
 }
 
+/** Brief fields that stay optional once the defaults are filled in. */
+type OptionalBriefField = 'footprintM2' | 'palletPositions' | 'widthMm' | 'depthMm' | 'mezzanineM2' | 'sortDestinations';
+
 /** A brief with every default filled in. */
-export type FullBrief = Required<Omit<SiteBrief, 'footprintM2' | 'palletPositions'>> & Pick<SiteBrief, 'footprintM2' | 'palletPositions'>;
+export type FullBrief = Required<Omit<SiteBrief, OptionalBriefField>> & Pick<SiteBrief, OptionalBriefField>;
 
 export interface GeneratedSite {
   layout: Layout;
@@ -82,6 +99,12 @@ export interface GeneratedSite {
     aisleWidthMm: number;
     racking: RackingType;
     bins: number;
+    /** Columns in the grid. */
+    columns: number;
+    /** Shelf locations on the pick mezzanine (not counted in positions). */
+    mezzanineLocations: number;
+    /** Spurs on the sorter. */
+    sortDestinations: number;
   };
   /** What it did and what it took as given, in plain words. */
   notes: string[];
@@ -143,14 +166,17 @@ const KIND_DEFAULTS: Record<SiteKind, Omit<FullBrief, 'kind' | 'name' | 'region'
   warehouse: {
     footprintM2: undefined, palletPositions: undefined, clearHeightMm: 12000, dockDoors: 12, dockFaces: ['south'],
     temperatureZones: [{ zone: 'ambient', share: 1 }], racking: 'selective_pallet', truck: 'reach', yard: 'medium', sprinklers: true,
+    columns: true, offices: true,
   },
   cross_dock: {
     footprintM2: undefined, palletPositions: 0, clearHeightMm: 9000, dockDoors: 24, dockFaces: ['south', 'north'],
     temperatureZones: [{ zone: 'ambient', share: 1 }], racking: 'selective_pallet', truck: 'reach', yard: 'large', sprinklers: true,
+    columns: true, offices: true,
   },
   store: {
     footprintM2: undefined, palletPositions: undefined, clearHeightMm: 4500, dockDoors: 0, dockFaces: ['south'],
     temperatureZones: [{ zone: 'ambient', share: 1 }], racking: 'shelving', truck: 'none', yard: 'none', sprinklers: false,
+    columns: false, offices: true,
   },
 };
 
@@ -189,6 +215,12 @@ export function briefProblems(brief: SiteBrief): string[] {
   if (brief.racking && !BRIEF_RACKING.includes(brief.racking)) out.push(`racking must be one of ${BRIEF_RACKING.join(', ')}`);
   if (brief.truck && !BRIEF_TRUCKS.includes(brief.truck)) out.push(`truck must be one of ${BRIEF_TRUCKS.join(', ')}`);
   if (brief.yard && !YARD_SIZES.includes(brief.yard)) out.push(`yard must be one of ${YARD_SIZES.join(', ')}`);
+  if ((brief.widthMm === undefined) !== (brief.depthMm === undefined)) out.push('give widthMm and depthMm together');
+  for (const [v, what] of [[brief.widthMm, 'widthMm'], [brief.depthMm, 'depthMm']] as const) {
+    if (v !== undefined && !(Number.isFinite(v) && v >= 5000 && v <= 2_000_000)) out.push(`${what} must be from 5000 to 2,000,000 mm`);
+  }
+  if (brief.mezzanineM2 !== undefined && !(Number.isFinite(brief.mezzanineM2) && brief.mezzanineM2 >= 0 && brief.mezzanineM2 <= 20000)) out.push('mezzanineM2 must be from 0 to 20,000');
+  if (brief.sortDestinations !== undefined && !(Number.isInteger(brief.sortDestinations) && brief.sortDestinations >= 0 && brief.sortDestinations <= 200)) out.push('sortDestinations must be a whole number from 0 to 200');
   return out;
 }
 
@@ -217,11 +249,20 @@ export function normaliseBrief(brief: SiteBrief): FullBrief {
     truck: brief.truck ?? (brief.racking ? TRUCK_FOR[racking] : d.truck),
     yard: brief.yard ?? d.yard,
     sprinklers: brief.sprinklers ?? d.sprinklers,
+    columns: brief.columns ?? d.columns,
+    offices: brief.offices ?? d.offices,
   };
-  // With neither size, the kind's usual footprint.
-  if (footprintM2 !== undefined) out.footprintM2 = Math.round(footprintM2);
+  const exact = brief.widthMm !== undefined && brief.depthMm !== undefined;
+  if (exact) {
+    out.widthMm = Math.round(brief.widthMm!);
+    out.depthMm = Math.round(brief.depthMm!);
+  }
+  // A footprint is left out when the building's exact size is given. With neither, the kind's usual footprint.
+  if (footprintM2 !== undefined && !exact) out.footprintM2 = Math.round(footprintM2);
   if (palletPositions !== undefined) out.palletPositions = Math.round(palletPositions);
-  if (out.footprintM2 === undefined && !out.palletPositions) out.footprintM2 = brief.kind === 'store' ? 600 : brief.kind === 'cross_dock' ? undefined : 10000;
+  if (!exact && out.footprintM2 === undefined && !out.palletPositions) out.footprintM2 = brief.kind === 'store' ? 600 : brief.kind === 'cross_dock' ? undefined : 10000;
+  if (brief.mezzanineM2) out.mezzanineM2 = Math.round(brief.mezzanineM2);
+  if (brief.sortDestinations) out.sortDestinations = brief.sortDestinations;
   return out;
 }
 
@@ -251,7 +292,6 @@ const at = (f: FaceFrame, s: number, d: number): Point => [
 ];
 /** The rotation that lays a row (trailer bays, parking, lanes) along -along with its bays running the way `back` points. */
 const rowRotation = (back: Point) => Math.round((Math.atan2(-back[0], back[1]) * 180) / Math.PI);
-const opposite = (f: BuildingFace): BuildingFace => BUILDING_FACES[(BUILDING_FACES.indexOf(f) + 2) % 4];
 
 // --- racking ------------------------------------------------------------------------------
 
@@ -331,7 +371,8 @@ function rackSpec(b: FullBrief, lib: ComponentLibrary, notes: string[], unmet: s
     rackingType: proto.rackingType,
     depthMm: proto.depthMm,
     bayWidthMm: proto.bayWidthMm,
-    flueMm: proto.flueGapMm ?? preset.flueGapMm,
+    // Back-to-back rows keep the longitudinal flue in a sprinklered building, shelving included.
+    flueMm: Math.max(proto.flueGapMm ?? preset.flueGapMm, b.sprinklers ? (figureFor('flueLongitudinal', b.region)?.value ?? 150) : 0),
     perLevel: Math.max(1, Math.floor(proto.positionsPerLevel)),
     deep: Math.max(1, proto.palletsDeep ?? preset.palletsDeep),
     levels,
@@ -350,13 +391,21 @@ const endMargin = (spec: RackSpec) => Math.max(1500, up(spec.uprightMm * 0.05 + 
 const crossAisle = (spec: RackSpec) => Math.max(spec.aisleMm, spec.truck ? 3500 : 1800);
 
 /**
+ * Columns in a block: they stand in the flue of every `every`th back-to-back run, widened to `flueMm` so each row
+ * keeps its clearance from them, at `alongBays` bays apart along the run, so each one stands where an upright would.
+ */
+interface ColumnPlan { widthMm: number; flueMm: number; every: number; alongBays: number }
+/** A line of columns along a flue: u across the aisles, the first at v0, `count` of them `spacing` apart along v. */
+interface ColumnLine { u: number; v0: number; count: number; spacing: number }
+
+/**
  * One block of racking: rows across u, runs and aisles along v. The block is a plan rectangle; `axis` is the plan
  * axis the aisles run along. u0..u1 and v0..v1 are the room the runs and aisles may take.
  */
-interface BlockPlan { runs: ElementInput[]; aisles: ElementInput[]; positions: number }
+interface BlockPlan { runs: ElementInput[]; aisles: ElementInput[]; positions: number; columns: ColumnLine[] }
 
-function layBlock(spec: RackSpec, axis: 'x' | 'y', u0: number, u1: number, v0: number, v1: number, prefix: string, nextAisle: () => string, zoneId: string): BlockPlan {
-  const out: BlockPlan = { runs: [], aisles: [], positions: 0 };
+function layBlock(spec: RackSpec, axis: 'x' | 'y', u0: number, u1: number, v0: number, v1: number, prefix: string, nextAisle: () => string, zoneId: string, cols?: ColumnPlan): BlockPlan {
+  const out: BlockPlan = { runs: [], aisles: [], positions: 0, columns: [] };
   const d = spec.depthMm, f = spec.flueMm, A = spec.aisleMm, w = spec.bayWidthMm;
   const bays = Math.floor((v1 - v0) / w);
   const span = u1 - u0;
@@ -364,20 +413,33 @@ function layBlock(spec: RackSpec, axis: 'x' | 'y', u0: number, u1: number, v0: n
   const len = bays * w;
   const P = (u: number, v: number): Point => (axis === 'y' ? [Math.round(u), Math.round(v)] : [Math.round(v), Math.round(u)]);
 
-  // Rows across u: a single run against the start, aisle, back-to-back runs with an aisle after each, and a single
-  // run at the end; or, with room for more, a back-to-back run and its aisle in place of the last single run.
-  type Row = { kind: 'up' | 'b2b' | 'down' | 'aisle'; width: number };
-  const rows: Row[] = [];
-  if (span < 2 * d + A) {
-    rows.push({ kind: 'up', width: d }, { kind: 'aisle', width: A });
-  } else {
-    const k = Math.floor((span - 2 * d - A) / (2 * d + f + A));
-    const left = span - (2 * d + A + k * (2 * d + f + A));
-    rows.push({ kind: 'up', width: d }, { kind: 'aisle', width: A });
-    for (let i = 0; i < k; i++) rows.push({ kind: 'b2b', width: 2 * d + f }, { kind: 'aisle', width: A });
-    if (left >= d + f + A) rows.push({ kind: 'b2b', width: 2 * d + f }, { kind: 'aisle', width: A });
-    else rows.push({ kind: 'down', width: d });
+  // Rows across u: a single run against the start and its aisle, then back-to-back runs each with an aisle after it,
+  // ending with a single run facing back or with the last back-to-back run's aisle. The most rows that fit win, with
+  // the flues the columns stand in widened.
+  const M = 2 * d + f + A;
+  const columnRows = (B: number): number[] => {
+    if (!cols || B < 1) return [];
+    const c = Math.floor((B - 1) / cols.every) + 1;
+    const s0 = Math.floor((B - 1 - (c - 1) * cols.every) / 2);
+    return Array.from({ length: c }, (_, j) => s0 + j * cols.every);
+  };
+  let pick: { B: number; down: boolean; colRows: number[] } | null = null;
+  for (let r = 2 * Math.floor(span / M) + 3; r >= 1 && !pick; r--) {
+    const down = r % 2 === 0;
+    const B = down ? (r - 2) / 2 : (r - 1) / 2;
+    const colRows = columnRows(B);
+    const width = (down ? 2 * d : d) + A + B * M + colRows.length * ((cols?.flueMm ?? f) - f);
+    if (width <= span) pick = { B, down, colRows };
   }
+  if (!pick) return out;
+  type Row = { kind: 'up' | 'b2b' | 'down' | 'aisle'; width: number; flue?: number; column?: boolean };
+  const rows: Row[] = [{ kind: 'up', width: d }, { kind: 'aisle', width: A }];
+  for (let i = 0; i < pick.B; i++) {
+    const column = pick.colRows.includes(i);
+    const flue = column ? cols!.flueMm : f;
+    rows.push({ kind: 'b2b', width: 2 * d + flue, flue, column }, { kind: 'aisle', width: A });
+  }
+  if (pick.down) rows.push({ kind: 'down', width: d });
   const used = rows.reduce((s, r) => s + r.width, 0);
   let u = u0 + Math.floor((span - used) / 2);
 
@@ -422,11 +484,15 @@ function layBlock(spec: RackSpec, axis: 'x' | 'y', u0: number, u1: number, v0: n
     const run: ElementInput = {
       ...runBase, id: runId, name, configuration: r.kind === 'b2b' ? 'back_to_back' : 'single',
       rotationDeg: axis === 'y' ? 90 : 180, position: axis === 'y' ? P(hi, v0) : P(hi, v0 + len), bayNumbering: odd,
-      ...(r.kind === 'b2b' && { backBayNumbering: even, backAisleId: lastAisle, flueGapMm: f }),
+      ...(r.kind === 'b2b' && { backBayNumbering: even, backAisleId: lastAisle, flueGapMm: r.flue }),
     };
     out.runs.push(run);
     out.positions += per(r.kind === 'b2b' ? 2 : 1);
     pendingFront = run;
+    if (r.column && cols) {
+      const spacing = cols.alongBays * w;
+      out.columns.push({ u: Math.round(lo + d + r.flue! / 2), v0: Math.round(v0), count: Math.floor(bays / cols.alongBays) + 1, spacing });
+    }
   }
   return out;
 }
@@ -440,11 +506,11 @@ interface Plan {
   L: number;
   W: number;
   doors: Map<BuildingFace, number>;
-  /** Depth of the cross dock's middle, for the racking or the floor between the lanes. */
-  middleMm?: number;
+  /** The dispatch face the sorter runs along, when the brief asks for one. */
+  sortFace?: BuildingFace;
 }
 
-interface Built { layout: Layout; positions: number; aisles: number; dockDoors: number }
+interface Built { layout: Layout; positions: number; aisles: number; dockDoors: number; columns: number; mezzanineLocations: number; sortDestinations: number; unmet: string[] }
 
 /** Door centres for the region: a little over the minimum, so shelters fit. */
 const doorCentres = (region: SiteRegion) => (region === 'na' ? 4267 : 4000);
@@ -456,13 +522,63 @@ function stripDepth(b: FullBrief): number {
 }
 const laneLength = (region: SiteRegion) => (region === 'na' ? 16200 : 13600);
 const CHARGING_MM = 8000;
-/** Room along a face before and after its dock doors. */
-const doorEnds = (b: FullBrief, main: boolean) => ({ before: main && b.truck !== 'none' && b.truck !== 'pallet_truck' ? CHARGING_MM + 3000 : 3000, after: 4000 });
+
+/**
+ * Offices and welfare at the end of the goods in face: how far each goes along it (they're as deep as the dock floor).
+ * Planning sizes: a store's, a small building's (under 3,000 m², or under 1,500 positions), and the rest.
+ */
+function officeSizes(b: FullBrief): { office: number; welfare: number } {
+  if (b.kind === 'store') return { office: 3000, welfare: 4000 };
+  const area = b.widthMm && b.depthMm ? (b.widthMm * b.depthMm) / 1e6 : b.footprintM2;
+  const small = area !== undefined ? area < 3000 : (b.palletPositions ?? 0) < 1500 && b.kind === 'warehouse';
+  return small ? { office: 6000, welfare: 5000 } : { office: 12000, welfare: 9000 };
+}
+const officeLength = (b: FullBrief) => (b.offices ? officeSizes(b).office + officeSizes(b).welfare : 0);
+
+/** Room along a face before and after its dock doors: the charging area before, the offices after on goods in. */
+const doorEnds = (b: FullBrief, main: boolean) => ({
+  before: main && b.truck !== 'none' && b.truck !== 'pallet_truck' ? CHARGING_MM + 3000 : 3000,
+  after: 4000 + (main ? officeLength(b) : 0),
+});
+
+/**
+ * The sorter's band, inside the dispatch floor: a 1.5 m walkway behind the sorter, the sorter, and its spurs reaching
+ * towards the doors, so the floor in front of the doors stays as deep as it is without one.
+ */
+const SORTER_COMPONENT = 'conveyor.sorter-sliding-shoe.global';
+const SORT_WALK = 1500;
+function sortBand(lib: ComponentLibrary): { band: number; width: number; spur: number; spacing: number; spurWidth: number } {
+  const c = findComponent(lib, SORTER_COMPONENT);
+  const width = Number(c?.defaults.widthMm ?? 864);
+  const s = (c?.defaults.sorter ?? {}) as { chuteLengthMm?: number; destinationSpacingMm?: number; chuteWidthMm?: number };
+  const spur = s.chuteLengthMm ?? 3000;
+  return { band: up(SORT_WALK + width + spur + 100, 500), width, spur, spacing: s.destinationSpacingMm ?? 2000, spurWidth: s.chuteWidthMm ?? 760 };
+}
+
+/** The depth of the floor inside a face: the dock floor, and the sorter's band on the sorter's face. */
+const faceDepth = (b: FullBrief, plan: Pick<Plan, 'sortFace'>, f: BuildingFace, lib: ComponentLibrary) => stripDepth(b) + (f === plan.sortFace ? sortBand(lib).band : 0);
+
+/** The column grid's columns and how far apart they go: about 24 m across the aisles, 12 m along them. */
+const COLUMN_COMPONENT = 'structure.column-grid.global';
+function columnPlan(b: FullBrief, spec: RackSpec, lib: ComponentLibrary): ColumnPlan | undefined {
+  if (!b.columns) return undefined;
+  const c = findComponent(lib, COLUMN_COMPONENT);
+  const widthMm = Number(c?.defaults.widthMm ?? 400);
+  // Each row of racking stays 2% of its uprights clear of the column, as the racking to columns check asks.
+  const clear = up(spec.uprightMm * 0.02 + 50, 50);
+  const M = 2 * spec.depthMm + spec.flueMm + spec.aisleMm;
+  return { widthMm, flueMm: Math.max(spec.flueMm, widthMm + 2 * clear), every: Math.max(1, Math.round(24000 / M)), alongBays: Math.max(1, Math.round(12000 / spec.bayWidthMm)) };
+}
+
+/** The shelving on the pick mezzanine: light cartons, so the deck's rating holds with every location full. */
+const MEZZANINE_COMPONENT = 'mezzanine.storage.eu';
+const MEZZANINE_LOAD_KG = 40;
 
 function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary): Built {
   const { L, W } = plan;
   const layout = createLayout({ name: b.name, siteName: b.name });
   const add = (input: ElementInput) => addElement(layout, input, lib);
+  const unmet: string[] = [];
   const region = b.region;
   const na = region === 'na';
   const faces = b.dockFaces;
@@ -471,6 +587,7 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
   const delivery: BuildingFace[] = dockFaces.length ? dockFaces : [main];
   const D = stripDepth(b);
   const has = (f: BuildingFace) => delivery.includes(f);
+  const depth = (f: BuildingFace) => (has(f) ? faceDepth(b, plan, f, lib) : 0);
 
   add({
     type: 'building', id: 'bld_main', name: b.kind === 'store' ? 'Store' : b.kind === 'cross_dock' ? 'Cross dock' : 'Warehouse',
@@ -479,7 +596,7 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
   });
 
   // The floor inside each delivery face. South and north run the full width; east and west fit between them.
-  const sD = has('south') ? D : 0, nD = has('north') ? D : 0, eD = has('east') ? D : 0, wD = has('west') ? D : 0;
+  const sD = depth('south'), nD = depth('north'), eD = depth('east'), wD = depth('west');
   const strips: Partial<Record<BuildingFace, Rect>> = {};
   if (sD) strips.south = { x0: WALL, y0: WALL, x1: L - WALL, y1: WALL + sD };
   if (nD) strips.north = { x0: WALL, y0: W - WALL - nD, x1: L - WALL, y1: W - WALL };
@@ -487,17 +604,30 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
   if (wD) strips.west = { x0: WALL, y0: WALL + sD, x1: WALL + wD, y1: W - WALL - nD };
   const inner: Rect = { x0: WALL + wD, y0: WALL + sD, x1: L - WALL - eD, y1: W - WALL - nD };
 
+  /** The part of a face's strip between s0 and s1 along the face. */
+  const stripPart = (face: BuildingFace, r: Rect, s0: number, s1: number): Rect => {
+    const fr = faceFrame(face, L, W);
+    const a = at(fr, s0, 0), c = at(fr, s1, 0);
+    return face === 'south' || face === 'north'
+      ? { ...r, x0: Math.max(r.x0, Math.min(a[0], c[0])), x1: Math.min(r.x1, Math.max(a[0], c[0])) }
+      : { ...r, y0: Math.max(r.y0, Math.min(a[1], c[1])), y1: Math.min(r.y1, Math.max(a[1], c[1])) };
+  };
+
   // Zones on the delivery faces: goods in on the first, dispatch on the rest; one face with doors is split in two.
   const inbound = delivery[0];
   const throughFlow = delivery.length > 1;
   let dockN = 0;
   let dockDoors = 0;
+  let sortDestinations = 0;
   for (const face of delivery) {
     const r = strips[face]!;
     const fr = faceFrame(face, L, W);
     // The strip's extent along the face, in the face's own s.
     const sA = face === 'south' ? r.x0 : face === 'north' ? L - r.x1 : face === 'east' ? r.y0 : W - r.y1;
     const sB = face === 'south' ? r.x1 : face === 'north' ? L - r.x0 : face === 'east' ? r.y1 : W - r.y0;
+    // The goods in face ends with the offices and welfare; the zones stop short of them.
+    const office = face === main && b.offices ? officeSizes(b) : null;
+    const sE = office ? sB - office.office - office.welfare : sB;
     const count = plan.doors.get(face) ?? 0;
     const s = doorCentres(region);
     const ends = doorEnds(b, face === main);
@@ -509,28 +639,31 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
       ? { zoneType: 'cross_dock', name: throughFlow ? (inSide ? 'Inbound dock' : 'Outbound dock') : 'Cross dock', code: throughFlow ? (inSide ? 'XIN' : 'XOUT') : 'XD' }
       : { zoneType: inSide ? 'receiving' : 'dispatch', name: inSide ? 'Goods in' : 'Dispatch', code: inSide ? 'GIN' : 'DSP' });
     const faceTag = face.slice(0, 1).toUpperCase();
+    // Where dispatch starts along this face, for the sorter.
+    let dispatchFrom = sA;
     if (!throughFlow && count > 1 && !cross) {
       // One face for both: goods in at the start of the doors, dispatch after.
       const split = first + (Math.ceil(count / 2) - 0.5) * s;
-      const pt = (sv: number) => at(fr, sv, 0);
-      const a = pt(split);
-      const cut: [Rect, Rect] = face === 'south' || face === 'north'
-        ? [{ ...r, x1: a[0] }, { ...r, x0: a[0] }] : [{ ...r, y1: a[1] }, { ...r, y0: a[1] }];
-      // In the face's own direction, the start side is goods in.
-      const [startSide, endSide] = face === 'south' || face === 'east' ? cut : [cut[1], cut[0]];
-      add({ type: 'zone', id: 'zon_gin', ...zoneOf(true), polygon: rectPoly(startSide) });
-      add({ type: 'zone', id: 'zon_dsp', ...zoneOf(false), polygon: rectPoly(endSide) });
+      dispatchFrom = split;
+      add({ type: 'zone', id: 'zon_gin', ...zoneOf(true), polygon: rectPoly(stripPart(face, r, sA, split)) });
+      add({ type: 'zone', id: 'zon_dsp', ...zoneOf(false), polygon: rectPoly(stripPart(face, r, split, sE)) });
     } else {
       const z = zoneOf(isIn || !throughFlow);
       const id = cross ? `zon_${z.code.toLowerCase()}` : (isIn || !throughFlow ? 'zon_gin' : `zon_dsp${faceTag === inbound.slice(0, 1).toUpperCase() ? '' : `_${face}`}`);
-      if (!layout.elements.some((e) => e.id === id)) add({ type: 'zone', id, ...z, name: !throughFlow && !cross && count <= 1 ? 'Goods in and dispatch' : z.name, polygon: rectPoly(r) });
-      else add({ type: 'zone', id: `${id}_${face}`, ...z, name: `${z.name} (${face})`, polygon: rectPoly(r) });
+      const polygon = rectPoly(stripPart(face, r, sA, sE));
+      if (!layout.elements.some((e) => e.id === id)) add({ type: 'zone', id, ...z, name: !throughFlow && !cross && count <= 1 ? 'Goods in and dispatch' : z.name, polygon });
+      else add({ type: 'zone', id: `${id}_${face}`, ...z, name: `${z.name} (${face})`, polygon });
+    }
+
+    // Offices at the end of the face, by the staff entrance, and welfare beside them.
+    if (office) {
+      add({ type: 'area', id: 'are_welfare', name: 'Welfare (canteen, lockers, toilets)', componentId: 'area.office.global', areaType: 'welfare', polygon: rectPoly(stripPart(face, r, sE, sE + office.welfare)) });
+      add({ type: 'area', id: 'are_office', name: 'Offices', componentId: 'area.office.global', areaType: 'office', polygon: rectPoly(stripPart(face, r, sB - office.office, sB)) });
     }
 
     if (count === 0) {
       // No dock doors: a level access roller shutter for deliveries.
-      add({ type: 'door', id: 'dor_delivery', componentId: 'door.roller-shutter.global', name: 'Delivery door', buildingId: 'bld_main', edge: fr.index, offsetMm: Math.round((sA + sB) / 2) });
-      continue;
+      add({ type: 'door', id: 'dor_delivery', componentId: 'door.roller-shutter.global', name: 'Delivery door', buildingId: 'bld_main', edge: fr.index, offsetMm: Math.round((sA + sE) / 2) });
     }
     for (let i = 0; i < count; i++) {
       dockN++;
@@ -547,7 +680,7 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
     }
 
     // Cross docks stage loads in lanes behind each door: two lanes a door.
-    if (cross) {
+    if (cross && count > 0) {
       const back: Point = [-fr.out[0], -fr.out[1]];
       const laneW = s / 2;
       add({
@@ -563,21 +696,45 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
       const rect: Rect = { x0: Math.min(c0[0], c1[0]), y0: Math.min(c0[1], c1[1]), x1: Math.max(c0[0], c1[0]), y1: Math.max(c0[1], c1[1]) };
       add({ type: 'area', id: 'are_charging', name: 'Truck charging', componentId: na ? 'area.mhe-charging.na' : 'area.mhe-charging.eu', polygon: rectPoly(rect), chargers: 4 });
     }
-  }
 
-  // A door for people, near the end of the goods in face.
+    // The sorter along the inner edge of the dispatch floor, its spurs reaching towards the doors.
+    if (face === plan.sortFace && b.sortDestinations) {
+      const sb = sortBand(lib);
+      const s0 = dispatchFrom + 1000, s1 = sE - 1000;
+      const lengthMm = s1 - s0;
+      const first1 = 1500;
+      const fit = lengthMm > first1 + sb.spurWidth / 2 ? Math.floor((lengthMm - first1 - sb.spurWidth / 2) / sb.spacing) + 1 : 0;
+      sortDestinations = Math.min(b.sortDestinations, fit);
+      if (sortDestinations < b.sortDestinations) unmet.push(`${sortDestinations} of the ${b.sortDestinations} sort destinations fit along the dispatch floor at ${sb.spacing} mm centres`);
+      if (sortDestinations > 0) {
+        const d = WALL + D + sb.band - SORT_WALK - sb.width / 2;
+        const c = findComponent(lib, SORTER_COMPONENT);
+        add({
+          type: 'conveyor', id: 'cnv_sorter', name: 'Sorter', componentId: SORTER_COMPONENT, points: [at(fr, s0, -d), at(fr, s1, -d)],
+          sorter: { ...(c?.defaults.sorter as object), code: 'SRT', destinations: sortDestinations, destinationSide: 'right', firstDestinationMm: first1 },
+        });
+      }
+    }
+  }
+  if (b.sortDestinations && !plan.sortFace) unmet.push('No sorter: the brief has no dispatch floor to put it on');
+
+  // A door for people, into the offices at the end of the goods in face, or near the end of it.
   {
     const fr = faceFrame(main, L, W);
-    add({ type: 'door', id: 'dor_staff', componentId: 'door.personnel.global', name: 'Staff entrance', buildingId: 'bld_main', edge: fr.index, offsetMm: fr.length - 2000 });
+    const r = strips[main];
+    const sB = r ? (main === 'south' ? r.x1 : main === 'north' ? L - r.x0 : main === 'east' ? r.y1 : W - r.y0) : fr.length - WALL;
+    add({ type: 'door', id: 'dor_staff', componentId: 'door.personnel.global', name: 'Staff entrance', buildingId: 'bld_main', edge: fr.index, offsetMm: Math.round(b.offices ? sB - 1500 : fr.length - 2000) });
   }
 
   // Storage: the floor between the delivery faces. A warehouse or store runs its aisles away from the goods in face;
   // a cross dock keeps a little racking in the middle with aisles along the lanes.
-  let positions = 0, aisles = 0;
+  let positions = 0, aisles = 0, columns = 0, mezzanineLocations = 0;
   const storageAxis: 'x' | 'y' = b.kind === 'cross_dock'
     ? (main === 'south' || main === 'north' ? 'x' : 'y')
     : (main === 'south' || main === 'north' ? 'y' : 'x');
   const wantRacking = b.kind !== 'cross_dock' || (b.palletPositions ?? 0) > 0;
+  const cols = columnPlan(b, spec, lib);
+  if (b.mezzanineM2 && b.kind === 'cross_dock') unmet.push('No pick mezzanine: a cross dock has no storage floor to put it over');
   if (!wantRacking) {
     add({ type: 'zone', id: 'zon_floor', name: 'Cross dock floor', code: 'XFL', zoneType: 'staging', polygon: rectPoly(inner) });
   } else {
@@ -587,16 +744,20 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
     // Whether the block's edges meet a delivery floor (open) or the building's wall.
     const lowU: BuildingFace = storageAxis === 'y' ? 'west' : 'south', highU: BuildingFace = storageAxis === 'y' ? 'east' : 'north';
     const lowV: BuildingFace = storageAxis === 'y' ? 'south' : 'west', highV: BuildingFace = storageAxis === 'y' ? 'north' : 'east';
-    const cross = crossAisle(spec);
+    const crossA = crossAisle(spec);
     const vOpenLow = has(lowV) || b.kind === 'cross_dock', vOpenHigh = has(highV) || b.kind === 'cross_dock';
-    const vStart = V0 + (vOpenLow ? cross : endMargin(spec)), vEnd = V1 - (vOpenHigh ? cross : endMargin(spec));
+    const vStart = V0 + (vOpenLow ? crossA : endMargin(spec)), vEnd = V1 - (vOpenHigh ? crossA : endMargin(spec));
     const zones = b.temperatureZones;
     const total = U1 - U0;
     let cursor = U0;
     const PU = (u: number, v: number): Point => (storageAxis === 'y' ? [Math.round(u), Math.round(v)] : [Math.round(v), Math.round(u)]);
+    const UV = (u0: number, u1: number, v0: number, v1: number): Point[] => rectPoly(storageAxis === 'y' ? { x0: u0, y0: v0, x1: u1, y1: v1 } : { x0: v0, y0: u0, x1: v1, y1: u1 });
     let aisleNo = 0;
     const nextAisle = () => String(++aisleNo).padStart(2, '0');
     const wallFor = (a: BriefTemperature | null, c: BriefTemperature | null) => (a === 'frozen' || c === 'frozen' ? 200 : 150);
+    // The pick mezzanine goes in the first ambient zone, at the far end of its aisles.
+    const mzIndex = b.mezzanineM2 && b.kind !== 'cross_dock' ? zones.findIndex((z) => z.zone === 'ambient') : -1;
+    if (b.mezzanineM2 && b.kind !== 'cross_dock' && mzIndex < 0) unmet.push('No pick mezzanine: it goes over ambient storage and the brief has none');
     zones.forEach((z, i) => {
       const from = cursor;
       const to = i === zones.length - 1 ? U1 : Math.round(U0 + total * zones.slice(0, i + 1).reduce((s, t) => s + t.share, 0));
@@ -606,7 +767,25 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
       const zoneId = `zon_${code.toLowerCase()}`;
       const cold = z.zone !== 'ambient';
       const label = z.zone === 'ambient' ? (b.kind === 'store' ? 'Ambient stock' : 'Ambient store') : z.zone === 'chilled' ? (b.kind === 'store' ? 'Cold room' : 'Chilled store') : 'Frozen store';
-      add({ type: 'zone', id: zoneId, name: label, code, zoneType: z.zone, polygon: rectPoly(storageAxis === 'y' ? { x0: from, y0: V0, x1: to, y1: V1 } : { x0: V0, y0: from, x1: V1, y1: to }) });
+      const m = sideMargin(spec);
+      const lo = from + (prev ? wallFor(prev, z.zone) / 2 : 0) + m + (i === 0 && cold && has(lowU) ? t2(z.zone) : 0);
+      const hi = to - (next ? wallFor(z.zone, next) / 2 : 0) - m - (i === zones.length - 1 && cold && has(highU) ? t2(z.zone) : 0);
+
+      // The pick mezzanine, if it fits: the racking stops a cross aisle short of it.
+      let blockEnd = vEnd;
+      let zoneEnd = V1;
+      if (i === mzIndex) {
+        const mz = pickMezzanine(b, lib, storageAxis, lo, hi, vStart, V1 - (vOpenHigh ? 1000 : 500), crossA, nextAisle, unmet);
+        if (mz) {
+          for (const e of mz.elements) add(e);
+          mezzanineLocations = mz.locations;
+          aisles += mz.aisles;
+          blockEnd = mz.v0 - crossA;
+          zoneEnd = mz.v0 - Math.round(crossA / 2);
+          add({ type: 'zone', id: 'zon_pick', name: 'Pick and pack mezzanine', code: 'PIK', zoneType: 'pick', polygon: UV(from, to, zoneEnd, V1) });
+        }
+      }
+      add({ type: 'zone', id: zoneId, name: label, code, zoneType: z.zone, polygon: UV(from, to, V0, zoneEnd) });
 
       // Cold room panels: between this zone and the next, and round a cold zone where it meets open floor.
       const panel = (t: number) => (t >= 200 ? 'cold-room.panel-200.global' : 'cold-room.panel-150.global');
@@ -630,18 +809,21 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
         }
       }
 
-      const m = sideMargin(spec);
-      const lo = from + (prev ? wallFor(prev, z.zone) / 2 : 0) + m + (i === 0 && cold && has(lowU) ? t2(z.zone) : 0);
-      const hi = to - (next ? wallFor(z.zone, next) / 2 : 0) - m - (i === zones.length - 1 && cold && has(highU) ? t2(z.zone) : 0);
-      const block = layBlock(spec, storageAxis, lo, hi, vStart, vEnd, code.toLowerCase(), nextAisle, zoneId);
-      if (!block.runs.length && hi - lo > 0) {
-        // Reported by the caller from the positions, but say which zone.
-        layout.meta = { ...layout.meta, notes: `${layout.meta?.notes ? `${layout.meta.notes} ` : ''}${label} is too narrow for a run and its aisle.` };
-      }
+      const block = layBlock(spec, storageAxis, lo, hi, vStart, blockEnd, code.toLowerCase(), nextAisle, zoneId, cols);
+      if (!block.runs.length && hi - lo > 0) unmet.push(`${label} is too narrow for a run and its aisle.`);
       for (const a of block.aisles) add(a);
       for (const r of block.runs) add(r);
       positions += block.positions;
       aisles += block.aisles.length;
+      block.columns.forEach((line, k) => {
+        add({
+          type: 'column_grid', id: `col_${code.toLowerCase()}_${String(k + 1).padStart(2, '0')}`, name: `${label} columns ${k + 1}`, componentId: COLUMN_COMPONENT,
+          origin: PU(line.u, line.v0), rotationDeg: 0, heightMm: b.clearHeightMm,
+          countX: storageAxis === 'y' ? 1 : line.count, countY: storageAxis === 'y' ? line.count : 1,
+          spacingXMm: line.spacing, spacingYMm: line.spacing,
+        });
+        columns += line.count;
+      });
 
       // A door into each cold zone from the open floor at the aisles' ends: a high speed door for trucks, a hinged
       // cold room door for people.
@@ -665,7 +847,59 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
   // The yard.
   if (b.yard !== 'none') yard(layout, b, plan, delivery, lib);
 
-  return { layout, positions, aisles, dockDoors };
+  return { layout, positions, aisles, dockDoors, columns, mezzanineLocations, sortDestinations, unmet };
+}
+
+/**
+ * A pick mezzanine across a zone's racking floor (u from lo to hi) at the far end of its aisles, ending at vMax: a
+ * deck from the library with a flight of stairs at its side, shelving on it worked on foot, and packing benches under
+ * it. Returns its elements and where it starts along v, or null (saying why) when it doesn't fit.
+ */
+function pickMezzanine(b: FullBrief, lib: ComponentLibrary, axis: 'x' | 'y', lo: number, hi: number, vMin: number, vMax: number, crossA: number, nextAisle: () => string, unmet: string[]):
+  { elements: ElementInput[]; v0: number; locations: number; aisles: number } | null {
+  const comp = findComponent(lib, MEZZANINE_COMPONENT);
+  const deckH = Number(comp?.defaults.deckHeightMm ?? 2900);
+  const stairRun = Math.ceil(deckH / STAIR_RISE_MM) * STAIR_GOING_MM;
+  const stairW = 1000;
+  const shelf = rackSpec({ ...b, racking: 'shelving', truck: 'none' }, lib, [], []);
+  // The top of the shelving's loads on the deck, under the sprinklers or the roof.
+  const topLoad = deckH + shelf.levels[shelf.levels.length - 1] + 350;
+  const room = b.clearHeightMm - 300 - (b.sprinklers ? (figureFor('sprinklerClearance', b.region)?.value ?? 457) : 0);
+  if (topLoad > room) {
+    unmet.push(`No pick mezzanine: a ${b.clearHeightMm} mm clear height is too low for shelving on a deck at ${deckH} mm`);
+    return null;
+  }
+  const width = up(hi - lo - stairRun - 500, 100) - 100;
+  const wantDepth = up(((b.mezzanineM2 ?? 0) * 1e6) / Math.max(width, 1), 500);
+  const maxDepth = Math.floor((vMax - vMin - crossA - 3 * shelf.bayWidthMm) / 500) * 500;
+  const depth = Math.min(Math.max(wantDepth, 6000), maxDepth);
+  if (width < 6000 || depth < 6000) {
+    unmet.push('No pick mezzanine: the ambient store is too small for one beside its racking');
+    return null;
+  }
+  if (depth < wantDepth) unmet.push(`A ${(b.mezzanineM2 ?? 0).toLocaleString('en-GB')} m² pick mezzanine doesn't fit; it's laid out at ${Math.round((width * depth) / 1e6).toLocaleString('en-GB')} m²`);
+  const v1 = vMax, v0 = vMax - depth;
+  const P = (u: number, v: number): Point => (axis === 'y' ? [Math.round(u), Math.round(v)] : [Math.round(v), Math.round(u)]);
+  // Local x runs along u and local y along v: turned 90° when the aisles run along x, from the deck's far end.
+  const deck: ElementInput = {
+    type: 'mezzanine', id: 'mez_pick', name: 'Pick mezzanine', componentId: MEZZANINE_COMPONENT,
+    position: axis === 'y' ? P(lo, v0) : P(lo, v1), rotationDeg: axis === 'y' ? 0 : 90, widthMm: width, depthMm: depth,
+    stairs: [{ side: 'right', offsetMm: axis === 'y' ? 500 : depth - 500 - stairW, widthMm: stairW }],
+  };
+  const elements: ElementInput[] = [deck];
+  // Shelving on the deck, a metre in from its edges.
+  const block = layBlock(shelf, axis, lo + 1000, lo + width - 1000, v0 + 1000, v1 - 1000, 'mz', nextAisle, 'zon_pick');
+  for (const a of block.aisles) elements.push(a);
+  for (const r of block.runs) elements.push({ ...r, mezzanineId: 'mez_pick', loadWeightKg: MEZZANINE_LOAD_KG });
+  // Packing benches under the deck, along the middle.
+  const benches = Math.min(8, Math.floor((width - 1000) / 3000));
+  for (let k = 0; k < benches; k++) {
+    elements.push({
+      type: 'equipment', id: `eqp_pack_${k + 1}`, name: `Packing bench ${k + 1}`, code: `PK${k + 1}`, componentId: b.region === 'na' ? 'equipment.packing-bench.na' : 'equipment.packing-bench.eu',
+      position: P(lo + 2000 + k * 3000, (v0 + v1) / 2), rotationDeg: axis === 'y' ? 0 : 90,
+    });
+  }
+  return { elements, v0, locations: block.positions, aisles: block.aisles.length };
 }
 
 /** Half the thickness of a cold zone's outer panel, kept clear of racking beside it. */
@@ -680,7 +914,14 @@ const YARD_FACTOR: Record<YardSize, { trailers: number; cars: number }> = {
   none: { trailers: 0, cars: 0 }, small: { trailers: 0.5, cars: 12 }, medium: { trailers: 1, cars: 40 }, large: { trailers: 1.5, cars: 100 },
 };
 
-/** Aprons in front of the dock faces, trailer bays beyond the goods in apron, a car park, a road and a gate. */
+/** How far a side road runs from the building's wall, and the room a face needs for one. */
+const SIDE_ROAD_MM = 6000;
+const SIDE_ROAD_ROOM = 11000;
+
+/**
+ * Aprons in front of the dock faces, trailer bays beyond the goods in apron, a car park, a gate, and roads: one along
+ * the goods in apron from the gate, on round the corner to each other dock face's apron.
+ */
 function yard(layout: Layout, b: FullBrief, plan: Plan, delivery: BuildingFace[], lib: ComponentLibrary) {
   const { L, W } = plan;
   const add = (input: ElementInput) => addElement(layout, input, lib);
@@ -696,6 +937,15 @@ function yard(layout: Layout, b: FullBrief, plan: Plan, delivery: BuildingFace[]
 
   const main = delivery[0];
   const fr = faceFrame(main, L, W);
+  const faceAt = (k: number) => BUILDING_FACES[(fr.index + k) % 4];
+  const endFace = faceAt(1), oppFace = faceAt(2), startFace = faceAt(3);
+  const roadD = Math.max(8000, apron - 4000);
+  // Where each face's road runs out from its wall: on an apron, or along a side.
+  const roadOut = (f: BuildingFace) => (docked.includes(f) ? roadD : SIDE_ROAD_MM);
+  // The road goes round the end of the building when the opposite face or the end face has dock doors.
+  const viaEnd = docked.includes(oppFace) || docked.includes(endFace);
+  if (viaEnd) margin[endFace] = Math.max(margin[endFace], docked.includes(endFace) ? apron : SIDE_ROAD_ROOM);
+
   const size = YARD_FACTOR[b.yard];
   const doors = [...plan.doors.values()].reduce((a, c) => a + c, 0);
   const trailers = Math.round(doors * size.trailers);
@@ -717,8 +967,8 @@ function yard(layout: Layout, b: FullBrief, plan: Plan, delivery: BuildingFace[]
   }
   margin[main] = Math.max(margin[main], far);
 
-  // Cars on a face with no doors, else beyond the trailers.
-  const free = [opposite(main), BUILDING_FACES[(fr.index + 1) % 4], BUILDING_FACES[(fr.index + 3) % 4]].find((f) => !delivery.includes(f));
+  // Cars on a face with no doors and no road along it, else beyond the trailers.
+  const free = [oppFace, endFace, startFace].find((f) => !delivery.includes(f) && !(viaEnd && f === endFace));
   if (size.cars > 0) {
     const face = free ?? main;
     const cf = faceFrame(face, L, W);
@@ -736,13 +986,28 @@ function yard(layout: Layout, b: FullBrief, plan: Plan, delivery: BuildingFace[]
     }
   }
 
-  // A road along the outer part of the goods in apron, in through a gate on the boundary at its start side.
-  const startFace = BUILDING_FACES[(fr.index + 3) % 4], endFace = BUILDING_FACES[(fr.index + 1) % 4];
-  const roadD = Math.max(8000, apron - 4000);
-  add({
-    type: 'road', id: 'rd_yard', name: 'Yard road', componentId: 'yard.road-two-way.global',
-    points: [at(fr, -margin[startFace], roadD), at(fr, fr.length + margin[endFace] - 2000, roadD)],
-  });
+  // The road: in through a gate on the boundary at the start of the goods in apron, along it, and round the end of the
+  // building to the end face's and the opposite face's aprons when they have doors.
+  const road = 'yard.road-two-way.global';
+  const pts: Point[] = [at(fr, -margin[startFace], roadD)];
+  if (!viaEnd) pts.push(at(fr, fr.length + margin[endFace] - 2000, roadD));
+  else {
+    const ef = faceFrame(endFace, L, W);
+    const eOut = roadOut(endFace);
+    pts.push(at(fr, fr.length + eOut, roadD));
+    if (docked.includes(oppFace)) {
+      const of = faceFrame(oppFace, L, W);
+      pts.push(at(ef, ef.length + roadOut(oppFace), eOut), at(of, of.length + Math.min(margin[startFace] - 2000, 6000), roadOut(oppFace)));
+    } else {
+      pts.push(at(ef, ef.length + 2000, eOut));
+    }
+  }
+  add({ type: 'road', id: 'rd_yard', name: 'Yard road', componentId: road, points: pts });
+  // A branch along the start face's apron when it has doors.
+  if (docked.includes(startFace) && startFace !== main) {
+    const sf = faceFrame(startFace, L, W);
+    add({ type: 'road', id: 'rd_yard_start', name: `Yard road (${startFace})`, componentId: road, points: [at(sf, sf.length + roadD, roadD), at(sf, -2000, roadD)] });
+  }
   const gateAt = at(fr, -margin[startFace], roadD - 4000);
   add({ type: 'gate', id: 'gat_main', name: 'Main gate', code: 'G1', componentId: 'yard.gate.global', position: gateAt, rotationDeg: Math.round((Math.atan2(fr.out[1], fr.out[0]) * 180) / Math.PI), widthMm: 8000 });
 
@@ -788,17 +1053,28 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
   const notes: string[] = [];
   const unmet: string[] = [];
   const spec = rackSpec(b, library, notes, unmet);
-  const D = stripDepth(b);
   const main = b.dockFaces[0];
   const mainAlongX = main === 'south' || main === 'north';
   let doors = shareDoors(b);
   const delivery = b.dockFaces.filter((f) => (doors.get(f) ?? 0) > 0);
   const deliveryFaces = delivery.length ? delivery : [main];
-  const stripsOn = (horizontal: boolean) => deliveryFaces.filter((f) => (f === 'south' || f === 'north') === horizontal).length * D;
+  // The sorter runs along the dispatch face: the second dock face, or the only one.
+  const sortFace = b.sortDestinations ? (deliveryFaces[1] ?? deliveryFaces[0]) : undefined;
+  const depthOf = (f: BuildingFace) => faceDepth(b, { sortFace }, f, library);
+  const stripsOn = (horizontal: boolean) => deliveryFaces.filter((f) => (f === 'south' || f === 'north') === horizontal).reduce((s, f) => s + depthOf(f), 0);
 
   // What each axis needs for the doors along it, and the strips across it.
+  // The sorter's face is long enough for its spurs, along the dispatch half when goods in shares the face.
+  const sortNeed = (f: BuildingFace) => {
+    if (f !== sortFace || !b.sortDestinations) return 0;
+    const sb = sortBand(library);
+    const run = 2000 + 1500 + (b.sortDestinations - 1) * sb.spacing + sb.spurWidth / 2;
+    const shared = deliveryFaces.length === 1 && b.kind !== 'cross_dock' && (doors.get(f) ?? 0) > 1;
+    const e = doorEnds(b, f === main);
+    return e.before + e.after + (shared ? 2 * run : run) + 2000;
+  };
   const faceNeeds = (horizontal: boolean) => Math.max(0, ...BUILDING_FACES
-    .filter((f) => (f === 'south' || f === 'north') === horizontal).map((f) => faceNeed(b, f, doors.get(f) ?? 0)));
+    .filter((f) => (f === 'south' || f === 'north') === horizontal).map((f) => Math.max(faceNeed(b, f, doors.get(f) ?? 0), sortNeed(f))));
   // The racking needs room for at least one run, its aisle and the cross aisles.
   const minStorage = spec.depthMm + spec.aisleMm + 2 * sideMargin(spec) + 2 * crossAisle(spec) + 2 * spec.bayWidthMm;
   const ASPECT = b.kind === 'store' ? 1.4 : 1.6;
@@ -813,30 +1089,40 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
     const a = up(along, 1000), c = up(across, 1000);
     return mainAlongX ? [a, c] : [c, a];
   };
-  // With a footprint given, doors that would stretch the building past about four times as long as it is deep are
-  // left off (1.6 times the usual 1.6 proportion along the face).
-  const capDoors = (areaMm2: number) => {
-    const limit = Math.sqrt(areaMm2 * ASPECT) * 1.6;
+  /** Doors each face can take when it's `faceLen` long. */
+  const capTo = (faceLen: (f: BuildingFace) => number) => {
     const cap = new Map<BuildingFace, number>();
     for (const f of b.dockFaces) {
       const e = doorEnds(b, f === main);
       const strips = stripsOn(!(f === 'south' || f === 'north'));
-      cap.set(f, Math.max(0, Math.floor((limit - strips - 2 * WALL - 3500 - e.before - e.after) / doorCentres(b.region)) + 1));
+      cap.set(f, Math.max(0, Math.floor((faceLen(f) - strips - 2 * WALL - 3500 - e.before - e.after) / doorCentres(b.region)) + 1));
     }
     doors = shareDoors(b, cap);
+  };
+  // With a footprint given, doors that would stretch the building past about four times as long as it is deep are
+  // left off (1.6 times the usual 1.6 proportion along the face).
+  const capDoors = (areaMm2: number) => {
+    const limit = Math.sqrt(areaMm2 * ASPECT) * 1.6;
+    capTo(() => limit);
   };
 
   const target = b.palletPositions && b.palletPositions > 0 ? b.palletPositions : null;
   let plan: Plan;
   let built: Built;
-  if (b.kind === 'cross_dock') {
+  if (b.widthMm && b.depthMm) {
+    // The building's own size: doors as many as fit, racking as much as fits.
+    const L = b.widthMm, W = b.depthMm;
+    capTo((f) => (f === 'south' || f === 'north' ? L : W));
+    plan = { L, W, doors, sortFace };
+    built = build(b, spec, plan, library);
+  } else if (b.kind === 'cross_dock') {
     // As long as its doors need (or the footprint), as deep as the lanes on each face and the middle.
     let middle = 8000;
     const make = (): Plan => {
       let along = up(mainAlongX ? faceNeeds(true) + stripsOn(false) + 2 * WALL : faceNeeds(false) + stripsOn(true) + 2 * WALL, 1000);
       const across = up(stripsOn(mainAlongX) + 2 * WALL + middle, 1000);
       if (b.footprintM2) along = Math.max(along, up((b.footprintM2 * 1e6) / across, 1000));
-      return { L: mainAlongX ? along : across, W: mainAlongX ? across : along, doors, middleMm: middle };
+      return { L: mainAlongX ? along : across, W: mainAlongX ? across : along, doors, sortFace };
     };
     plan = make();
     built = build(b, spec, plan, library);
@@ -850,31 +1136,35 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
     const areaMm2 = b.footprintM2 * 1e6;
     capDoors(areaMm2);
     const [L, W] = shape(areaMm2);
-    plan = { L, W, doors };
+    plan = { L, W, doors, sortFace };
     built = build(b, spec, plan, library);
   } else {
     // Sized from the positions: estimate the area, then grow until they fit.
     const module = (2 * spec.depthMm + spec.flueMm + spec.aisleMm) * spec.bayWidthMm;
     const perModule = 2 * spec.levels.length * spec.perLevel * spec.deep;
-    const storage = ((target ?? 0) / perModule) * module / 0.85;
+    const storage = ((target ?? 0) / perModule) * module / 0.85 + (b.mezzanineM2 ?? 0) * 1e6;
     let areaMm2 = storage + (stripsOn(true) + stripsOn(false)) * Math.sqrt(storage * ASPECT);
     let [L, W] = shape(areaMm2);
-    plan = { L, W, doors };
+    plan = { L, W, doors, sortFace };
     built = build(b, spec, plan, library);
     for (let i = 0; target && built.positions < target && i < 120; i++) {
       areaMm2 *= 1.03;
       [L, W] = shape(areaMm2);
       if (L === plan.L && W === plan.W) continue;
-      plan = { L, W, doors };
+      plan = { L, W, doors, sortFace };
       built = build(b, spec, plan, library);
     }
   }
 
   const layout = built.layout;
   const placed = built.dockDoors;
-  if (placed < b.dockDoors) unmet.push(`${b.dockDoors - placed} of the ${b.dockDoors} dock doors didn't fit on a ${b.footprintM2?.toLocaleString('en-GB')} m² footprint without making the building more than about four times as long as it is deep`);
+  if (placed < b.dockDoors) {
+    unmet.push(b.widthMm
+      ? `${b.dockDoors - placed} of the ${b.dockDoors} dock doors didn't fit along the faces of a ${(b.widthMm / 1000).toLocaleString('en-GB')} by ${((b.depthMm ?? 0) / 1000).toLocaleString('en-GB')} m building`
+      : `${b.dockDoors - placed} of the ${b.dockDoors} dock doors didn't fit on a ${b.footprintM2?.toLocaleString('en-GB')} m² footprint without making the building more than about four times as long as it is deep`);
+  }
   if (target && built.positions < target) unmet.push(`${target.toLocaleString('en-GB')} positions were asked for; ${built.positions.toLocaleString('en-GB')} fit`);
-  if (layout.meta?.notes) unmet.push(layout.meta.notes);
+  unmet.push(...built.unmet);
   if (b.footprintM2 && plan.L * plan.W > b.footprintM2 * 1e6 * 1.1) {
     unmet.push(`A ${b.footprintM2.toLocaleString('en-GB')} m² footprint is too small for the dock floor, a run of racking and its aisles; it's laid out at ${Math.round((plan.L * plan.W) / 1e6).toLocaleString('en-GB')} m²`);
   }
@@ -900,10 +1190,20 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
   const { issues } = checkLayout(layout, library);
   const bins = deriveBins(layout).length;
   const footprintM2 = Math.round((plan.L * plan.W) / 1e6);
-  notes.unshift(`A ${(plan.L / 1000).toLocaleString('en-GB')} by ${(plan.W / 1000).toLocaleString('en-GB')} m ${KIND_NAMES[b.kind].toLowerCase()} (${footprintM2.toLocaleString('en-GB')} m²), ${b.clearHeightMm} mm clear`);
+  notes.unshift(`A ${(plan.L / 1000).toLocaleString('en-GB')} by ${(plan.W / 1000).toLocaleString('en-GB')} m ${KIND_NAMES[b.kind].toLowerCase()} (${footprintM2.toLocaleString('en-GB')} m²), ${b.clearHeightMm} mm clear${b.widthMm ? ', the size the brief gave' : ''}`);
   if (b.temperatureZones.length > 1) notes.push(`Storage split across the aisles by share: ${b.temperatureZones.map((t) => `${ZONE_LABELS[t.zone].toLowerCase()} ${Math.round(t.share * 100)}%`).join(', ')}, with cold room panels between them`);
-  if (b.yard !== 'none') notes.push('Aprons in front of the dock doors deep enough for the region\'s design vehicle, trailer bays beyond them, a car park, a road and a gate');
-  notes.push('No columns: add the building\'s column grid and the checks will say where it meets racking or aisles');
+  if (b.offices) notes.push(`Offices (${officeSizes(b).office / 1000} m along the face) and welfare (${officeSizes(b).welfare / 1000} m) at the end of the goods in face, as deep as the dock floor, with the staff entrance into the offices`);
+  if (b.yard !== 'none') notes.push('Aprons in front of the dock doors deep enough for the region\'s design vehicle, trailer bays beyond them, a car park, a gate, and a road along the goods in apron and on round the building to every other apron');
+  const cp = columnPlan(b, spec, library);
+  if (cp && built.columns) {
+    notes.push(`${built.columns} columns in the flues of back-to-back runs, widened to ${cp.flueMm} mm so each row keeps 2% of its uprights clear: a line every ${cp.every} back-to-back ${cp.every === 1 ? 'run' : 'runs'} across the aisles and every ${cp.alongBays} bays (${(cp.alongBays * spec.bayWidthMm / 1000).toLocaleString('en-GB')} m) along them, so they miss the aisles. The columns in the outside walls and over the dock floor aren't drawn`);
+  } else if (b.columns) {
+    notes.push('No columns: the racking has no back-to-back runs for them to stand in, so the storage floor is a clear span');
+  } else {
+    notes.push('No columns: add the building\'s column grid and the checks will say where it meets racking or aisles');
+  }
+  if (built.mezzanineLocations) notes.push(`A pick mezzanine with ${built.mezzanineLocations.toLocaleString('en-GB')} shelf locations on its deck (each taken at ${MEZZANINE_LOAD_KG} kg, so the deck's rating holds), packing benches under it and its stairs at the side, a cross aisle from the racking`);
+  if (built.sortDestinations) notes.push(`A sliding shoe sorter along the dispatch floor with ${built.sortDestinations} spurs towards the doors; each spur is a staging bin for FinnWMS`);
   return {
     layout,
     brief: b,
@@ -918,6 +1218,9 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
       aisleWidthMm: spec.aisleMm,
       racking: spec.rackingType,
       bins,
+      columns: built.columns,
+      mezzanineLocations: built.mezzanineLocations,
+      sortDestinations: built.sortDestinations,
     },
     notes,
     unmet,

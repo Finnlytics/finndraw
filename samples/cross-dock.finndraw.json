@@ -11,19 +11,19 @@
     "region": "uk",
     "boundary": [
       [
-        -10000,
-        -126000
+        -67800,
+        -88000
       ],
       [
-        131800,
-        -126000
+        96000,
+        -88000
       ],
       [
-        131800,
+        96000,
         74000
       ],
       [
-        -10000,
+        -67800,
         74000
       ]
     ],
@@ -43,11 +43,11 @@
           0
         ],
         [
-          64000,
+          85000,
           0
         ],
         [
-          64000,
+          85000,
           48000
         ],
         [
@@ -85,6 +85,58 @@
       "type": "zone",
       "id": "zon_xin",
       "code": "XIN"
+    },
+    {
+      "areaType": "welfare",
+      "polygon": [
+        [
+          63700,
+          300
+        ],
+        [
+          72700,
+          300
+        ],
+        [
+          72700,
+          19900
+        ],
+        [
+          63700,
+          19900
+        ]
+      ],
+      "heightMm": 3000,
+      "type": "area",
+      "id": "are_welfare",
+      "name": "Welfare (canteen, lockers, toilets)",
+      "componentId": "area.office.global"
+    },
+    {
+      "areaType": "office",
+      "polygon": [
+        [
+          72700,
+          300
+        ],
+        [
+          84700,
+          300
+        ],
+        [
+          84700,
+          19900
+        ],
+        [
+          72700,
+          19900
+        ]
+      ],
+      "heightMm": 3000,
+      "type": "area",
+      "id": "are_office",
+      "name": "Offices",
+      "componentId": "area.office.global"
     },
     {
       "doorType": "dock",
@@ -520,11 +572,11 @@
           28100
         ],
         [
-          63700,
+          84700,
           28100
         ],
         [
-          63700,
+          84700,
           47700
         ],
         [
@@ -564,7 +616,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 9500,
+      "offsetMm": 20000,
       "doorNumber": "D13",
       "opensOntoZoneId": "zon_xout"
     },
@@ -596,7 +648,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 13500,
+      "offsetMm": 24000,
       "doorNumber": "D14",
       "opensOntoZoneId": "zon_xout"
     },
@@ -628,7 +680,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 17500,
+      "offsetMm": 28000,
       "doorNumber": "D15",
       "opensOntoZoneId": "zon_xout"
     },
@@ -660,7 +712,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 21500,
+      "offsetMm": 32000,
       "doorNumber": "D16",
       "opensOntoZoneId": "zon_xout"
     },
@@ -692,7 +744,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 25500,
+      "offsetMm": 36000,
       "doorNumber": "D17",
       "opensOntoZoneId": "zon_xout"
     },
@@ -724,7 +776,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 29500,
+      "offsetMm": 40000,
       "doorNumber": "D18",
       "opensOntoZoneId": "zon_xout"
     },
@@ -756,7 +808,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 33500,
+      "offsetMm": 44000,
       "doorNumber": "D19",
       "opensOntoZoneId": "zon_xout"
     },
@@ -788,7 +840,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 37500,
+      "offsetMm": 48000,
       "doorNumber": "D20",
       "opensOntoZoneId": "zon_xout"
     },
@@ -820,7 +872,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 41500,
+      "offsetMm": 52000,
       "doorNumber": "D21",
       "opensOntoZoneId": "zon_xout"
     },
@@ -852,7 +904,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 45500,
+      "offsetMm": 56000,
       "doorNumber": "D22",
       "opensOntoZoneId": "zon_xout"
     },
@@ -884,7 +936,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 49500,
+      "offsetMm": 60000,
       "doorNumber": "D23",
       "opensOntoZoneId": "zon_xout"
     },
@@ -916,7 +968,7 @@
       "componentId": "door.dock.eu",
       "buildingId": "bld_main",
       "edge": 2,
-      "offsetMm": 53500,
+      "offsetMm": 64000,
       "doorNumber": "D24",
       "opensOntoZoneId": "zon_xout"
     },
@@ -931,7 +983,7 @@
       "code": "OUT",
       "componentId": "yard.marshalling-lanes.global",
       "position": [
-        56500,
+        67000,
         43200
       ]
     },
@@ -947,7 +999,7 @@
       "name": "Staff entrance",
       "buildingId": "bld_main",
       "edge": 0,
-      "offsetMm": 62000
+      "offsetMm": 83200
     },
     {
       "name": "Ambient store",
@@ -958,11 +1010,11 @@
           19900
         ],
         [
-          63700,
+          84700,
           19900
         ],
         [
-          63700,
+          84700,
           28100
         ],
         [
@@ -995,7 +1047,7 @@
         24000
       ],
       "end": [
-        59800,
+        79400,
         24000
       ],
       "zoneId": "zon_amb"
@@ -1003,7 +1055,7 @@
     {
       "rackingType": "selective_pallet",
       "rotationDeg": 180,
-      "bays": 20,
+      "bays": 27,
       "bayWidthMm": 2800,
       "depthMm": 1100,
       "uprightHeightMm": 6900,
@@ -1041,7 +1093,7 @@
       "id": "rk_amb_01",
       "name": "AMB run 1",
       "position": [
-        59800,
+        79400,
         22400
       ],
       "bayNumbering": {
@@ -1053,7 +1105,7 @@
     {
       "rackingType": "selective_pallet",
       "rotationDeg": 0,
-      "bays": 20,
+      "bays": 27,
       "bayWidthMm": 2800,
       "depthMm": 1100,
       "uprightHeightMm": 6900,
@@ -1102,7 +1154,7 @@
     },
     {
       "rotationDeg": -180,
-      "count": 17,
+      "count": 23,
       "bayWidthMm": 3500,
       "bayDepthMm": 18000,
       "type": "trailer_bays",
@@ -1111,13 +1163,13 @@
       "code": "TP1",
       "componentId": "yard.trailer-bays.eu",
       "position": [
-        61500,
+        82500,
         -26000
       ]
     },
     {
       "rotationDeg": -180,
-      "count": 17,
+      "count": 13,
       "bayWidthMm": 3500,
       "bayDepthMm": 18000,
       "type": "trailer_bays",
@@ -1126,27 +1178,12 @@
       "code": "TP2",
       "componentId": "yard.trailer-bays.eu",
       "position": [
-        61500,
+        47500,
         -64000
       ]
     },
     {
-      "rotationDeg": -180,
-      "count": 2,
-      "bayWidthMm": 3500,
-      "bayDepthMm": 18000,
-      "type": "trailer_bays",
-      "id": "trb_3",
-      "name": "Trailer park 3",
-      "code": "TP3",
-      "componentId": "yard.trailer-bays.eu",
-      "position": [
-        9000,
-        -102000
-      ]
-    },
-    {
-      "rotationDeg": -90,
+      "rotationDeg": 90,
       "count": 18,
       "vehicle": "car",
       "bayWidthMm": 2400,
@@ -1157,12 +1194,12 @@
       "code": "C1",
       "componentId": "yard.parking-car.global",
       "position": [
-        70000,
-        45200
+        -6000,
+        2800
       ]
     },
     {
-      "rotationDeg": -90,
+      "rotationDeg": 90,
       "count": 18,
       "vehicle": "car",
       "bayWidthMm": 2400,
@@ -1173,12 +1210,12 @@
       "code": "C2",
       "componentId": "yard.parking-car.global",
       "position": [
-        80800,
-        45200
+        -16800,
+        2800
       ]
     },
     {
-      "rotationDeg": -90,
+      "rotationDeg": 90,
       "count": 18,
       "vehicle": "car",
       "bayWidthMm": 2400,
@@ -1189,12 +1226,12 @@
       "code": "C3",
       "componentId": "yard.parking-car.global",
       "position": [
-        91600,
-        45200
+        -27600,
+        2800
       ]
     },
     {
-      "rotationDeg": -90,
+      "rotationDeg": 90,
       "count": 18,
       "vehicle": "car",
       "bayWidthMm": 2400,
@@ -1205,12 +1242,12 @@
       "code": "C4",
       "componentId": "yard.parking-car.global",
       "position": [
-        102400,
-        45200
+        -38400,
+        2800
       ]
     },
     {
-      "rotationDeg": -90,
+      "rotationDeg": 90,
       "count": 18,
       "vehicle": "car",
       "bayWidthMm": 2400,
@@ -1221,12 +1258,12 @@
       "code": "C5",
       "componentId": "yard.parking-car.global",
       "position": [
-        113200,
-        45200
+        -49200,
+        2800
       ]
     },
     {
-      "rotationDeg": -90,
+      "rotationDeg": 90,
       "count": 10,
       "vehicle": "car",
       "bayWidthMm": 2400,
@@ -1237,20 +1274,28 @@
       "code": "C6",
       "componentId": "yard.parking-car.global",
       "position": [
-        124000,
-        26000
+        -60000,
+        22000
       ]
     },
     {
       "widthMm": 7300,
       "points": [
         [
-          -10000,
+          -67800,
           -22000
         ],
         [
-          129800,
+          91000,
           -22000
+        ],
+        [
+          91000,
+          70000
+        ],
+        [
+          -6000,
+          70000
         ]
       ],
       "oneWay": false,
@@ -1270,7 +1315,7 @@
       "code": "G1",
       "componentId": "yard.gate.global",
       "position": [
-        -10000,
+        -67800,
         -18000
       ]
     }

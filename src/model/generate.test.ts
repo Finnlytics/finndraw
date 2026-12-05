@@ -128,6 +128,104 @@ describe('laying out a site from a brief', () => {
     }
   });
 
+  it('stands a column grid in the flues of back-to-back runs, bay-aligned, clear of the aisles', () => {
+    const g = generateSite(SITE_PRESETS.find((p) => p.id === 'large-ambient-rdc')!.brief, lib);
+    const grids = ofType(g.layout, 'column_grid');
+    expect(grids.length).toBeGreaterThan(1);
+    expect(g.summary.columns).toBe(grids.reduce((n, c) => n + c.countX * c.countY, 0));
+    const runs = ofType(g.layout, 'racking_run');
+    const bay = runs[0].bayWidthMm;
+    for (const c of grids) {
+      // Spaced a whole number of bays along the runs, and each line in a widened flue.
+      expect((c.spacingYMm / bay) % 1).toBe(0);
+      const host = runs.find((r) => r.configuration === 'back_to_back' && Math.abs(r.position[0] - r.depthMm - (r.flueGapMm ?? 0) / 2 - c.origin[0]) < 1);
+      expect(host?.flueGapMm).toBeGreaterThanOrEqual(c.widthMm + 2 * runs[0].uprightHeightMm * 0.02);
+    }
+    expect(g.issues).toEqual([]);
+    expect(g.notes.join(' ')).toMatch(/columns in the flues/);
+    // Off when asked, and off by default in a store.
+    expect(ofType(generateSite({ ...SITE_PRESETS[0].brief, columns: false }, lib).layout, 'column_grid')).toHaveLength(0);
+    expect(normaliseBrief({ kind: 'store' }).columns).toBe(false);
+  });
+
+  it('puts offices and welfare at the end of the goods in face, with the staff entrance into the offices', () => {
+    const g = generateSite(SITE_PRESETS[0].brief, lib);
+    const areas = ofType(g.layout, 'area');
+    const office = areas.find((a) => a.areaType === 'office')!, welfare = areas.find((a) => a.areaType === 'welfare')!;
+    expect(office).toBeTruthy();
+    expect(welfare).toBeTruthy();
+    const staff = ofType(g.layout, 'door').find((d) => d.id === 'dor_staff')!;
+    const xs = office.polygon.map((p) => p[0]);
+    expect(staff.offsetMm).toBeGreaterThan(Math.min(...xs));
+    expect(staff.offsetMm).toBeLessThan(Math.max(...xs));
+    // No zone takes the office floor.
+    const dsp = ofType(g.layout, 'zone').find((z) => z.id === 'zon_dsp')!;
+    expect(Math.max(...dsp.polygon.map((p) => p[0]))).toBeLessThanOrEqual(Math.min(...welfare.polygon.map((p) => p[0])));
+    expect(ofType(generateSite({ ...SITE_PRESETS[0].brief, offices: false }, lib).layout, 'area').some((a) => a.areaType === 'office')).toBe(false);
+  });
+
+  it('runs a road to every apron: a cross dock\'s outbound too, and a face beside goods in', () => {
+    const x = generateSite(SITE_PRESETS.find((p) => p.id === 'cross-dock')!.brief, lib);
+    const [road] = ofType(x.layout, 'road');
+    const [, W] = x.summary.buildingMm;
+    // Along the inbound apron (south, y below 0), round the end and along the outbound apron (north, y above W).
+    expect(road.points.some((p) => p[1] < 0)).toBe(true);
+    expect(road.points.some((p) => p[1] > W)).toBe(true);
+    expect(x.issues).toEqual([]);
+    const w = generateSite({ kind: 'warehouse', palletPositions: 5000, dockFaces: ['south', 'west'], dockDoors: 10 }, lib);
+    const roads = ofType(w.layout, 'road');
+    expect(roads).toHaveLength(2);
+    expect(roads[1].points.every((p) => p[0] < 0)).toBe(true);
+    expect(w.issues).toEqual([]);
+  });
+
+  it('lays a pick mezzanine with shelving on its deck and packing benches under it when asked', () => {
+    const g = generateSite({ kind: 'warehouse', palletPositions: 8000, mezzanineM2: 800, dockFaces: ['south', 'north'], dockDoors: 12 }, lib);
+    const [m] = ofType(g.layout, 'mezzanine');
+    expect(m.widthMm * m.depthMm / 1e6).toBeGreaterThanOrEqual(780);
+    const onDeck = ofType(g.layout, 'racking_run').filter((r) => r.mezzanineId === m.id);
+    expect(onDeck.length).toBeGreaterThan(0);
+    expect(onDeck.every((r) => r.rackingType === 'shelving' && r.zoneId === 'zon_pick')).toBe(true);
+    expect(g.summary.mezzanineLocations).toBeGreaterThan(0);
+    expect(ofType(g.layout, 'equipment').filter((e) => e.equipmentType === 'packing_bench').length).toBeGreaterThan(0);
+    expect(g.summary.positions).toBeGreaterThanOrEqual(8000);
+    expect(g.issues).toEqual([]);
+    expect(g.unmet).toEqual([]);
+    expect(deriveWms(g.layout).warnings).toEqual([]);
+    // Along x too, and said plainly when it can't be laid out.
+    const e = generateSite({ kind: 'warehouse', widthMm: 60000, depthMm: 100000, dockDoors: 14, dockFaces: ['east', 'west'], mezzanineM2: 500 }, lib);
+    expect(ofType(e.layout, 'mezzanine')).toHaveLength(1);
+    expect(e.issues).toEqual([]);
+    expect(generateSite({ kind: 'warehouse', footprintM2: 4000, clearHeightMm: 5000, mezzanineM2: 300 }, lib).unmet.join(' ')).toMatch(/too low for shelving on a deck/);
+    expect(generateSite({ kind: 'cross_dock', mezzanineM2: 300 }, lib).unmet.join(' ')).toMatch(/cross dock/);
+  });
+
+  it('runs a sliding shoe sorter along the dispatch floor with its spurs towards the doors when asked', () => {
+    for (const brief of [{ kind: 'warehouse', palletPositions: 6000, sortDestinations: 20 }, { kind: 'cross_dock', dockDoors: 24, sortDestinations: 30 }] as SiteBrief[]) {
+      const g = generateSite(brief, lib);
+      const [s] = ofType(g.layout, 'conveyor');
+      expect(s.sorter).toMatchObject({ sorterType: 'sliding_shoe', destinations: brief.sortDestinations, destinationSide: 'right', code: 'SRT' });
+      expect(g.summary.sortDestinations).toBe(brief.sortDestinations);
+      const staging = deriveWms(g.layout).bins.filter((x) => x.sortDestination);
+      expect(staging).toHaveLength(brief.sortDestinations!);
+      expect(staging.every((x) => x.zoneId)).toBe(true);
+      expect(g.issues).toEqual([]);
+      expect(g.unmet).toEqual([]);
+    }
+  });
+
+  it('lays out a building of the exact width and depth asked for', () => {
+    const g = generateSite({ kind: 'warehouse', widthMm: 90000, depthMm: 60000, dockDoors: 12, footprintM2: 1234 }, lib);
+    expect(g.summary.buildingMm).toEqual([90000, 60000]);
+    expect(g.brief.footprintM2).toBeUndefined();
+    expect(g.summary.positions).toBeGreaterThan(0);
+    expect(g.issues).toEqual([]);
+    expect(g.unmet).toEqual([]);
+    const tooMany = generateSite({ kind: 'warehouse', widthMm: 40000, depthMm: 30000, dockDoors: 20 }, lib);
+    expect(tooMany.unmet.join(' ')).toMatch(/didn't fit along the faces of a 40 by 30 m building/);
+    expect(briefProblems({ kind: 'warehouse', widthMm: 50000 })).toEqual(['give widthMm and depthMm together']);
+  });
+
   it('refuses a brief it cannot read, saying why', () => {
     expect(briefProblems({ kind: 'warehouse', footprintM2: -1, dockFaces: ['up' as never] })).toHaveLength(2);
     expect(() => generateSite({ kind: 'warehouse', clearHeightMm: 1000 }, lib)).toThrow(/clearHeightMm/);

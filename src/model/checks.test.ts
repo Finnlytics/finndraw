@@ -649,6 +649,20 @@ describe('columns and racking', () => {
     expect(flagged(l, 'racking.overlap')).toHaveLength(1);
   });
 
+  it('measures a column in the flue of a back-to-back run to each row beside it', () => {
+    const l = site('uk');
+    // Rows from y 20000 to 21100 and from 21700 to 22800: a 600 mm flue round a 400 mm column leaves 100 mm a side.
+    addElement(l, { type: 'racking_run', id: 'r', position: [10000, 20000], rotationDeg: 0, bays: 4, configuration: 'back_to_back', flueGapMm: 600 });
+    addElement(l, { type: 'column', id: 'c', name: 'Column F', position: [12000, 21400], widthMm: 400, depthMm: 400, heightMm: 10000 });
+    expect(flagged(l, 'racking.overlap')).toEqual([]);
+    expect(flagged(l, 'racking.column')[0].message).toMatch(/its side is 100 mm from a column of Column F; 2% .* is 160 mm/);
+    // Widened so each row keeps its 2%, it passes.
+    (l.elements.find((e) => e.id === 'r') as never as { flueGapMm: number }).flueGapMm = 800;
+    (l.elements.find((e) => e.id === 'c') as never as { position: Point }).position = [12000, 21500];
+    expect(flagged(l, 'racking.column')).toEqual([]);
+    expect(summary(l, 'racking.column')).toMatchObject({ checked: 1, flagged: 0 });
+  });
+
   it('flags a column standing in an aisle, with the width left beside it against the truck', () => {
     const l = site('uk');
     addElement(l, { type: 'aisle', id: 'a', code: '07', start: [0, 15000], end: [40000, 15000], widthMm: 3200, truckComponentId: 'truck.reach-1.6t' }, lib);
