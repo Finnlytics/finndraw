@@ -341,7 +341,11 @@
             "trailer_bays",
             "marshalling_lanes",
             "road",
-            "mapping_study"
+            "mapping_study",
+            "mezzanine",
+            "conveyor",
+            "equipment",
+            "area"
           ]
         }
       },
@@ -512,6 +516,54 @@
           },
           "then": {
             "$ref": "#/$defs/mapping_study"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mezzanine"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/mezzanine"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "conveyor"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/conveyor"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "equipment"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/equipment"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "area"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/area"
           }
         }
       ]
@@ -735,8 +787,6 @@
       "required": [
         "id",
         "type",
-        "buildingId",
-        "edge",
         "offsetMm",
         "doorType",
         "widthMm",
@@ -776,7 +826,10 @@
           "enum": [
             "dock",
             "roller_shutter",
-            "personnel"
+            "personnel",
+            "high_speed",
+            "strip_curtain",
+            "cold_room"
           ]
         },
         "widthMm": {
@@ -813,8 +866,25 @@
             "outbound",
             "both"
           ]
+        },
+        "wallId": {
+          "$ref": "#/$defs/id",
+          "description": "The wall element the door is in, for doors not in a building's outside wall"
         }
-      }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "buildingId",
+            "edge"
+          ]
+        },
+        {
+          "required": [
+            "wallId"
+          ]
+        }
+      ]
     },
     "zone": {
       "type": "object",
@@ -1558,6 +1628,304 @@
               }
             }
           }
+        }
+      }
+    },
+    "mezzanine": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "position",
+        "rotationDeg",
+        "widthMm",
+        "depthMm",
+        "deckHeightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "mezzanine"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "depthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "deckHeightMm": {
+          "$ref": "#/$defs/positiveMm",
+          "description": "Top of the deck above the floor"
+        },
+        "deckThicknessMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "loadKgPerM2": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "columnSpacingMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "stairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "side",
+              "offsetMm",
+              "widthMm"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "side": {
+                "enum": [
+                  "front",
+                  "back",
+                  "left",
+                  "right"
+                ]
+              },
+              "offsetMm": {
+                "$ref": "#/$defs/mm"
+              },
+              "widthMm": {
+                "$ref": "#/$defs/positiveMm"
+              }
+            }
+          }
+        }
+      }
+    },
+    "conveyor": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "conveyorType",
+        "points",
+        "widthMm",
+        "heightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "conveyor"
+        },
+        "conveyorType": {
+          "enum": [
+            "roller",
+            "belt",
+            "spiral"
+          ]
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/mm",
+          "description": "Bed height at the start, or the bottom of a spiral"
+        },
+        "endHeightMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "diameterMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "reverse"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "conveyorType": {
+                "const": "spiral"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "diameterMm",
+              "endHeightMm"
+            ]
+          },
+          "else": {
+            "properties": {
+              "points": {
+                "minItems": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "equipment": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "equipmentType",
+        "position",
+        "rotationDeg",
+        "widthMm",
+        "depthMm",
+        "heightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "equipment"
+        },
+        "equipmentType": {
+          "enum": [
+            "packing_bench",
+            "charger",
+            "sprinkler_tank",
+            "plant",
+            "workstation",
+            "other"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/point",
+          "description": "Centre"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "depthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "shape": {
+          "enum": [
+            "box",
+            "cylinder"
+          ]
+        },
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "area": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "areaType",
+        "polygon"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "area"
+        },
+        "areaType": {
+          "enum": [
+            "mhe_charging",
+            "ante_room",
+            "office",
+            "plant",
+            "welfare",
+            "other"
+          ]
+        },
+        "polygon": {
+          "$ref": "#/$defs/polygon"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "temperatureRangeC": {
+          "$ref": "#/$defs/temperatureRange"
+        },
+        "chargers": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     }

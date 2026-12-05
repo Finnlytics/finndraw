@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "conveyor.spiral.global",
+  "family": "conveyor",
+  "name": "Spiral conveyor",
+  "description": "A spiral that lifts or lowers totes between levels, 2 m across, from 800 mm up to 4 m. Planning sizes.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "conveyor",
+  "defaults": {
+    "conveyorType": "spiral",
+    "widthMm": 500,
+    "heightMm": 800,
+    "endHeightMm": 4000,
+    "diameterMm": 2000
+  },
+  "sources": [
+    {
+      "title": "Typical ranges from the research (roller width 300 to 1000, height 500 to 800; belt width 300 to 1200; spiral diameter 1000 to 3000), all unverified; FinnDraw research, platform/finndraw/research",
+      "confirmed": false
+    }
+  ]
+}

@@ -3,15 +3,15 @@
  * three.js in sight. The 3D view turns these into meshes; tests check them directly.
  */
 import { RACKING_PRESETS } from './defaults';
-import { doorPlace, ofType, rowCells, stripQuads, uniquePoints } from './geometry';
+import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, stripQuads, uniquePoints } from './geometry';
 import { BEAM_MM, UPRIGHT_MM, deckThickness, rackCells, rackRows, runLength } from './racking';
-import type { Door, Element, Layout, Point, ZoneType } from './types';
+import type { Door, Element, Layout, Point, Side, ZoneType } from './types';
 import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
 
 export type Material =
   | 'floor' | 'wall' | 'column' | 'rack_upright' | 'rack_beam' | 'rack_deck' | 'pallet' | 'load'
   | 'door_dock' | 'door_roller' | 'door_personnel' | 'leveller' | 'shelter' | 'aisle' | 'road' | 'marking'
-  | 'parking' | 'gate' | 'logger' | `zone_${ZoneType}`;
+  | 'parking' | 'gate' | 'logger' | 'door_curtain' | 'mezzanine' | 'handrail' | 'conveyor' | 'equipment' | 'area' | `zone_${ZoneType}`;
 
 /** A box centred on `center` (plan x, y and height z), turned about z by rotationDeg. */
 export interface BoxSolid {
@@ -33,7 +33,18 @@ export interface SlabSolid {
   z1: number;
 }
 
-export type Solid = BoxSolid | SlabSolid;
+/** An upright cylinder standing on z0, up to z1. */
+export interface CylinderSolid {
+  kind: 'cylinder';
+  elementId: string;
+  material: Material;
+  center: Point;
+  radius: number;
+  z0: number;
+  z1: number;
+}
+
+export type Solid = BoxSolid | SlabSolid | CylinderSolid;
 
 export interface SceneOptions {
   /** Draw pallets and loads in the racking. */
@@ -52,7 +63,9 @@ function beamBetween(elementId: string, material: Material, a: Point, b: Point, 
   return box(elementId, material, lerp(a, b, 0.5), z0, [l, t, z1 - z0], deg(Math.atan2(d[1], d[0])));
 }
 
-const DOOR_MATERIAL: Record<Door['doorType'], Material> = { dock: 'door_dock', roller_shutter: 'door_roller', personnel: 'door_personnel' };
+const DOOR_MATERIAL: Record<Door['doorType'], Material> = {
+  dock: 'door_dock', roller_shutter: 'door_roller', personnel: 'door_personnel', high_speed: 'door_roller', strip_curtain: 'door_curtain', cold_room: 'door_personnel',
+};
 
 function buildingSolids(layout: Layout, el: Extract<Element, { type: 'building' }>, out: Solid[]) {
   out.push({ kind: 'slab', elementId: el.id, material: 'floor', polygon: el.outline, z0: -150, z1: 0 });
@@ -87,11 +100,13 @@ function buildingSolids(layout: Layout, el: Extract<Element, { type: 'building' 
 function doorSolids(layout: Layout, d: Door, out: Solid[]) {
   const p = doorPlace(layout, d);
   if (!p) return;
-  const t = p.building.wallThicknessMm;
+  const t = p.thicknessMm;
   const sill = d.sillHeightMm ?? 0;
   // The door leaf, set a little into the opening, rolled up to show it's a door.
   const inset = (q: Point) => add(q, scale(p.edge.inward, t * 0.6));
-  const leaf = beamBetween(d.id, DOOR_MATERIAL[d.doorType], inset(p.a), inset(p.b), 60, sill + d.heightMm * 0.55, sill + d.heightMm);
+  // A strip curtain hangs the full height; other doors are drawn rolled or swung part open.
+  const from = d.doorType === 'strip_curtain' ? sill : sill + d.heightMm * 0.55;
+  const leaf = beamBetween(d.id, DOOR_MATERIAL[d.doorType], inset(p.a), inset(p.b), d.doorType === 'strip_curtain' ? 20 : 60, from, sill + d.heightMm);
   if (leaf) out.push(leaf);
   if (d.leveller) {
     const l = d.leveller;
@@ -109,6 +124,118 @@ function doorSolids(layout: Layout, d: Door, out: Solid[]) {
     }
     const hood = beamBetween(d.id, 'shelter', add(out0, scale(proj, 0.5)), add(out1, scale(proj, 0.5)), 600, sill + d.heightMm, sill + d.heightMm + 400);
     if (hood) out.push(hood);
+  }
+}
+
+/** A wall element, with openings where doors are in it. */
+function wallSolids(layout: Layout, el: Extract<Element, { type: 'wall' }>, out: Solid[]) {
+  const doors = ofType(layout, 'door').filter((d) => d.wallId === el.id).map((d) => ({ d, p: doorPlace(layout, d) }))
+    .filter((x): x is { d: Door; p: NonNullable<ReturnType<typeof doorPlace>> } => !!x.p).sort((x, y) => x.d.offsetMm - y.d.offsetMm);
+  const dir = sub(el.end, el.start);
+  const L = dist(el.start, el.end);
+  if (L < 1) return;
+  const at = (t: number): Point => add(el.start, scale(dir, t / L));
+  const push = (t0: number, t1: number, z0: number, z1: number) => {
+    const s = beamBetween(el.id, 'wall', at(t0), at(t1), el.thicknessMm, z0, z1);
+    if (s) out.push(s);
+  };
+  let from = 0;
+  for (const { d } of doors) {
+    const t0 = d.offsetMm - d.widthMm / 2, t1 = d.offsetMm + d.widthMm / 2;
+    push(from, t0, 0, el.heightMm);
+    const sill = d.sillHeightMm ?? 0;
+    push(t0, t1, 0, sill);
+    push(t0, t1, sill + d.heightMm, el.heightMm);
+    from = t1;
+  }
+  push(from, L, 0, el.heightMm);
+}
+
+function mezzanineSolids(m: Extract<Element, { type: 'mezzanine' }>, out: Solid[]) {
+  const toW = (x: number, y: number) => add(m.position, rotate([x, y], m.rotationDeg));
+  const t = m.deckThicknessMm ?? 150;
+  out.push(box(m.id, 'mezzanine', toW(m.widthMm / 2, m.depthMm / 2), m.deckHeightMm - t, [m.widthMm, m.depthMm, t], m.rotationDeg));
+  // Columns on a grid at the column spacing, at least at the corners.
+  const sp = m.columnSpacingMm ?? 4000;
+  const nx = Math.max(1, Math.ceil(m.widthMm / sp)), ny = Math.max(1, Math.ceil(m.depthMm / sp));
+  for (let i = 0; i <= nx; i++) {
+    for (let j = 0; j <= ny; j++) {
+      const x = Math.min(Math.max((i * m.widthMm) / nx, 75), m.widthMm - 75), y = Math.min(Math.max((j * m.depthMm) / ny, 75), m.depthMm - 75);
+      out.push(box(m.id, 'column', toW(x, y), 0, [150, 150, m.deckHeightMm - t], m.rotationDeg));
+    }
+  }
+  // Handrails round the edge, with gaps where the stairs arrive.
+  const stairs = m.stairs ?? [];
+  const sides: [Side, Point, Point, number][] = [
+    ['front', [0, 0], [m.widthMm, 0], m.widthMm], ['right', [m.widthMm, 0], [m.widthMm, m.depthMm], m.depthMm],
+    ['back', [0, m.depthMm], [m.widthMm, m.depthMm], m.widthMm], ['left', [0, 0], [0, m.depthMm], m.depthMm],
+  ];
+  for (const [side, a, b, len] of sides) {
+    const gaps = stairs.filter((st) => st.side === side).map((st) => [st.offsetMm, st.offsetMm + st.widthMm]).sort((p, q) => p[0] - q[0]);
+    let from = 0;
+    const rail = (t0: number, t1: number) => {
+      if (t1 - t0 < 50) return;
+      const p = lerp(a, b, t0 / len), q = lerp(a, b, t1 / len);
+      const s = beamBetween(m.id, 'handrail', toW(p[0], p[1]), toW(q[0], q[1]), 50, m.deckHeightMm + 1000, m.deckHeightMm + 1100);
+      if (s) out.push(s);
+    };
+    for (const [g0, g1] of gaps) { rail(from, g0); from = Math.max(from, g1); }
+    rail(from, len);
+  }
+  for (const st of mezzanineStairs(m)) {
+    const rise = m.deckHeightMm / st.steps;
+    for (let k = 0; k < st.steps; k++) {
+      const c = add(st.foot, scale(st.up, (k + 0.5) * STAIR_GOING_MM));
+      const across = st.side === 'front' || st.side === 'back';
+      out.push(box(m.id, 'mezzanine', c, k * rise, across ? [st.widthMm, STAIR_GOING_MM, rise] : [STAIR_GOING_MM, st.widthMm, rise], m.rotationDeg));
+    }
+  }
+}
+
+function conveyorSolids(c: Extract<Element, { type: 'conveyor' }>, out: Solid[]) {
+  const bed = 150;
+  if (c.conveyorType === 'spiral') {
+    const centre = c.points[0];
+    if (!centre) return;
+    const r = (c.diameterMm ?? 2000) / 2;
+    const bottom = c.heightMm, top = c.endHeightMm ?? bottom + 3000;
+    out.push({ kind: 'cylinder', elementId: c.id, material: 'equipment', center: centre, radius: Math.min(200, r / 4), z0: 0, z1: top + 300 });
+    // The helix as short straight pieces, rising about 1.2 m a turn.
+    const turns = Math.max(1, (top - bottom) / 1200);
+    const n = Math.ceil(turns * 24);
+    const mid = r - c.widthMm / 2;
+    for (let i = 0; i < n; i++) {
+      const a0 = (2 * Math.PI * turns * i) / n, a1 = (2 * Math.PI * turns * (i + 1)) / n;
+      const p: Point = [centre[0] + mid * Math.cos(a0), centre[1] + mid * Math.sin(a0)];
+      const q: Point = [centre[0] + mid * Math.cos(a1), centre[1] + mid * Math.sin(a1)];
+      const z = bottom + ((top - bottom) * (i + 0.5)) / n;
+      const s = beamBetween(c.id, 'conveyor', p, q, c.widthMm, z - bed, z);
+      if (s) out.push(s);
+    }
+    return;
+  }
+  const total = c.points.slice(1).reduce((acc, p, i) => acc + dist(c.points[i], p), 0) || 1;
+  const z0 = c.heightMm, z1 = c.endHeightMm ?? c.heightMm;
+  let run = 0;
+  for (let i = 0; i + 1 < c.points.length; i++) {
+    const a = c.points[i], b = c.points[i + 1];
+    const L = dist(a, b);
+    // Inclines are drawn as short level pieces stepping up.
+    const pieces = z0 === z1 ? 1 : Math.max(1, Math.ceil(L / 1000));
+    for (let k = 0; k < pieces; k++) {
+      const p = lerp(a, b, k / pieces), q = lerp(a, b, (k + 1) / pieces);
+      const z = z0 + ((z1 - z0) * (run + ((k + 0.5) * L) / pieces)) / total;
+      const s = beamBetween(c.id, 'conveyor', p, q, c.widthMm, z - bed, z);
+      if (s) out.push(s);
+    }
+    // Legs about every 1.5 m.
+    const legs = Math.max(1, Math.floor(L / 1500));
+    for (let k = 0; k <= legs; k++) {
+      const p = lerp(a, b, k / legs);
+      const z = z0 + ((z1 - z0) * (run + (k * L) / legs)) / total;
+      out.push(box(c.id, 'column', p, 0, [60, c.widthMm, Math.max(z - bed, 1)], deg(Math.atan2(b[1] - a[1], b[0] - a[0]))));
+    }
+    run += L;
   }
 }
 
@@ -179,11 +306,14 @@ export function sceneSolids(layout: Layout, o: SceneOptions = {}): Solid[] {
     switch (el.type) {
       case 'building': buildingSolids(layout, el, out); break;
       case 'door': doorSolids(layout, el, out); break;
-      case 'wall': {
-        const s = beamBetween(el.id, 'wall', el.start, el.end, el.thicknessMm, 0, el.heightMm);
-        if (s) out.push(s);
+      case 'wall': wallSolids(layout, el, out); break;
+      case 'mezzanine': mezzanineSolids(el, out); break;
+      case 'conveyor': conveyorSolids(el, out); break;
+      case 'equipment':
+        if (el.shape === 'cylinder') out.push({ kind: 'cylinder', elementId: el.id, material: 'equipment', center: el.position, radius: el.widthMm / 2, z0: 0, z1: el.heightMm });
+        else out.push(box(el.id, 'equipment', el.position, 0, [el.widthMm, el.depthMm, el.heightMm], el.rotationDeg));
         break;
-      }
+      case 'area': out.push({ kind: 'slab', elementId: el.id, material: 'area', polygon: el.polygon, z0: 2, z1: 8 }); break;
       case 'column': out.push(box(el.id, 'column', el.position, 0, [el.widthMm, el.depthMm, el.heightMm], 0)); break;
       case 'column_grid':
         for (let i = 0; i < el.countX; i++) {

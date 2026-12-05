@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   AlignJustify, BrickWall, Car, ChevronDown, ChevronRight, DoorOpen, Fence, Grid2x2, LandPlot, Layers, type LucideIcon,
-  MousePointer2, MoveHorizontal, Route, Truck, Warehouse,
+  Layers2, MousePointer2, MoveHorizontal, Package, Route, SquareDashed, Truck, Warehouse, Waypoints,
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -27,6 +27,12 @@ const SECTIONS: { title: string; items: ToolItem[] }[] = [
     { tool: 'zone', icon: LandPlot, label: 'Zone', key: 'Z' },
     { tool: 'racking', icon: Layers, label: 'Racking', key: 'R' },
     { tool: 'aisle', icon: MoveHorizontal, label: 'Aisle', key: 'A' },
+  ] },
+  { title: 'Equipment', items: [
+    { tool: 'mezzanine', icon: Layers2, label: 'Mezzanine', key: 'N' },
+    { tool: 'conveyor', icon: Waypoints, label: 'Conveyor', key: 'K' },
+    { tool: 'equipment', icon: Package, label: 'Equipment', key: 'E' },
+    { tool: 'area', icon: SquareDashed, label: 'Area', key: 'U' },
   ] },
   { title: 'Yard', items: [
     { tool: 'road', icon: Route, label: 'Road', key: 'O' },
@@ -132,7 +138,24 @@ function ToolOptions() {
       body = <LengthOption label="Road width" value={o.roadWidthMm} onChange={(v) => ed.setOption('roadWidthMm', v)} />;
       break;
     case 'wall':
-      body = <OptionSelect label="Wall type" value={o.wallType} options={['partition', 'fire', 'insulated', 'mesh'].map((w) => ({ value: w, label: w.charAt(0).toUpperCase() + w.slice(1) }))} onChange={(v) => ed.setOption('wallType', v as typeof o.wallType)} />;
+      body = <OptionSelect label="Wall" value={o.wallComponentId} options={comps((c) => c.elementType === 'wall')} onChange={(v) => ed.setOption('wallComponentId', v)} />;
+      break;
+    case 'mezzanine':
+      body = <OptionSelect label="Mezzanine" value={o.mezzanineComponentId} options={comps((c) => c.elementType === 'mezzanine')} onChange={(v) => ed.setOption('mezzanineComponentId', v)} />;
+      break;
+    case 'conveyor':
+      body = <OptionSelect label="Conveyor" value={o.conveyorComponentId} options={comps((c) => c.elementType === 'conveyor')} onChange={(v) => ed.setOption('conveyorComponentId', v)} />;
+      break;
+    case 'equipment':
+      body = (
+        <>
+          <OptionSelect label="Equipment" value={o.equipmentComponentId} options={comps((c) => c.elementType === 'equipment')} onChange={(v) => ed.setOption('equipmentComponentId', v)} />
+          <Check label="Turn a quarter (Tab)" checked={o.flip} onChange={(v) => ed.setOption('flip', v)} />
+        </>
+      );
+      break;
+    case 'area':
+      body = <OptionSelect label="Area" value={o.areaComponentId} options={comps((c) => c.elementType === 'area')} onChange={(v) => ed.setOption('areaComponentId', v)} />;
       break;
     case 'gate':
       body = <Check label="Turn a quarter (Tab)" checked={o.flip} onChange={(v) => ed.setOption('flip', v)} />;
@@ -200,6 +223,7 @@ const GROUPS: { type: Element['type'][]; title: string }[] = [
   { type: ['racking_run'], title: 'Racking' },
   { type: ['aisle'], title: 'Aisles' },
   { type: ['wall', 'column', 'column_grid'], title: 'Walls and columns' },
+  { type: ['mezzanine', 'conveyor', 'equipment', 'area'], title: 'Equipment and areas' },
   { type: ['road', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes'], title: 'Yard' },
   { type: ['mapping_study'], title: 'Mapping studies' },
 ];

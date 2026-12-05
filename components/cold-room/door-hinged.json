@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "cold-room.door-hinged.global",
+  "family": "cold_room",
+  "name": "Cold room personnel door",
+  "description": "An insulated hinged door for people, with a heated frame and a release on the inside. Planning size.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "door",
+  "defaults": {
+    "doorType": "cold_room",
+    "widthMm": 1000,
+    "heightMm": 2100,
+    "sillHeightMm": 0,
+    "leveller": null
+  },
+  "sources": [
+    {
+      "title": "Planning size; no source found",
+      "confirmed": false
+    }
+  ]
+}

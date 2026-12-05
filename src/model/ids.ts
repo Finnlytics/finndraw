@@ -29,5 +29,9 @@ export const ID_PREFIX = {
   marshalling_lanes: 'mar',
   road: 'rd',
   mapping_study: 'map',
+  mezzanine: 'mez',
+  conveyor: 'cnv',
+  equipment: 'eqp',
+  area: 'are',
   logger: 'lg',
 } as const;

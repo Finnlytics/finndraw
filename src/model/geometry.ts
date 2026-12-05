@@ -1,5 +1,5 @@
 import { runFootprint } from './racking';
-import type { Building, Door, Element, Layout, Point } from './types';
+import type { Building, Door, Element, Layout, Point, Side, Wall } from './types';
 import {
   add, closestOnSegment, dist, edges, len, norm, perp, pointInPolygon, rectCorners, scale, signedArea, sub,
 } from './vec2';
@@ -34,23 +34,56 @@ export function buildingEdge(b: Building, i: number): BuildingEdge | null {
   return { a, b: c, length: dist(a, c), dir, inward: ccw ? left : scale(left, -1) };
 }
 
-/** Where a door sits: its centre on the outside face of the wall, the ends of the opening, and the edge. */
+/**
+ * A wall element as an edge doors can sit on: along the wall from its start, on one face, with
+ * "inward" pointing through the wall to the other face (to the wall's left).
+ */
+export function wallEdge(w: Wall): BuildingEdge {
+  const dir = norm(sub(w.end, w.start));
+  const inward = perp(dir);
+  const off = scale(inward, -w.thicknessMm / 2);
+  return { a: add(w.start, off), b: add(w.end, off), length: dist(w.start, w.end), dir, inward };
+}
+
+/**
+ * Where a door sits: its centre on the outside face of the wall (one face of a wall element), the
+ * ends of the opening, the edge, and the thickness and height of the wall it's in.
+ */
 export interface DoorPlace {
   center: Point;
   a: Point;
   b: Point;
   edge: BuildingEdge;
-  building: Building;
+  /** The building, for a door in a building's outside wall. */
+  building?: Building;
+  /** The wall, for a door in a wall element. */
+  wall?: Wall;
+  thicknessMm: number;
+  wallHeightMm: number;
+}
+
+/** The edge a door sits on: its wall element's, or its building's outline edge. */
+export function doorEdge(layout: Layout, door: Door): { edge: BuildingEdge; building?: Building; wall?: Wall } | null {
+  if (door.wallId) {
+    const wall = findElement(layout, door.wallId, 'wall');
+    return wall ? { edge: wallEdge(wall), wall } : null;
+  }
+  const building = findElement(layout, door.buildingId, 'building');
+  const edge = building && door.edge !== undefined ? buildingEdge(building, door.edge) : null;
+  return edge && building ? { edge, building } : null;
 }
 
 export function doorPlace(layout: Layout, door: Door): DoorPlace | null {
-  const building = findElement(layout, door.buildingId, 'building');
-  if (!building) return null;
-  const edge = buildingEdge(building, door.edge);
-  if (!edge) return null;
+  const at = doorEdge(layout, door);
+  if (!at) return null;
+  const { edge, building, wall } = at;
   const center = add(edge.a, scale(edge.dir, door.offsetMm));
   const half = scale(edge.dir, door.widthMm / 2);
-  return { center, a: sub(center, half), b: add(center, half), edge, building };
+  return {
+    center, a: sub(center, half), b: add(center, half), edge, building, wall,
+    thicknessMm: wall ? wall.thicknessMm : building!.wallThicknessMm,
+    wallHeightMm: wall ? wall.heightMm : building!.heightMm,
+  };
 }
 
 /** A row of equal cells along local +x from the origin, each running back along +y. */
@@ -81,6 +114,10 @@ export function outlines(layout: Layout, el: Element): Point[][] {
     case 'wall': return stripQuads([el.start, el.end], Math.max(el.thicknessMm, 1));
     case 'aisle': return stripQuads([el.start, el.end], el.widthMm);
     case 'road': return stripQuads(el.points, el.widthMm);
+    case 'mezzanine': return [rectCorners(el.position, el.rotationDeg, 0, 0, el.widthMm, el.depthMm), ...mezzanineStairs(el).map((st) => st.footprint)];
+    case 'conveyor': return el.conveyorType === 'spiral' ? [circlePoly(el.points[0], (el.diameterMm ?? 2000) / 2)] : stripQuads(el.points, el.widthMm);
+    case 'equipment': return [rectCorners(el.position, el.rotationDeg, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
+    case 'area': return [el.polygon];
     case 'mapping_study': return el.loggers.length ? uniquePoints(el.loggers.map((l) => l.position)).map((p) => rectCorners(p, 0, -300, -300, 300, 300)) : [];
     case 'column':
       return [rectCorners(el.position, 0, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
@@ -90,7 +127,7 @@ export function outlines(layout: Layout, el: Element): Point[][] {
     case 'door': {
       const p = doorPlace(layout, el);
       if (!p) return [];
-      const t = scale(p.edge.inward, Math.max(p.building.wallThicknessMm, 200));
+      const t = scale(p.edge.inward, Math.max(p.thicknessMm, 200));
       const leveller = el.leveller ? scale(p.edge.inward, el.leveller.lengthMm) : t;
       return [[sub(p.a, scale(t, 0.5)), sub(p.b, scale(t, 0.5)), add(p.b, leveller), add(p.a, leveller)]];
     }
@@ -120,6 +157,8 @@ export function cornerPoints(layout: Layout, el: Element): Point[] {
     case 'aisle': return [el.start, el.end];
     case 'road': return el.points;
     case 'mapping_study': return uniquePoints(el.loggers.map((l) => l.position));
+    case 'conveyor': return el.points;
+    case 'equipment': return [el.position, ...outlines(layout, el).flat()];
     case 'column': return [el.position];
     case 'gate': return [el.position, add(el.position, scale([Math.cos((el.rotationDeg * Math.PI) / 180), Math.sin((el.rotationDeg * Math.PI) / 180)], el.widthMm))];
     case 'door': {
@@ -138,6 +177,7 @@ export function snapSegments(layout: Layout, el: Element): [Point, Point][] {
     case 'road': return el.points.slice(1).map((p, i) => [el.points[i], p] as [Point, Point]);
     case 'door': return [];
     case 'mapping_study': return [];
+    case 'conveyor': return el.conveyorType === 'spiral' ? [] : el.points.slice(1).map((p, i) => [el.points[i], p] as [Point, Point]);
     default: return outlines(layout, el).flatMap((poly) => edges(poly));
   }
 }
@@ -153,6 +193,8 @@ export function translateElement(layout: Layout, el: Element, d: Point): void {
     case 'zone': el.polygon = el.polygon.map(mv); break;
     case 'road': el.points = el.points.map(mv); break;
     case 'mapping_study': el.loggers = el.loggers.map((l) => ({ ...l, position: mv(l.position) })); break;
+    case 'area': el.polygon = el.polygon.map(mv); break;
+    case 'conveyor': el.points = el.points.map(mv); break;
     case 'wall':
     case 'aisle': el.start = mv(el.start); el.end = mv(el.end); break;
     case 'column_grid': el.origin = mv(el.origin); break;
@@ -185,6 +227,16 @@ export function nearestBuildingEdge(layout: Layout, p: Point, maxDist: number): 
   return best;
 }
 
+/** The nearest wall element to p within maxDist, and how far along it p falls. Used to place doors in walls. */
+export function nearestWall(layout: Layout, p: Point, maxDist: number): { wall: Wall; offset: number; d: number } | null {
+  let best: { wall: Wall; offset: number; d: number } | null = null;
+  for (const w of ofType(layout, 'wall')) {
+    const hit = closestOnSegment(p, w.start, w.end);
+    if (hit.d <= maxDist && (!best || hit.d < best.d)) best = { wall: w, offset: hit.t * dist(w.start, w.end), d: hit.d };
+  }
+  return best;
+}
+
 /** The smallest zone containing p, so a pick zone inside a chilled zone wins over the chilled zone. */
 export function zoneAt(layout: Layout, p: Point) {
   let best: { id: string; area: number } | null = null;
@@ -201,4 +253,43 @@ export function uniquePoints(points: Point[]): Point[] {
   const out: Point[] = [];
   for (const p of points) if (!out.some((q) => dist(p, q) < 1)) out.push(p);
   return out;
+}
+
+/** A circle as a polygon of n sides, for plan outlines. */
+export function circlePoly(c: Point, r: number, n = 24): Point[] {
+  const out: Point[] = [];
+  for (let i = 0; i < n; i++) out.push([c[0] + r * Math.cos((2 * Math.PI * i) / n), c[1] + r * Math.sin((2 * Math.PI * i) / n)]);
+  return out;
+}
+
+/** Stair risers and goings used to lay out mezzanine stairs: planning figures, not a stair design. */
+export const STAIR_RISE_MM = 190;
+export const STAIR_GOING_MM = 250;
+
+/**
+ * Each flight of a mezzanine's stairs: the plan footprint, running out from the deck's edge, and
+ * the direction of travel up (towards the deck) with the number of steps.
+ */
+export function mezzanineStairs(m: Extract<Element, { type: 'mezzanine' }>): { side: Side; footprint: Point[]; foot: Point; up: Point; steps: number; widthMm: number; along: Point }[] {
+  const steps = Math.max(1, Math.ceil(m.deckHeightMm / STAIR_RISE_MM));
+  const run = steps * STAIR_GOING_MM;
+  return (m.stairs ?? []).map((st) => {
+    // Local rectangle and the direction up, per side. Offsets run along the side from the local origin end.
+    const o = st.offsetMm, w = st.widthMm;
+    const box = {
+      front: [o, -run, o + w, 0, [0, 1], [1, 0]],
+      back: [o, m.depthMm, o + w, m.depthMm + run, [0, -1], [1, 0]],
+      left: [-run, o, 0, o + w, [1, 0], [0, 1]],
+      right: [m.widthMm, o, m.widthMm + run, o + w, [-1, 0], [0, 1]],
+    }[st.side] as [number, number, number, number, Point, Point];
+    const [x0, y0, x1, y1, upLocal, alongLocal] = box;
+    const footprint = rectCorners(m.position, m.rotationDeg, x0, y0, x1, y1);
+    const r = (v: Point): Point => {
+      const a = (m.rotationDeg * Math.PI) / 180;
+      return [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+    };
+    // The foot of the flight: the middle of its outer end.
+    const footLocal: Point = st.side === 'front' ? [o + w / 2, -run] : st.side === 'back' ? [o + w / 2, m.depthMm + run] : st.side === 'left' ? [-run, o + w / 2] : [m.widthMm + run, o + w / 2];
+    return { side: st.side, footprint, foot: add(m.position, r(footLocal)), up: r(upLocal), steps, widthMm: w, along: r(alongLocal) };
+  });
 }

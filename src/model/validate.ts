@@ -4,7 +4,7 @@ import layoutSchema from '../../schema/layout.v1.schema.json';
 import wmsExportSchema from '../../schema/wms-export.v1.schema.json';
 import { checkPattern } from './address';
 import { deriveWms } from './derive';
-import { buildingEdge, findElement, ofType } from './geometry';
+import { buildingEdge, doorPlace, findElement, ofType } from './geometry';
 import { levelClearHeights } from './racking';
 import { type CheckSummary, standardsChecks } from './checks';
 import type { ComponentLibrary } from './components';
@@ -100,14 +100,18 @@ export function validateLayout(data: unknown): Issue[] {
         if (el.temperatureRangeC && el.temperatureRangeC.minC > el.temperatureRangeC.maxC) err(`${label(el)}: the lowest temperature is above the highest`, el.id);
         break;
       case 'door': {
-        const b = findElement(layout, el.buildingId, 'building');
-        if (!b) { err(`${label(el)}: its building ${el.buildingId} isn't in the layout`, el.id); break; }
-        const edge = buildingEdge(b, el.edge);
-        if (!edge) { err(`${label(el)}: ${label(b)} has no edge ${el.edge}`, el.id); break; }
-        if (el.offsetMm - el.widthMm / 2 < -1 || el.offsetMm + el.widthMm / 2 > edge.length + 1) {
+        if (el.wallId) {
+          if (!findElement(layout, el.wallId, 'wall')) { err(`${label(el)}: its wall ${el.wallId} isn't in the layout`, el.id); break; }
+        } else {
+          const b = findElement(layout, el.buildingId, 'building');
+          if (!b) { err(`${label(el)}: its building ${el.buildingId} isn't in the layout`, el.id); break; }
+          if (!buildingEdge(b, el.edge ?? -1)) { err(`${label(el)}: ${label(b)} has no edge ${el.edge}`, el.id); break; }
+        }
+        const place = doorPlace(layout, el)!;
+        if (el.offsetMm - el.widthMm / 2 < -1 || el.offsetMm + el.widthMm / 2 > place.edge.length + 1) {
           err(`${label(el)}: the door runs off the end of its wall`, el.id);
         }
-        if (el.heightMm + (el.sillHeightMm ?? 0) > b.heightMm) warn(`${label(el)}: the door is taller than the building`, el.id);
+        if (el.heightMm + (el.sillHeightMm ?? 0) > place.wallHeightMm) warn(`${label(el)}: the door is taller than its wall`, el.id);
         linked(el.opensOntoZoneId, 'zone', 'zone', el);
         break;
       }

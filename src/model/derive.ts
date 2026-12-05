@@ -280,6 +280,35 @@ export function deriveBins(layout: Layout, warnings: string[] = []): WmsBin[] {
     }
   }
 
+  // Packing benches are pack station bins, one per bench.
+  let bench = 0;
+  for (const eq of ofType(layout, 'equipment')) {
+    if (eq.equipmentType !== 'packing_bench') continue;
+    bench++;
+    const zone = zoneAt(layout, eq.position);
+    bins.push({
+      id: `${eq.id}/bench`,
+      label: eq.code ?? `PACK-${String(bench).padStart(2, '0')}`,
+      binType: 'pack_station',
+      zoneId: zone?.id ?? null,
+      aisleId: null,
+      level: 1,
+      walkSequence: 0,
+      maxPalletPositions: null,
+      maxWeightKg: null,
+      maxVolumeCbm: null,
+      temperatureZone: null,
+      hazmatCertified: false,
+      singleOwner: false,
+      singleLot: false,
+      singleExpiry: false,
+      position: [tidy(eq.position[0]), tidy(eq.position[1]), eq.heightMm],
+      size: [eq.widthMm, eq.depthMm, 0],
+      rotationDeg: eq.rotationDeg,
+      source: { elementId: eq.id, elementType: eq.type },
+    });
+  }
+
   // A zone with nothing in it to hold stock (a quarantine cage, a floor area) gets one floor bin,
   // so FinnWMS has somewhere to put stock there. Its pallet positions are a floor estimate.
   const filled = new Set(bins.map((b) => b.zoneId));

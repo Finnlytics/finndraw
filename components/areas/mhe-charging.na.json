@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "area.mhe-charging.na",
+  "family": "area",
+  "name": "MHE charging area (North America)",
+  "description": "An area for charging lift truck batteries. OSHA 1910.178(g) and NFPA 505 set rules for these (ventilation, eyewash, no smoking, protection from trucks); check the area against them.",
+  "regions": [
+    "na"
+  ],
+  "elementType": "area",
+  "defaults": {
+    "areaType": "mhe_charging",
+    "chargers": 6
+  },
+  "sources": [
+    {
+      "title": "OSHA 1910.178(g) and NFPA 505 set the rules; not read, and they don't give a size",
+      "confirmed": false
+    }
+  ]
+}

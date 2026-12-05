@@ -18,7 +18,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+$",
+      "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9-]+)+$",
       "description": "family.name.region style, e.g. racking.selective-pallet.eu"
     },
     "family": {
@@ -29,7 +29,12 @@
         "pallet",
         "yard",
         "structure",
-        "truck"
+        "truck",
+        "mezzanine",
+        "conveyor",
+        "cold_room",
+        "equipment",
+        "area"
       ]
     },
     "name": {
@@ -68,7 +73,12 @@
         "parking",
         "trailer_bays",
         "marshalling_lanes",
-        "road"
+        "road",
+        "mapping_study",
+        "mezzanine",
+        "conveyor",
+        "equipment",
+        "area"
       ]
     },
     "defaults": {
@@ -157,7 +167,12 @@
               "racking",
               "door",
               "yard",
-              "structure"
+              "structure",
+              "mezzanine",
+              "conveyor",
+              "cold_room",
+              "equipment",
+              "area"
             ]
           }
         }

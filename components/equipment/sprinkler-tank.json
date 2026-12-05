@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "equipment.sprinkler-tank.global",
+  "family": "equipment",
+  "name": "Sprinkler water tank",
+  "description": "A round sprinkler water tank, 12 m across and 10 m high. Its size comes from the sprinkler design (EN 12845 or NFPA 22); this is a planning figure.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "equipment",
+  "defaults": {
+    "equipmentType": "sprinkler_tank",
+    "shape": "cylinder",
+    "widthMm": 12000,
+    "depthMm": 12000,
+    "heightMm": 10000
+  },
+  "sources": [
+    {
+      "title": "Planning size; the sprinkler designer sizes the tank",
+      "confirmed": false
+    }
+  ]
+}

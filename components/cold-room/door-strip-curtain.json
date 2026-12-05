@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "cold-room.door-strip-curtain.global",
+  "family": "cold_room",
+  "name": "Strip curtain",
+  "description": "PVC strip curtain across an opening, often behind a high speed door. Planning size.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "door",
+  "defaults": {
+    "doorType": "strip_curtain",
+    "widthMm": 2500,
+    "heightMm": 3000,
+    "sillHeightMm": 0,
+    "leveller": null
+  },
+  "sources": [
+    {
+      "title": "Planning size; no source found",
+      "confirmed": false
+    }
+  ]
+}

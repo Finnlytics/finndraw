@@ -25,7 +25,7 @@ const PREFS_KEY = 'finndraw:prefs';
 
 export const TOOL_KEYS: Record<string, ToolName> = {
   ' ': 'select', v: 'select', b: 'building', w: 'wall', c: 'columns', d: 'door', z: 'zone', r: 'racking', a: 'aisle',
-  o: 'road', g: 'gate', p: 'parking', t: 'trailer_bays', m: 'marshalling',
+  o: 'road', g: 'gate', p: 'parking', t: 'trailer_bays', m: 'marshalling', n: 'mezzanine', k: 'conveyor', e: 'equipment', u: 'area',
 };
 
 /** Keys that start a measurements box entry, and keys that can continue one. */
@@ -57,7 +57,11 @@ export interface ToolOptions {
   flip: boolean;
   aisleWidthMm: number;
   roadWidthMm: number;
-  wallType: 'partition' | 'fire' | 'insulated' | 'mesh';
+  wallComponentId: string;
+  mezzanineComponentId: string;
+  conveyorComponentId: string;
+  equipmentComponentId: string;
+  areaComponentId: string;
   /** The truck new aisles get, for the aisle width check; empty for none. */
   truckComponentId: string;
 }
@@ -83,7 +87,11 @@ export class Editor {
     flip: false,
     aisleWidthMm: 3200,
     roadWidthMm: 7300,
-    wallType: 'partition',
+    wallComponentId: 'structure.wall-partition.global',
+    mezzanineComponentId: 'mezzanine.storage.eu',
+    conveyorComponentId: 'conveyor.roller.global',
+    equipmentComponentId: 'equipment.packing-bench.eu',
+    areaComponentId: 'area.mhe-charging.eu',
     truckComponentId: '',
   };
 

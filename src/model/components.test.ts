@@ -13,7 +13,7 @@ describe('component library', () => {
     expect(validateComponent(data)).toEqual([]);
     // The file sits in the folder for its family.
     const folder = relative('components', file).split('/')[0];
-    const family = { racking: 'racking', doors: 'door', levellers: 'leveller', pallets: 'pallet', yard: 'yard', structure: 'structure', trucks: 'truck' }[folder];
+    const family = { racking: 'racking', doors: 'door', levellers: 'leveller', pallets: 'pallet', yard: 'yard', structure: 'structure', trucks: 'truck', 'cold-room': 'cold_room', mezzanines: 'mezzanine', conveyors: 'conveyor', equipment: 'equipment', areas: 'area' }[folder];
     expect(data.family).toBe(family);
   });
 
@@ -39,12 +39,15 @@ describe('component library', () => {
       door: { buildingId: 'b', edge: 0, offsetMm: 10000 },
       road: { points: [[0, -10000], [50000, -10000]] },
       zone: { name: 'z', polygon: outline },
+      area: { polygon: [[1000, 1000], [5000, 1000], [5000, 4000], [1000, 4000]] },
+      wall: { start: [1000, 20000], end: [9000, 20000] },
+      conveyor: { points: [[2000, 25000], [9000, 25000]] },
     };
     for (const c of lib.filter((x) => x.elementType)) {
       const extra = placed[c.elementType!] ?? {};
       const input = { type: c.elementType!, componentId: c.id, position: [1000, 1000], origin: [1000, 1000], ...extra } as ElementInput;
       // Only pass the position fields the element type has.
-      if (!['racking_run', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes', 'column'].includes(c.elementType!)) delete input.position;
+      if (!['racking_run', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes', 'column', 'mezzanine', 'equipment'].includes(c.elementType!)) delete input.position;
       if (c.elementType !== 'column_grid') delete input.origin;
       addElement(layout, input, lib);
     }

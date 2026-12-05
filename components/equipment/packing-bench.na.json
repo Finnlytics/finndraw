@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "equipment.packing-bench.na",
+  "family": "equipment",
+  "name": "Packing bench (72 x 30 in)",
+  "description": "A packing bench 72 by 30 in with its top at 36 in. Becomes a pack station bin in FinnWMS. Planning size.",
+  "regions": [
+    "na"
+  ],
+  "elementType": "equipment",
+  "defaults": {
+    "equipmentType": "packing_bench",
+    "widthMm": 1829,
+    "depthMm": 762,
+    "heightMm": 914
+  },
+  "sources": [
+    {
+      "title": "Common North American bench size; not confirmed against a maker",
+      "confirmed": false
+    }
+  ]
+}

@@ -6,10 +6,10 @@ import { aisleLoad } from '@/model/checks';
 import { addLoggerPosition, loggerPositions, removeLoggerPosition, setPositionHeights, setPositionPurpose, studyCeiling } from '@/model/mapping';
 import { type CheckRef, aisleNeeded, whoLoggerHeights } from '@/model/standards';
 import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/model/defaults';
-import { buildingEdge, ofType } from '@/model/geometry';
+import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
-  type BinRules, DOOR_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS,
+  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS,
   TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
 } from '@/model/types';
 import { editLength, formatArea, parseLength } from '@/model/units';
@@ -22,7 +22,8 @@ import { useEditor } from './useEditor';
 const TYPE_LABEL: Record<Element['type'], string> = {
   building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Column grid', door: 'Door', zone: 'Zone',
   racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
-  marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study',
+  marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study', mezzanine: 'Mezzanine',
+  conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area',
 };
 
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = (v) => v.replace(/_/g, ' ')) =>
@@ -293,8 +294,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
         </>
       );
     case 'door': {
-      const b = l.elements.find((x) => x.id === el.buildingId);
-      const edge = b?.type === 'building' ? buildingEdge(b, el.edge) : null;
+      const edge = doorPlace(l, el)?.edge ?? null;
       const zones = ofType(l, 'zone');
       return (
         <>
@@ -380,6 +380,83 @@ function Body({ el, set }: { el: Element; set: Setter }) {
     }
     case 'mapping_study':
       return <StudyBody el={el} set={set} />;
+    case 'mezzanine': {
+      const stairs = el.stairs ?? [];
+      const flights = mezzanineStairs(el);
+      const setStair = (i: number, patch: Partial<(typeof stairs)[number]>) => set({ stairs: stairs.map((st, k) => (k === i ? { ...st, ...patch } : st)) });
+      return (
+        <>
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => v > 0 && set({ widthMm: v })} hint="Along the front" />
+          <LengthField label="Depth" value={el.depthMm} onChange={(v) => v > 0 && set({ depthMm: v })} />
+          <LengthField label="Deck height" value={el.deckHeightMm} onChange={(v) => v > 0 && set({ deckHeightMm: v })} hint="Top of the deck above the floor" />
+          <LengthField label="Deck thickness" value={el.deckThicknessMm} onChange={(v) => set({ deckThicknessMm: v || undefined })} />
+          <Stat label="Clear height below" value={ed.fmt(el.deckHeightMm - (el.deckThicknessMm ?? 150))} />
+          <NumberField label="Load, kg/m²" value={el.loadKgPerM2} min={0} onChange={(v) => set({ loadKgPerM2: v })} hint="Uniformly distributed load the deck is rated for; take it from the structural engineer" />
+          <LengthField label="Column spacing" value={el.columnSpacingMm} onChange={(v) => set({ columnSpacingMm: v || undefined })} />
+          <Stat label="Deck area" value={formatArea(el.widthMm * el.depthMm, ed.units)} />
+          <p className="pt-1 text-xs font-medium text-muted-foreground">Stairs</p>
+          {stairs.map((st, i) => (
+            <div key={i} className="space-y-1.5 rounded-md border border-border p-2">
+              <div className="flex items-center justify-between text-xs">
+                <span>Flight {i + 1}, {flights[i]?.steps ?? 0} steps</span>
+                <button type="button" className="text-muted-foreground hover:text-destructive" aria-label={`Remove flight ${i + 1}`} onClick={() => set({ stairs: stairs.filter((_, k) => k !== i) })}><X className="h-3.5 w-3.5" /></button>
+              </div>
+              <SelectField label="Side" value={st.side} options={opts(['front', 'back', 'left', 'right'] as const, cap)} onChange={(v) => setStair(i, { side: v })} />
+              <LengthField label="Along the side" value={st.offsetMm} onChange={(v) => setStair(i, { offsetMm: v })} />
+              <LengthField label="Width" value={st.widthMm} onChange={(v) => v > 0 && setStair(i, { widthMm: v })} />
+            </div>
+          ))}
+          <Button size="sm" variant="outline" onClick={() => set({ stairs: [...stairs, { side: 'front', offsetMm: 0, widthMm: 1000 }] })}><Plus />Add stairs</Button>
+          <p className="text-[11px] text-muted-foreground">Stairs are laid out at a {STAIR_RISE_MM} mm rise and {STAIR_GOING_MM} mm going, as a planning figure. Check the stair design and the deck load with the structural engineer and the building regulations.</p>
+          <PointField label="Front left corner" value={el.position} onChange={(p) => set({ position: p })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+        </>
+      );
+    }
+    case 'conveyor':
+      return (
+        <>
+          <SelectField label="Type" value={el.conveyorType} options={opts(CONVEYOR_TYPES, cap)} onChange={(v) => set({ conveyorType: v, ...(v === 'spiral' ? { diameterMm: el.diameterMm ?? 2000, endHeightMm: el.endHeightMm ?? el.heightMm + 3000 } : {}) })} />
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => v > 0 && set({ widthMm: v })} />
+          <LengthField label={el.conveyorType === 'spiral' ? 'Bottom height' : 'Bed height'} value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+          <LengthField label={el.conveyorType === 'spiral' ? 'Top height' : 'End height'} value={el.endHeightMm} onChange={(v) => set({ endHeightMm: v })} hint={el.conveyorType === 'spiral' ? undefined : 'For an incline; empty keeps it level'} />
+          {el.conveyorType === 'spiral' && <LengthField label="Diameter" value={el.diameterMm} onChange={(v) => v > 0 && set({ diameterMm: v })} />}
+          <SelectField label="Direction" value={el.direction ?? 'forward'} options={[{ value: 'forward', label: 'Along the points' }, { value: 'reverse', label: 'Back along them' }]} onChange={(v) => set({ direction: v })} />
+          {el.conveyorType !== 'spiral' && <Stat label="Length" value={ed.fmt(el.points.slice(1).reduce((acc, p, i) => acc + dist(el.points[i], p), 0))} />}
+        </>
+      );
+    case 'equipment':
+      return (
+        <>
+          <SelectField label="Type" value={el.equipmentType} options={opts(EQUIPMENT_TYPES, (v) => cap(v.replace(/_/g, ' ')))} onChange={(v) => set({ equipmentType: v })} />
+          {el.equipmentType === 'packing_bench' && <TextField label="Code" value={el.code} placeholder="Pack station bin label" onChange={(v) => set({ code: v })} />}
+          <SelectField label="Shape" value={el.shape ?? 'box'} options={[{ value: 'box', label: 'Box' }, { value: 'cylinder', label: 'Round' }]} onChange={(v) => set({ shape: v === 'box' ? undefined : v })} />
+          <LengthField label={el.shape === 'cylinder' ? 'Diameter' : 'Width'} value={el.widthMm} onChange={(v) => v > 0 && set({ widthMm: v })} />
+          {el.shape !== 'cylinder' && <LengthField label="Depth" value={el.depthMm} onChange={(v) => v > 0 && set({ depthMm: v })} />}
+          <LengthField label="Height" value={el.heightMm} onChange={(v) => v > 0 && set({ heightMm: v })} />
+          <PointField label="Centre" value={el.position} onChange={(p) => set({ position: p })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+          {el.equipmentType === 'packing_bench' && <p className="text-[11px] text-muted-foreground">A packing bench becomes a pack station bin in FinnWMS.</p>}
+        </>
+      );
+    case 'area':
+      return (
+        <>
+          <SelectField label="Type" value={el.areaType} options={opts(AREA_TYPES, (v) => (v === 'mhe_charging' ? 'MHE charging' : cap(v.replace(/_/g, ' '))))} onChange={(v) => set({ areaType: v })} />
+          {el.areaType === 'mhe_charging' && <NumberField label="Chargers" value={el.chargers} integer min={0} onChange={(v) => set({ chargers: v })} />}
+          <LengthField label="Room height" value={el.heightMm} onChange={(v) => set({ heightMm: v || undefined })} />
+          {el.areaType === 'ante_room' && (
+            <Row label="Range, °C">
+              <div className="grid grid-cols-2 gap-1.5">
+                <NumberInline label="Lowest" value={el.temperatureRangeC?.minC ?? 2} onChange={(minC) => set({ temperatureRangeC: { maxC: el.temperatureRangeC?.maxC ?? 8, minC } })} />
+                <NumberInline label="Highest" value={el.temperatureRangeC?.maxC ?? 8} onChange={(maxC) => set({ temperatureRangeC: { minC: el.temperatureRangeC?.minC ?? 2, maxC } })} />
+              </div>
+            </Row>
+          )}
+          <Stat label="Area" value={formatArea(area(el.polygon), ed.units)} />
+          <p className="text-[11px] text-muted-foreground">Areas aren't stock locations, so FinnWMS doesn't get them as zones.</p>
+        </>
+      );
     case 'racking_run': {
       const fit = fitBayWidth(el, 75);
       const clear = levelClearHeights(el);

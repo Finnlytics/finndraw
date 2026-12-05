@@ -40,8 +40,12 @@ a pick area with shelving and a yard.
   (the grabbed corner goes to corners, edges, axes and aisle guides; Alt stops it; Esc cancels), and
   the plan beside it shows the guides. Reshaping outlines and placing new things stay in the plan.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
-  R racking, A aisle, and O, G, P, T and M for roads, gates, parking, trailer bays and marshalling
-  lanes. V or Space selects.
+  R racking, A aisle, O, G, P, T and M for roads, gates, parking, trailer bays and marshalling
+  lanes, and N, K, E and U for mezzanines, conveyors, equipment (packing benches, chargers, sprinkler
+  tanks) and areas (MHE charging, ante rooms, offices, plant). V or Space selects. The Wall tool
+  draws partitions, fire walls, mesh cages or cold room panels, and the Door tool puts doors in
+  those walls as well as the building's outside walls, including high speed doors, strip curtains
+  and cold room doors.
 - **Snapping** follows SketchUp's habits: corners, midpoints and edges, the red and green axes from
   the last point, and points you hover over for a moment are tracked so you can line up with them.
   Racking runs snap an aisle's width in front of other runs. Arrow keys lock a direction; hold Alt
@@ -128,9 +132,13 @@ The rules that matter:
   a changed design is imported again, so it updates what's there rather than making it anew. Bins
   derived from racking get ids from their run, face, bay, level and position.
 - **Elements** are `building` (an outline), `wall`, `column`, `column_grid`, `door` (on a building
-  edge, `offsetMm` along it), `zone`, `racking_run`, `aisle`, for the yard `gate`, `parking`,
-  `trailer_bays`, `marshalling_lanes` and `road`, and `mapping_study` (temperature loggers for a
-  zone). A reader should skip element types it doesn't know: new ones are added within v1.
+  edge with `buildingId`, `edge` and `offsetMm` along it, or in a wall element with `wallId`),
+  `zone`, `racking_run`, `aisle`, for the yard `gate`, `parking`, `trailer_bays`,
+  `marshalling_lanes` and `road`, `mezzanine` (a deck with its height, load rating and stairs),
+  `conveyor` (roller or belt along points, or a spiral), `equipment` (packing benches, chargers,
+  tanks: a box or cylinder by its centre), `area` (floor that isn't stock: MHE charging, ante room,
+  office, plant) and `mapping_study` (temperature loggers for a zone). A reader should skip element
+  types it doesn't know: new ones are added within v1.
 - **For the checks**, `site.region` (`na`, `eu`, `uk`, `apac`, `latam`, `mena`) picks regional
   figures, a building's `sprinklers` (with `deflectorHeightMm` and `inRack`) turns on the sprinkler
   checks, and an aisle's `truck` (a truck profile: type, `turningRadiusMm`, `loadDistanceMm`,
@@ -166,7 +174,8 @@ with FinnWMS's tables:
   `walkSequence`, `maxPalletPositions`, `maxWeightKg`, `maxVolumeCbm`, `singleOwner`,
   `singleLot`, `singleExpiry`, position and size. Rules come from the zone, then the run, then the
   level, then overrides for chosen bays and levels. Dock doors and marshalling lanes give bins too,
-  and a zone with nothing in it (a quarantine cage) gets one floor bin.
+  and a zone with nothing in it (a quarantine cage) gets one floor bin. Each packing bench is a
+  `pack_station` bin.
 - **docks** and **yard slots** (parking and trailer bays, for FinnYMS later)
 - **warnings** about anything FinnWMS would refuse: bins outside a zone, clashing labels
 
@@ -212,7 +221,11 @@ and back-to-back selective racking, and show me the bins", then open the file in
 ## Contributing components
 
 The component library is JSON in [`components/`](components/), one file per component, in a folder
-for its family: `racking`, `doors`, `levellers`, `pallets`, `yard` and `structure`. Each one is a
+for its family: `racking`, `doors`, `levellers`, `pallets`, `trucks`, `yard`, `structure` (walls
+and columns), `mezzanines`, `conveyors`, `cold-room` (panels, cold room doors, ante rooms),
+`equipment` and `areas`. Where figures differ by region there's a component for each (mezzanine
+loads and stairs, packing benches, charging areas); most new figures are unconfirmed planning
+figures and say what to check them against. Each one is a
 parametric family member with defaults for the element it makes, and says where its figures came
 from. If you need a component that isn't there (a particular racking maker's frames, say), add it
 by pull request:
@@ -234,7 +247,7 @@ figures. Load tables and clearances in particular need to come from the maker or
 Not built yet, in no particular order:
 
 - Drawing glTF models from components in the 3D view.
-- Mezzanines, conveyors, cold room panels and other objects from the research backlog.
+- Racking on a mezzanine (bins at deck level), sortation, pick-to-light and vehicle restraints from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - FinnWMS's import of the layout (that's FinnWMS's side).
 

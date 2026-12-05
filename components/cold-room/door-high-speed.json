@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "cold-room.door-high-speed.global",
+  "family": "cold_room",
+  "name": "High speed door",
+  "description": "A fast-acting roll-up door between a cold room and the next area, sized for a reach truck with a pallet. Sizes are planning figures: no source was found.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "door",
+  "defaults": {
+    "doorType": "high_speed",
+    "widthMm": 3000,
+    "heightMm": 3500,
+    "sillHeightMm": 0,
+    "leveller": null
+  },
+  "sources": [
+    {
+      "title": "Planning size; no source found, see the cold chain research",
+      "confirmed": false
+    }
+  ]
+}

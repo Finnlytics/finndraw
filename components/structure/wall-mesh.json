@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "structure.wall-mesh.global",
+  "family": "structure",
+  "name": "Mesh cage panels",
+  "description": "Steel mesh panels 2.4 m high, for a cage or a secure store.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "wall",
+  "defaults": {
+    "wallType": "mesh",
+    "thicknessMm": 50,
+    "heightMm": 2400
+  },
+  "sources": [
+    {
+      "title": "Planning size, from the research backlog (cage.vault, panel height 2400); FinnDraw research, platform/finndraw/research",
+      "confirmed": false
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "equipment.charger.global",
+  "family": "equipment",
+  "name": "Battery charger",
+  "description": "A floor-standing charger for one truck battery. Put chargers in an MHE charging area. Planning size.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "equipment",
+  "defaults": {
+    "equipmentType": "charger",
+    "widthMm": 600,
+    "depthMm": 400,
+    "heightMm": 1200
+  },
+  "sources": [
+    {
+      "title": "Planning size; no source found",
+      "confirmed": false
+    }
+  ]
+}

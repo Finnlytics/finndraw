@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "cold-room.ante-room.global",
+  "family": "cold_room",
+  "name": "Ante room",
+  "description": "A lobby between a cold room and ambient, so doors don't open straight from one to the other. Draw its walls with cold room panels and put a door at each end. MHI notes refrigerated docks have a vestibule.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "area",
+  "defaults": {
+    "areaType": "ante_room",
+    "heightMm": 4000,
+    "temperatureRangeC": {
+      "minC": 2,
+      "maxC": 8
+    }
+  },
+  "sources": [
+    {
+      "title": "MHI LODEM, Dock Planning 101 (2023): refrigerated docks include a vestibule",
+      "url": "https://mhi.org/downloads/industrygroups/lodem/dock_planning_101.pdf",
+      "confirmed": true
+    },
+    {
+      "title": "Size and temperature are planning figures",
+      "confirmed": false
+    }
+  ]
+}

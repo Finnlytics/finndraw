@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "area.plant.global",
+  "family": "area",
+  "name": "Plant area",
+  "description": "Refrigeration plant, sprinkler pump house, transformers or other plant.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "area",
+  "defaults": {
+    "areaType": "plant"
+  },
+  "sources": [
+    {
+      "title": "No figures",
+      "confirmed": false
+    }
+  ]
+}

@@ -4,10 +4,10 @@
  */
 import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, truckFrom } from './components';
 import { RACKING_PRESETS } from './defaults';
-import { buildingEdge, clampDoorOffset, findElement, ofType } from './geometry';
+import { clampDoorOffset, doorEdge, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
 import {
-  DEFAULT_ADDRESS_PATTERN, type Element, type ElementType, LAYOUT_FORMAT, LAYOUT_VERSION, type Layout, type Leveller,
+  DEFAULT_ADDRESS_PATTERN, type Door, type Element, type ElementType, LAYOUT_FORMAT, LAYOUT_VERSION, type Layout, type Leveller,
   type RackingRun, type RackingType,
 } from './types';
 
@@ -80,6 +80,18 @@ function typeDefaults(type: ElementType, input: ElementInput): Record<string, un
     case 'marshalling_lanes': return { rotationDeg: 0, count: 6, laneWidthMm: 1400, laneLengthMm: 13600 };
     case 'road': return { widthMm: 7300, points: [], oneWay: false };
     case 'mapping_study': return { name: 'Mapping study', gridSpacingMm: 10000, loggers: [] };
+    case 'mezzanine': return {
+      rotationDeg: 0, widthMm: 10000, depthMm: 6000, deckHeightMm: 3000, deckThicknessMm: 150, loadKgPerM2: 500, columnSpacingMm: 4000,
+      stairs: [{ side: 'front', offsetMm: 500, widthMm: 1000 }],
+    };
+    case 'conveyor': {
+      const conveyorType = (input.conveyorType as string) ?? 'roller';
+      return conveyorType === 'spiral'
+        ? { conveyorType, points: [], widthMm: 600, heightMm: 800, endHeightMm: 4000, diameterMm: 2000 }
+        : { conveyorType, points: [], widthMm: 600, heightMm: 800 };
+    }
+    case 'equipment': return { equipmentType: 'other', rotationDeg: 0, widthMm: 1000, depthMm: 1000, heightMm: 1000 };
+    case 'area': return { areaType: 'other', polygon: [] };
   }
 }
 
@@ -109,6 +121,7 @@ function nextName(layout: Layout, type: ElementType, base: string): string {
 const BASE_NAMES: Partial<Record<ElementType, string>> = {
   building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Columns', racking_run: 'Run', gate: 'Gate',
   parking: 'Parking', trailer_bays: 'Trailer bays', marshalling_lanes: 'Marshalling', road: 'Road',
+  mezzanine: 'Mezzanine', conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area',
 };
 
 /**
@@ -151,8 +164,8 @@ export function buildElement(layout: Layout, input: ElementInput, library: Compo
     el.levels = (el.levels as unknown[]).map((l) => (typeof l === 'number' ? { heightMm: l } : l));
   }
   if (input.type === 'door') {
-    const building = findElement(layout, el.buildingId as string, 'building');
-    const edge = building && buildingEdge(building, el.edge as number);
+    const at = doorEdge(layout, el as unknown as Door);
+    const edge = at?.edge;
     if (edge) el.offsetMm = clampDoorOffset(edge.length, el.widthMm as number, (el.offsetMm as number) ?? edge.length / 2);
   }
   return el as unknown as Element;
@@ -191,6 +204,7 @@ export function removeElement(layout: Layout, id: string): string[] {
   if (!el) throw new Error(`No element with id ${id}`);
   const gone = new Set([id]);
   if (el.type === 'building') for (const d of ofType(layout, 'door')) if (d.buildingId === id) gone.add(d.id);
+  if (el.type === 'wall') for (const d of ofType(layout, 'door')) if (d.wallId === id) gone.add(d.id);
   layout.elements = layout.elements.filter((e) => !gone.has(e.id));
   for (const e of layout.elements) {
     const r = e as unknown as Record<string, unknown>;

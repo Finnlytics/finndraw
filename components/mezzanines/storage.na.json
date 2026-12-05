@@ -1,0 +1,46 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "mezzanine.storage.na",
+  "family": "mezzanine",
+  "name": "Storage mezzanine (North America)",
+  "description": "A steel storage mezzanine with its deck at 10 ft, rated 125 psf (610 kg/m², the IBC figure for light storage), with one 44 in flight of stairs. Planning figures: check the load against IBC Table 1607.1 and the stairs against IBC 1011 and OSHA 1910 subpart D with the structural engineer.",
+  "regions": [
+    "na"
+  ],
+  "elementType": "mezzanine",
+  "defaults": {
+    "widthMm": 12192,
+    "depthMm": 7315,
+    "deckHeightMm": 3048,
+    "deckThicknessMm": 152,
+    "loadKgPerM2": 610,
+    "columnSpacingMm": 3658,
+    "stairs": [
+      {
+        "side": "front",
+        "offsetMm": 457,
+        "widthMm": 1118
+      }
+    ]
+  },
+  "clearances": [
+    {
+      "name": "stair width",
+      "valueMm": 1118,
+      "source": "44 in, IBC 1011.2 as commonly quoted; not read",
+      "confirmed": false
+    },
+    {
+      "name": "headroom below the deck",
+      "valueMm": 2032,
+      "source": "80 in, IBC headroom as commonly quoted; not read",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "IBC Table 1607.1 (light storage 125 psf) and IBC 1011, as commonly quoted; not read for this component",
+      "confirmed": false
+    }
+  ]
+}

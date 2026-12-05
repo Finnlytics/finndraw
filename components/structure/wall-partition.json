@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "structure.wall-partition.global",
+  "family": "structure",
+  "name": "Partition wall",
+  "description": "A block or panel partition, 200 mm thick and 6 m high. Planning sizes.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "wall",
+  "defaults": {
+    "wallType": "partition",
+    "thicknessMm": 200,
+    "heightMm": 6000
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

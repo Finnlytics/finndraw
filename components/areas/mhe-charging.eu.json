@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "area.mhe-charging.eu",
+  "family": "area",
+  "name": "MHE charging area (Europe and UK)",
+  "description": "An area for charging lift truck batteries. EN IEC 62485-3 sets ventilation for lead acid batteries, and in the UK HSE guidance applies; check the area against them.",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "elementType": "area",
+  "defaults": {
+    "areaType": "mhe_charging",
+    "chargers": 6
+  },
+  "sources": [
+    {
+      "title": "EN IEC 62485-3 and HSE guidance set the rules; not read, and they don't give a size",
+      "confirmed": false
+    }
+  ]
+}

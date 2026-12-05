@@ -75,7 +75,7 @@ function dockChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
   // Centres: doors next to each other on the same wall.
   const groups = new Map<string, Door[]>();
   for (const d of docks) {
-    const key = `b:${d.buildingId}:${d.edge}`;
+    const key = d.wallId ? `w:${d.wallId}` : `b:${d.buildingId}:${d.edge}`;
     groups.set(key, [...(groups.get(key) ?? []), d]);
   }
   let pairs = 0;
@@ -271,6 +271,13 @@ function obstacles(layout: Layout): { id: string; what: string; poly: Point[] }[
       case 'door':
         for (const q of outlines(layout, el)) out.push({ id: el.id, what: `door ${doorLabel(el)}`, poly: q });
         break;
+      case 'conveyor':
+        // Spirals are round: their outline is a polygon with many sides, still convex.
+        for (const q of outlines(layout, el)) out.push({ id: el.id, what: label(el), poly: q });
+        break;
+      case 'equipment':
+        for (const q of outlines(layout, el)) out.push({ id: el.id, what: label(el), poly: q });
+        break;
       default:
         break;
     }
@@ -325,7 +332,7 @@ function overlapChecks(layout: Layout, c: Collector) {
     }
   }
   c.summary('racking.overlap', 'Racking clear of walls, columns, doors and other racking', runs.length,
-    runs.length ? `${runs.length} racking runs against the building walls, walls, columns, doors, other runs and placed equipment, as drawn on the plan. Clearances round them aren't checked` : 'No racking');
+    runs.length ? `${runs.length} racking runs against the building walls, walls, columns, doors, other runs, conveyors and equipment, as drawn on the plan. Clearances round them aren't checked` : 'No racking');
 }
 
 /** Run every standards check. */

@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "mezzanine.storage.eu",
+  "family": "mezzanine",
+  "name": "Storage mezzanine (Europe and UK)",
+  "description": "A steel storage mezzanine with its deck at 2.9 m, rated about 4.8 kN/m² (490 kg/m²), with one 1 m flight of stairs. All figures are planning figures: the load, stairs and handrails come from the structural engineer, EN 1991-1-1 and the building regulations (Approved Document K in England).",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "elementType": "mezzanine",
+  "defaults": {
+    "widthMm": 12000,
+    "depthMm": 8000,
+    "deckHeightMm": 2900,
+    "deckThicknessMm": 150,
+    "loadKgPerM2": 490,
+    "columnSpacingMm": 4000,
+    "stairs": [
+      {
+        "side": "front",
+        "offsetMm": 500,
+        "widthMm": 1000
+      }
+    ]
+  },
+  "clearances": [
+    {
+      "name": "clear height below the deck",
+      "valueMm": 2700,
+      "source": "Research backlog planning figure; check against the building regulations",
+      "confirmed": false
+    },
+    {
+      "name": "stair width",
+      "valueMm": 1000,
+      "source": "Planning figure; check against Approved Document K or the national rules",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Research backlog (mezzanine: deck thickness 150, clear height below 2700, load 500 kg/m², all unverified); FinnDraw research, platform/finndraw/research",
+      "confirmed": false
+    }
+  ]
+}

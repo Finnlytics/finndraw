@@ -6,19 +6,20 @@
 import { findComponent } from '@/model/components';
 import { RACKING_PRESETS, ZONE_LABELS } from '@/model/defaults';
 import {
-  buildingEdge, clampDoorOffset, doorPlace, hitElement, nearestBuildingEdge, ofType, outlines, translateElement, uniquePoints,
+  buildingEdge, clampDoorOffset, doorPlace, hitElement, nearestBuildingEdge, nearestWall, ofType, outlines, translateElement, uniquePoints,
+  wallEdge,
 } from '@/model/geometry';
 import { addElement, buildElement, type ElementInput } from '@/model/ops';
 import { faceProbe, runDepth, runLength } from '@/model/racking';
 import type { Element, Layout, Point, RackingRun } from '@/model/types';
 import { parseLength } from '@/model/units';
-import { add, area, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidyPoint } from '@/model/vec2';
+import { add, area, bounds, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
 import type { Editor } from './editor';
 import { SNAP_LABEL, type Snap, type SnapKind, infer, snapColour } from './snap';
 
 export type ToolName =
   | 'select' | 'building' | 'wall' | 'columns' | 'door' | 'zone' | 'racking' | 'aisle' | 'road' | 'gate'
-  | 'parking' | 'trailer_bays' | 'marshalling';
+  | 'parking' | 'trailer_bays' | 'marshalling' | 'mezzanine' | 'conveyor' | 'equipment' | 'area';
 
 export interface PtrEvt {
   /** Cursor on the plan, in millimetres. */
@@ -200,6 +201,8 @@ export function vertices(el: Element): { p: Point; set: (q: Point) => void }[] {
     case 'building': return list(el.outline);
     case 'zone': return list(el.polygon);
     case 'road': return list(el.points);
+    case 'area': return list(el.polygon);
+    case 'conveyor': return list(el.points);
     case 'wall':
     case 'aisle': return [{ p: el.start, set: (q) => { el.start = q; } }, { p: el.end, set: (q) => { el.end = q; } }];
     // A mapping study's logger positions: dragging one moves every logger at that position.
@@ -333,11 +336,14 @@ class OutlineTool extends Tool {
   private pts: Point[] = [];
   private down: { x: number; y: number } | null = null;
 
-  constructor(ed: Editor, private kind: 'building' | 'zone') {
+  constructor(ed: Editor, private kind: 'building' | 'zone' | 'area' | 'mezzanine') {
     super(ed);
-    this.hint = kind === 'building'
-      ? 'Drag a rectangle, or click the corners of the outline. Type 72m,48m after the first corner for a rectangle.'
-      : 'Drag a rectangle or click the corners of the zone. Pick the zone type on the left. Type 20m,10m after the first corner.';
+    this.hint = {
+      building: 'Drag a rectangle, or click the corners of the outline. Type 72m,48m after the first corner for a rectangle.',
+      zone: 'Drag a rectangle or click the corners of the zone. Pick the zone type on the left. Type 20m,10m after the first corner.',
+      area: 'Drag a rectangle or click the corners of the area (charging area, ante room, office, plant). Pick the kind on the left.',
+      mezzanine: 'Drag the rectangle of the deck, or type 12m,6m after the first corner. Stairs, deck height and load are in the properties.',
+    }[kind];
   }
 
   busy() { return this.pts.length > 0; }
@@ -435,6 +441,12 @@ class OutlineTool extends Tool {
     if (this.kind === 'building') {
       this.place({ type: 'building', outline });
       this.ed.flash('Building drawn. Add dock doors with the Door tool (D).');
+    } else if (this.kind === 'area') {
+      this.place({ type: 'area', componentId: this.ed.options.areaComponentId, polygon: outline });
+    } else if (this.kind === 'mezzanine') {
+      // A mezzanine is a rectangle: the box round what was drawn.
+      const b = bounds(outline)!;
+      this.place({ type: 'mezzanine', componentId: this.ed.options.mezzanineComponentId, position: b.min, rotationDeg: 0, widthMm: tidy(b.max[0] - b.min[0]), depthMm: tidy(b.max[1] - b.min[1]) });
     } else {
       const zoneType = this.ed.options.zoneType;
       const n = ofType(this.ed.layout, 'zone').filter((z) => z.zoneType === zoneType).length + 1;
@@ -457,20 +469,26 @@ const rectPts = (a: Point, b: Point): Point[] => [a, [b[0], a[1]], b, [a[0], b[1
 class LineTool extends Tool {
   private pts: Point[] = [];
 
-  constructor(ed: Editor, private kind: 'wall' | 'aisle' | 'road') {
+  constructor(ed: Editor, private kind: 'wall' | 'aisle' | 'road' | 'conveyor') {
     super(ed);
     this.hint = {
-      wall: 'Click the start and end of each wall; it carries on from the last end. Esc to stop.',
+      wall: 'Click the start and end of each wall; it carries on from the last end. Pick the wall or cold room panel on the left. Esc to stop.',
       aisle: 'Click the start and end of the aisle centreline. The width is on the left.',
       road: 'Click along the road, then Enter or double-click to finish.',
+      conveyor: 'Click along the conveyor, then Enter or double-click to finish. A spiral conveyor goes down with one click at its centre.',
     }[kind];
+  }
+
+  private spiral() {
+    return this.kind === 'conveyor' && findComponent(this.ed.library, this.ed.options.conveyorComponentId)?.defaults.conveyorType === 'spiral';
   }
 
   busy() { return this.pts.length > 0; }
 
   private input(points: Point[]): ElementInput {
     const o = this.ed.options;
-    if (this.kind === 'wall') return { type: 'wall', start: points[0], end: points[1], wallType: o.wallType, thicknessMm: o.wallType === 'mesh' ? 50 : o.wallType === 'insulated' ? 150 : 200 };
+    if (this.kind === 'wall') return { type: 'wall', componentId: o.wallComponentId, start: points[0], end: points[1] };
+    if (this.kind === 'conveyor') return { type: 'conveyor', componentId: o.conveyorComponentId, points };
     if (this.kind === 'aisle') return { type: 'aisle', start: points[0], end: points[1], widthMm: o.aisleWidthMm, truckComponentId: o.truckComponentId || undefined };
     return { type: 'road', points, widthMm: o.roadWidthMm };
   }
@@ -482,6 +500,10 @@ class LineTool extends Tool {
   }
 
   private addPoint(p: Point) {
+    if (this.spiral()) {
+      this.place(this.input([p]));
+      return;
+    }
     const from = this.pts[this.pts.length - 1];
     if (from && dist(from, p) < 1) return;
     this.pts.push(p);
@@ -498,7 +520,7 @@ class LineTool extends Tool {
   onDouble() { this.onEnter(); }
 
   onEnter() {
-    if (this.kind === 'road' && this.pts.length >= 2) this.place(this.input(this.pts));
+    if ((this.kind === 'road' || this.kind === 'conveyor') && this.pts.length >= 2) this.place(this.input(this.pts));
     this.pts = [];
     this.cancel();
   }
@@ -508,9 +530,12 @@ class LineTool extends Tool {
     const o = emptyOverlay();
     const from = this.pts[this.pts.length - 1];
     const s = this.snap(e, from);
-    if (from) {
+    if (this.spiral()) {
+      o.ghosts.push(buildElement(this.ed.layout, this.input([s.p]), this.ed.library));
+      this.drawSnap(o, s);
+    } else if (from) {
       const pts = [...this.pts, s.p];
-      o.ghosts.push(buildElement(this.ed.layout, this.input(this.kind === 'road' ? pts : [from, s.p]), this.ed.library));
+      o.ghosts.push(buildElement(this.ed.layout, this.input(this.kind === 'road' || this.kind === 'conveyor' ? pts : [from, s.p]), this.ed.library));
       this.ed.setMeasure(dist(from, s.p));
       this.drawSnap(o, s, from, this.ed.fmt(dist(from, s.p)));
     } else {
@@ -538,12 +563,13 @@ class LineTool extends Tool {
 // --- Doors ---------------------------------------------------------------------
 
 class DoorTool extends Tool {
-  hint = 'Move along a building wall and click to place the door. Pick the door type on the left. Type an offset from the wall corner to place it exactly.';
+  hint = 'Move along a building wall or an inside wall and click to place the door. Pick the door type on the left. Type an offset from the wall corner to place it exactly.';
   vcbLabel = 'Offset';
-  private at: { buildingId: string; edge: number; offset: number } | null = null;
+  private at: { buildingId?: string; edge?: number; wallId?: string; offset: number } | null = null;
 
-  private input(at: { buildingId: string; edge: number; offset: number }): ElementInput {
-    return { type: 'door', componentId: this.ed.options.doorComponentId, buildingId: at.buildingId, edge: at.edge, offsetMm: at.offset };
+  private input(at: { buildingId?: string; edge?: number; wallId?: string; offset: number }): ElementInput {
+    const where = at.wallId ? { wallId: at.wallId } : { buildingId: at.buildingId, edge: at.edge };
+    return { type: 'door', componentId: this.ed.options.doorComponentId, ...where, offsetMm: at.offset };
   }
 
   private spacing(): number | null {
@@ -554,12 +580,15 @@ class DoorTool extends Tool {
   onMove(e: PtrEvt) {
     super.onMove(e);
     const o = emptyOverlay();
-    const near = nearestBuildingEdge(this.ed.layout, e.p, Math.max(1500, 25 / this.ed.plan.zoom));
+    const reach = Math.max(1500, 25 / this.ed.plan.zoom);
+    const nb = nearestBuildingEdge(this.ed.layout, e.p, reach);
+    const nw = nearestWall(this.ed.layout, e.p, reach);
     this.at = null;
+    const onWall = nw && (!nb || nw.d < nb.d);
+    const near = onWall ? { edge: wallEdge(nw!.wall), offset: nw!.offset } : nb ? { edge: buildingEdge(nb.building, nb.edge)!, offset: nb.offset } : null;
     if (near) {
       const comp = findComponent(this.ed.library, this.ed.options.doorComponentId);
       const width = (comp?.defaults.widthMm as number) ?? 3000;
-      const edge = buildingEdge(near.building, near.edge)!;
       let offset = Math.round(near.offset / 100) * 100;
       let label = '';
       // Snap to the usual door centres from the doors already on this wall.
@@ -567,7 +596,8 @@ class DoorTool extends Tool {
       const tol = 12 / this.ed.plan.zoom;
       if (sp) {
         for (const d of ofType(this.ed.layout, 'door')) {
-          if (d.buildingId !== near.building.id || d.edge !== near.edge) continue;
+          const same = onWall ? d.wallId === nw!.wall.id : !d.wallId && d.buildingId === nb!.building.id && d.edge === nb!.edge;
+          if (!same) continue;
           for (const cand of [d.offsetMm - sp, d.offsetMm + sp]) {
             if (Math.abs(cand - near.offset) < tol) {
               offset = cand;
@@ -576,15 +606,15 @@ class DoorTool extends Tool {
           }
         }
       }
-      offset = clampDoorOffset(edge.length, width, offset);
-      this.at = { buildingId: near.building.id, edge: near.edge, offset };
+      offset = clampDoorOffset(near.edge.length, width, offset);
+      this.at = onWall ? { wallId: nw!.wall.id, offset } : { buildingId: nb!.building.id, edge: nb!.edge, offset };
       const ghost = buildElement(this.ed.layout, this.input(this.at), this.ed.library);
       o.ghosts.push(ghost);
       const p = doorPlace(this.ed.layout, ghost as Extract<Element, { type: 'door' }>);
-      if (p) o.tip = { text: [`${this.ed.fmt(offset)} from corner`, label].filter(Boolean).join(' · '), p: p.center };
+      if (p) o.tip = { text: [`${this.ed.fmt(offset)} from ${onWall ? 'the wall start' : 'corner'}`, label].filter(Boolean).join(' · '), p: p.center };
       this.ed.setMeasure(offset);
     } else {
-      o.tip = { text: 'Move onto a building wall', p: e.p };
+      o.tip = { text: 'Move onto a building wall or an inside wall', p: e.p };
     }
     this.show(o);
   }
@@ -742,11 +772,18 @@ function linkAisles(ed: Editor, run: RackingRun) {
 
 // --- Gates and column grids ------------------------------------------------------
 
-class GateTool extends Tool {
-  hint = 'Click to place a gate. Tab turns it a quarter. Q turns it after placing.';
+class PlaceTool extends Tool {
   takesVcb() { return false; }
+  constructor(ed: Editor, private kind: 'gate' | 'equipment') {
+    super(ed);
+    this.hint = kind === 'gate'
+      ? 'Click to place a gate. Tab turns it a quarter. Q turns it after placing.'
+      : 'Click to place the equipment by its centre. Pick it on the left. Tab turns it a quarter; Q turns it after placing.';
+  }
   private input(p: Point): ElementInput {
-    return { type: 'gate', componentId: 'yard.gate.global', position: tidyPoint(p), rotationDeg: this.ed.options.flip ? 90 : 0 };
+    const rotationDeg = this.ed.options.flip ? 90 : 0;
+    if (this.kind === 'gate') return { type: 'gate', componentId: 'yard.gate.global', position: tidyPoint(p), rotationDeg };
+    return { type: 'equipment', componentId: this.ed.options.equipmentComponentId, position: tidyPoint(p), rotationDeg };
   }
   onMove(e: PtrEvt) {
     super.onMove(e);
@@ -825,7 +862,11 @@ export function makeTool(name: ToolName, ed: Editor): Tool {
     case 'parking': return new RunTool(ed, 'parking');
     case 'trailer_bays': return new RunTool(ed, 'trailer_bays');
     case 'marshalling': return new RunTool(ed, 'marshalling');
-    case 'gate': return new GateTool(ed);
+    case 'gate': return new PlaceTool(ed, 'gate');
+    case 'equipment': return new PlaceTool(ed, 'equipment');
+    case 'area': return new OutlineTool(ed, 'area');
+    case 'mezzanine': return new OutlineTool(ed, 'mezzanine');
+    case 'conveyor': return new LineTool(ed, 'conveyor');
     case 'columns': return new ColumnsTool(ed);
   }
 }

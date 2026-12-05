@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { buildingEdge, doorPlace, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { STAIR_GOING_MM, buildingEdge, doorPlace, mezzanineStairs, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { loggerPositions } from '@/model/mapping';
 import { rackRows, runLength } from '@/model/racking';
 import type { Element, Layout, Point, ZoneType } from '@/model/types';
@@ -29,7 +29,10 @@ const ZONE_CLASS: Record<ZoneType, { fill: string; stroke: string; text: string 
   dispatch: { fill: 'fill-zone-dispatch/15', stroke: 'stroke-zone-dispatch', text: 'fill-zone-dispatch' },
 };
 
-const DOOR_CLASS = { dock: 'fill-door-dock', roller_shutter: 'fill-door-roller', personnel: 'fill-door-personnel' };
+const DOOR_CLASS = {
+  dock: 'fill-door-dock', roller_shutter: 'fill-door-roller', personnel: 'fill-door-personnel', high_speed: 'fill-door-roller',
+  strip_curtain: 'fill-door-roller/50', cold_room: 'fill-door-personnel',
+};
 
 const TONE_CLASS: Record<LineTone, string> = {
   x: 'stroke-axis-x', y: 'stroke-axis-y', inference: 'stroke-accent', plain: 'stroke-foreground', guide: 'stroke-guide',
@@ -100,7 +103,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
     case 'door': {
       const p = doorPlace(layout, el);
       if (!p) return null;
-      const t = Math.max(p.building.wallThicknessMm, 200);
+      const t = Math.max(p.thicknessMm, 200);
       const frame = [sub(p.a, scale(p.edge.inward, t * 0.25)), sub(p.b, scale(p.edge.inward, t * 0.25)), add(p.b, scale(p.edge.inward, t)), add(p.a, scale(p.edge.inward, t))];
       const lev = el.leveller;
       const levPoly = lev && (() => {
@@ -159,6 +162,59 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
         </g>
       );
     }
+    case 'area':
+      return <polygon points={pts(el.polygon)} className={cn('fill-area/15', edge ?? 'stroke-area', g)} strokeWidth={w} strokeDasharray={sel ? undefined : '2 3'} {...NS} />;
+    case 'mezzanine': {
+      const deck = rectCorners(el.position, el.rotationDeg, 0, 0, el.widthMm, el.depthMm);
+      const stairs = mezzanineStairs(el);
+      // Step lines across each flight.
+      const treads: Point[][] = stairs.flatMap((st) => Array.from({ length: Math.min(st.steps, 40) }, (_, k) => {
+        const c = add(st.foot, scale(st.up, k * STAIR_GOING_MM));
+        return [sub(c, scale(st.along, st.widthMm / 2)), add(c, scale(st.along, st.widthMm / 2))];
+      }));
+      return (
+        <g className={g}>
+          <polygon points={pts(deck)} className={cn('fill-mezzanine/20', edge ?? 'stroke-mezzanine')} strokeWidth={w} {...NS} />
+          <line x1={deck[0][0]} y1={deck[0][1]} x2={deck[2][0]} y2={deck[2][1]} className="stroke-mezzanine/50" strokeWidth={1} {...NS} />
+          <line x1={deck[1][0]} y1={deck[1][1]} x2={deck[3][0]} y2={deck[3][1]} className="stroke-mezzanine/50" strokeWidth={1} {...NS} />
+          {stairs.map((st, i) => <polygon key={i} points={pts(st.footprint)} className={cn('fill-mezzanine/30', edge ?? 'stroke-mezzanine')} strokeWidth={1} {...NS} />)}
+          <path d={pathOf(treads, false)} className="fill-none stroke-mezzanine/70" strokeWidth={0.75} {...NS} />
+        </g>
+      );
+    }
+    case 'conveyor': {
+      if (el.conveyorType === 'spiral') {
+        const c = el.points[0];
+        if (!c) return null;
+        const r = (el.diameterMm ?? 2000) / 2;
+        return (
+          <g className={g}>
+            <circle cx={c[0]} cy={c[1]} r={r} className={cn('fill-conveyor/25', edge ?? 'stroke-conveyor')} strokeWidth={w} {...NS} />
+            <circle cx={c[0]} cy={c[1]} r={Math.max(r - el.widthMm, 50)} className="fill-none stroke-conveyor/60" strokeWidth={1} {...NS} />
+          </g>
+        );
+      }
+      const d = `M${el.points.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
+      return (
+        <g className={g}>
+          <path d={pathOf(stripQuads(el.points, el.widthMm))} className={cn('fill-conveyor/30', edge ?? 'stroke-conveyor')} strokeWidth={w} {...NS} />
+          <path d={d} className="fill-none stroke-conveyor/70" strokeWidth={1} strokeDasharray={el.conveyorType === 'roller' ? '2 3' : undefined} {...NS} />
+        </g>
+      );
+    }
+    case 'equipment': {
+      if (el.shape === 'cylinder') {
+        return <circle cx={el.position[0]} cy={el.position[1]} r={el.widthMm / 2} className={cn('fill-equipment/40', edge ?? 'stroke-equipment', g)} strokeWidth={w} {...NS} />;
+      }
+      const q = outlines(layout, el)[0];
+      // A line along the front, the side people work from.
+      return (
+        <g className={g}>
+          <polygon points={pts(q)} className={cn('fill-equipment/40', edge ?? 'stroke-equipment')} strokeWidth={w} {...NS} />
+          <line x1={q[0][0]} y1={q[0][1]} x2={q[1][0]} y2={q[1][1]} className="stroke-equipment" strokeWidth={2.5} {...NS} />
+        </g>
+      );
+    }
     case 'mapping_study':
       return (
         <g className={g}>
@@ -190,7 +246,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
 /** Every element, in drawing order: zones under the building's contents, the yard first. */
 const ORDER: Record<Element['type'], number> = {
   road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
-  wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11,
+  area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11,
 };
 
 const ElementsLayer = memo(function ElementsLayer({ layout, selection, hover }: { layout: Layout; rev: number; selection: string; hover: string | null }) {
@@ -233,6 +289,8 @@ function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
     } else if (el.type === 'racking_run') {
       const L = runLength(el);
       if (L * cam.z > 80 && cam.z > 0.03 && el.name) out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-foreground/80', size: 10 });
+    } else if (el.type === 'area' || el.type === 'mezzanine' || el.type === 'equipment') {
+      if (a > 4000 && el.name) out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: el.type === 'area' ? 'fill-area' : el.type === 'mezzanine' ? 'fill-mezzanine' : 'fill-muted-foreground', size: 11 });
     } else if (el.type === 'mapping_study') {
       for (const gr of loggerPositions(el)) {
         // Below about 7 px across, the plan-sized dots are lost, so draw them at screen size.

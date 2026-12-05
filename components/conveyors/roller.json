@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "conveyor.roller.global",
+  "family": "conveyor",
+  "name": "Roller conveyor",
+  "description": "Powered or gravity roller conveyor for totes and cartons, 600 mm between frames, bed at 800 mm. Planning sizes; take them from the conveyor maker.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "conveyor",
+  "defaults": {
+    "conveyorType": "roller",
+    "widthMm": 600,
+    "heightMm": 800
+  },
+  "sources": [
+    {
+      "title": "Typical ranges from the research (roller width 300 to 1000, height 500 to 800; belt width 300 to 1200; spiral diameter 1000 to 3000), all unverified; FinnDraw research, platform/finndraw/research",
+      "confirmed": false
+    }
+  ]
+}

@@ -266,32 +266,47 @@
       "thicknessMm": 150,
       "wallType": "insulated",
       "type": "wall",
-      "id": "wal_chill_s1",
+      "id": "wal_chill_s",
       "name": "Chilled store south wall",
+      "componentId": "cold-room.panel-150.global",
       "start": [
         8000,
-        12000
-      ],
-      "end": [
-        20000,
-        12000
-      ]
-    },
-    {
-      "heightMm": 8000,
-      "thicknessMm": 150,
-      "wallType": "insulated",
-      "type": "wall",
-      "id": "wal_chill_s2",
-      "name": "Chilled store south wall",
-      "start": [
-        24000,
         12000
       ],
       "end": [
         36000,
         12000
       ]
+    },
+    {
+      "doorType": "high_speed",
+      "widthMm": 3000,
+      "heightMm": 3500,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_chill_hs",
+      "name": "Chilled store high speed door",
+      "componentId": "cold-room.door-high-speed.global",
+      "wallId": "wal_chill_s",
+      "offsetMm": 14000
+    },
+    {
+      "doorType": "cold_room",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_chill_staff",
+      "name": "Chilled store door",
+      "componentId": "cold-room.door-hinged.global",
+      "wallId": "wal_chill_s",
+      "offsetMm": 3000
     },
     {
       "heightMm": 8000,
@@ -546,6 +561,104 @@
       "buildingId": "bld_main",
       "edge": 3,
       "offsetMm": 42000
+    },
+    {
+      "rotationDeg": 0,
+      "widthMm": 13000,
+      "depthMm": 6000,
+      "deckHeightMm": 2600,
+      "deckThicknessMm": 150,
+      "loadKgPerM2": 350,
+      "columnSpacingMm": 4000,
+      "stairs": [
+        {
+          "side": "back",
+          "offsetMm": 11000,
+          "widthMm": 1000
+        }
+      ],
+      "type": "mezzanine",
+      "id": "mez_office",
+      "name": "Office mezzanine",
+      "componentId": "mezzanine.storage.eu",
+      "position": [
+        58000,
+        3500
+      ]
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_1",
+      "name": "Packing bench 1",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        59500,
+        6000
+      ],
+      "code": "PK1"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_2",
+      "name": "Packing bench 2",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        62000,
+        6000
+      ],
+      "code": "PK2"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_3",
+      "name": "Packing bench 3",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        64500,
+        6000
+      ],
+      "code": "PK3"
+    },
+    {
+      "areaType": "mhe_charging",
+      "polygon": [
+        [
+          500,
+          33000
+        ],
+        [
+          7500,
+          33000
+        ],
+        [
+          7500,
+          40000
+        ],
+        [
+          500,
+          40000
+        ]
+      ],
+      "chargers": 6,
+      "type": "area",
+      "id": "are_charging",
+      "name": "Truck charging",
+      "componentId": "area.mhe-charging.eu"
     },
     {
       "rotationDeg": 0,
@@ -2102,6 +2215,106 @@
             43281.3
           ],
           "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_d01_1",
+          "label": "D01-1",
+          "position": [
+            22000,
+            13425
+          ],
+          "heightMm": 300,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d01_2",
+          "label": "D01-2",
+          "position": [
+            22000,
+            13425
+          ],
+          "heightMm": 1800,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d01_3",
+          "label": "D01-3",
+          "position": [
+            22000,
+            13425
+          ],
+          "heightMm": 3600,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d01_4",
+          "label": "D01-4",
+          "position": [
+            22000,
+            13425
+          ],
+          "heightMm": 5400,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d01_5",
+          "label": "D01-5",
+          "position": [
+            22000,
+            13425
+          ],
+          "heightMm": 7200,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d02_1",
+          "label": "D02-1",
+          "position": [
+            11000,
+            13425
+          ],
+          "heightMm": 300,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d02_2",
+          "label": "D02-2",
+          "position": [
+            11000,
+            13425
+          ],
+          "heightMm": 1800,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d02_3",
+          "label": "D02-3",
+          "position": [
+            11000,
+            13425
+          ],
+          "heightMm": 3600,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d02_4",
+          "label": "D02-4",
+          "position": [
+            11000,
+            13425
+          ],
+          "heightMm": 5400,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_chl_d02_5",
+          "label": "D02-5",
+          "position": [
+            11000,
+            13425
+          ],
+          "heightMm": 7200,
+          "purpose": "door"
         }
       ],
       "id": "map_chilled",
@@ -2114,6 +2327,6 @@
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T17:32:13.667Z"
+    "updatedAt": "2026-12-05T17:42:58.297Z"
   }
 }

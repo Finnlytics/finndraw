@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "area.office.global",
+  "family": "area",
+  "name": "Office or welfare area",
+  "description": "Offices, canteen or toilets inside the building: not stock.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "area",
+  "defaults": {
+    "areaType": "office",
+    "heightMm": 3000
+  },
+  "sources": [
+    {
+      "title": "No figures",
+      "confirmed": false
+    }
+  ]
+}

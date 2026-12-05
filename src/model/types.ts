@@ -81,7 +81,11 @@ export type Element =
   | TrailerBays
   | MarshallingLanes
   | Road
-  | MappingStudy;
+  | MappingStudy
+  | Mezzanine
+  | Conveyor
+  | Equipment
+  | Area;
 
 export type ElementType = Element['type'];
 
@@ -143,7 +147,7 @@ export interface ColumnGrid extends Base {
   heightMm: number;
 }
 
-export const DOOR_TYPES = ['dock', 'roller_shutter', 'personnel'] as const;
+export const DOOR_TYPES = ['dock', 'roller_shutter', 'personnel', 'high_speed', 'strip_curtain', 'cold_room'] as const;
 export type DoorType = (typeof DOOR_TYPES)[number];
 
 export const LEVELLER_TYPES = ['hydraulic_swing_lip', 'hydraulic_telescopic', 'mechanical', 'edge'] as const;
@@ -158,12 +162,15 @@ export interface Leveller {
 
 /**
  * A door in a building's outside wall, placed on edge `edge` of the outline with its centre
- * `offsetMm` along the edge from the edge's start point.
+ * `offsetMm` along the edge from the edge's start point; or a door in a wall element (a cold
+ * room's panels, say), with `wallId` and its centre `offsetMm` from the wall's start.
  */
 export interface Door extends Base {
   type: 'door';
-  buildingId: string;
-  edge: number;
+  buildingId?: string;
+  edge?: number;
+  /** The wall the door is in, for doors not in a building's outside wall. */
+  wallId?: string;
   offsetMm: number;
   doorType: DoorType;
   widthMm: number;
@@ -493,4 +500,97 @@ export interface MappingStudy extends Base {
   /** Planned length of the study: WHO gives 7 days for ambient stores and 24 to 72 hours for cold rooms. */
   durationHours?: number;
   loggers: MappingLogger[];
+}
+
+/** A side of a rectangular element, standing at its front (local -y) looking in. */
+export type Side = 'front' | 'back' | 'left' | 'right';
+
+/**
+ * A flight of stairs up to a mezzanine, on one side, running out from the deck. `offsetMm` is along
+ * the side from its end nearest the mezzanine's position (local x = 0 for front and back, y = 0 for
+ * left and right) to the near edge of the flight.
+ */
+export interface Stair {
+  side: Side;
+  offsetMm: number;
+  widthMm: number;
+}
+
+/**
+ * A raised floor: a deck `widthMm` along local +x by `depthMm` along local +y from `position` (its
+ * front left corner), with its top at `deckHeightMm`. Columns hold it up at `columnSpacingMm`.
+ */
+export interface Mezzanine extends Base {
+  type: 'mezzanine';
+  position: Point;
+  rotationDeg: number;
+  widthMm: number;
+  depthMm: number;
+  /** Height of the top of the deck above the floor. */
+  deckHeightMm: number;
+  deckThicknessMm?: number;
+  /** Uniformly distributed load the deck is rated for. */
+  loadKgPerM2?: number;
+  columnSpacingMm?: number;
+  stairs?: Stair[];
+}
+
+export const CONVEYOR_TYPES = ['roller', 'belt', 'spiral'] as const;
+export type ConveyorType = (typeof CONVEYOR_TYPES)[number];
+
+/**
+ * A conveyor. Roller and belt conveyors run along `points` (two or more), with their bed at
+ * `heightMm` at the start and `endHeightMm` at the end. A spiral conveyor stands at `points[0]`, its
+ * centre, rising from `heightMm` to `endHeightMm` within `diameterMm`.
+ */
+export interface Conveyor extends Base {
+  type: 'conveyor';
+  conveyorType: ConveyorType;
+  points: Point[];
+  widthMm: number;
+  heightMm: number;
+  endHeightMm?: number;
+  diameterMm?: number;
+  /** Which way goods travel: along the points (forward) or back. */
+  direction?: 'forward' | 'reverse';
+}
+
+export const EQUIPMENT_TYPES = ['packing_bench', 'charger', 'sprinkler_tank', 'plant', 'workstation', 'other'] as const;
+export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
+
+/**
+ * A piece of equipment standing on the floor: a packing bench, a battery charger, a sprinkler
+ * tank. `position` is its centre; it is `widthMm` along local x and `depthMm` along local y, or
+ * round (`shape: cylinder`, `widthMm` across). Packing benches become pack station bins in FinnWMS.
+ */
+export interface Equipment extends Base {
+  type: 'equipment';
+  equipmentType: EquipmentType;
+  position: Point;
+  rotationDeg: number;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  shape?: 'box' | 'cylinder';
+  /** Code for FinnWMS, for equipment that becomes a bin (a packing bench). */
+  code?: string;
+}
+
+export const AREA_TYPES = ['mhe_charging', 'ante_room', 'office', 'plant', 'welfare', 'other'] as const;
+export type AreaType = (typeof AREA_TYPES)[number];
+
+/**
+ * An area of floor that isn't for stock: an MHE charging area, an ante room, an office or plant.
+ * FinnWMS doesn't get these as zones.
+ */
+export interface Area extends Base {
+  type: 'area';
+  areaType: AreaType;
+  polygon: Point[];
+  /** Height of the room, for areas that are rooms (an ante room). */
+  heightMm?: number;
+  /** For an ante room or other conditioned area. */
+  temperatureRangeC?: TemperatureRange;
+  /** Battery chargers, for a charging area. */
+  chargers?: number;
 }

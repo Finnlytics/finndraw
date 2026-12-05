@@ -10,6 +10,7 @@ const KEYS: [string, string][] = [
   ['R', 'Racking run'],
   ['A', 'Aisle'],
   ['O, G, P, T, M', 'Road, gate, parking, trailer bays, marshalling lanes'],
+  ['N, K, E, U', 'Mezzanine, conveyor, equipment (packing benches, chargers, tanks), area (charging, ante room, office)'],
   ['Type a value, Enter', 'Exact length, offset or size (72m,48m for a rectangle, 12b for 12 bays)'],
   ['Arrow keys', 'While drawing: lock to x (left, right), y (up) or the remembered edge (down). While selecting: nudge 100 mm, Shift for 1 m'],
   ['Hover a point', 'Track it, so you can line up with it'],
@@ -22,6 +23,7 @@ const KEYS: [string, string][] = [
   ['L', 'Show or hide loads in the 3D view'],
   ['Ctrl or Cmd+Z, Shift+Z', 'Undo, redo'],
   ['Ctrl or Cmd+S, O', 'Save, open'],
+  ['Drag in 3D', 'Orbit; drag a selected element to move it, with snapping'],
   ['Esc', 'Cancel, then back to Select'],
 ];
 

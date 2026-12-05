@@ -21,7 +21,8 @@ const MATERIAL_TOKEN: Record<string, string> = {
   floor: '--fd-floor', wall: '--fd-wall', column: '--fd-column', rack_upright: '--fd-rack-upright', rack_beam: '--fd-rack-beam',
   rack_deck: '--fd-rack-deck', pallet: '--fd-pallet', load: '--fd-load', door_dock: '--fd-door-dock', door_roller: '--fd-door-roller',
   door_personnel: '--fd-door-personnel', leveller: '--fd-leveller', shelter: '--fd-column', aisle: '--fd-aisle', road: '--fd-road',
-  marking: '--fd-marking', parking: '--fd-parking', gate: '--fd-gate', logger: '--fd-logger',
+  marking: '--fd-marking', parking: '--fd-parking', gate: '--fd-gate', logger: '--fd-logger', door_curtain: '--fd-door-roller',
+  mezzanine: '--fd-mezzanine', handrail: '--fd-rack-beam', conveyor: '--fd-conveyor', equipment: '--fd-equipment', area: '--fd-area',
 };
 
 const ZONE_TOKEN: Record<string, string> = {
@@ -36,7 +37,7 @@ function materialToken(m: Material): string {
   return MATERIAL_TOKEN[m] ?? '--fd-wall';
 }
 
-const OPACITY: Partial<Record<string, number>> = { wall: 0.5, aisle: 0.35 };
+const OPACITY: Partial<Record<string, number>> = { wall: 0.5, aisle: 0.35, door_curtain: 0.45, area: 0.3 };
 
 const v3 = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
 
@@ -152,6 +153,8 @@ export class Scene3D {
         const list = boxes.get(s.material) ?? [];
         list.push(s);
         boxes.set(s.material, list);
+      } else if (s.kind === 'cylinder') {
+        this.addCylinder(s, selected.has(s.elementId) || s.elementId === o.hover ? selColour : null);
       } else {
         this.addSlab(s, selected.has(s.elementId) || s.elementId === o.hover ? selColour : null);
       }
@@ -180,6 +183,17 @@ export class Scene3D {
     }
     this.sizeGround(layout);
     this.render();
+  }
+
+  private addCylinder(s: Extract<Solid, { kind: 'cylinder' }>, highlight: THREE.Color | null) {
+    const geo = new THREE.CylinderGeometry(s.radius, s.radius, Math.max(s.z1 - s.z0, 1), 32);
+    geo.rotateX(Math.PI / 2);
+    geo.translate(s.center[0], s.center[1], (s.z0 + s.z1) / 2);
+    const base = token(materialToken(s.material));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: highlight ? base.clone().lerp(highlight, 0.5) : base }));
+    mesh.userData.id = s.elementId;
+    this.content.add(mesh);
+    this.pickables.push(mesh);
   }
 
   private addSlab(s: Extract<Solid, { kind: 'slab' }>, highlight: THREE.Color | null) {

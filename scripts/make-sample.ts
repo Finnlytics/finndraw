@@ -38,8 +38,10 @@ add({ type: 'zone', id: 'zon_pick', name: 'Ambient pick', code: 'PCK', zoneType:
 
 // Insulated walls round the chilled store, with an opening from goods in, and a mesh cage for quarantine.
 add({ type: 'wall', id: 'wal_chill_e', name: 'Chilled store east wall', start: [36000, 12000], end: [36000, 47750], thicknessMm: 150, heightMm: 8000, wallType: 'insulated' });
-add({ type: 'wall', id: 'wal_chill_s1', name: 'Chilled store south wall', start: [8000, 12000], end: [20000, 12000], thicknessMm: 150, heightMm: 8000, wallType: 'insulated' });
-add({ type: 'wall', id: 'wal_chill_s2', name: 'Chilled store south wall', start: [24000, 12000], end: [36000, 12000], thicknessMm: 150, heightMm: 8000, wallType: 'insulated' });
+add({ type: 'wall', id: 'wal_chill_s', name: 'Chilled store south wall', componentId: 'cold-room.panel-150.global', start: [8000, 12000], end: [36000, 12000], thicknessMm: 150, heightMm: 8000, wallType: 'insulated' });
+// Into the chilled store from goods in: a high speed door with a strip curtain beside it, and a door for people.
+add({ type: 'door', id: 'dor_chill_hs', name: 'Chilled store high speed door', componentId: 'cold-room.door-high-speed.global', wallId: 'wal_chill_s', offsetMm: 14000 });
+add({ type: 'door', id: 'dor_chill_staff', name: 'Chilled store door', componentId: 'cold-room.door-hinged.global', wallId: 'wal_chill_s', offsetMm: 3000 });
 add({ type: 'wall', id: 'wal_chill_w', name: 'Chilled store west wall', start: [8000, 12000], end: [8000, 47750], thicknessMm: 150, heightMm: 8000, wallType: 'insulated' });
 add({ type: 'wall', id: 'wal_cage', name: 'Quarantine cage', start: [250, 24000], end: [6500, 24000], thicknessMm: 50, heightMm: 2400, wallType: 'mesh' });
 add({ type: 'column_grid', id: 'cgr_main', name: 'Columns', componentId: 'structure.column-grid.global', origin: [24000, 12000], countX: 2, countY: 1, spacingXMm: 24000, heightMm: 12000 });
@@ -54,6 +56,12 @@ docks.forEach((offset, i) => add({
 add({ type: 'door', id: 'dor_shutter_e', componentId: 'door.roller-shutter.global', name: 'East roller shutter', buildingId: 'bld_main', edge: 1, offsetMm: 6000 });
 add({ type: 'door', id: 'dor_staff_w', componentId: 'door.personnel.global', name: 'Staff entrance', buildingId: 'bld_main', edge: 3, offsetMm: 42000 });
 
+// A packing area under an office mezzanine at the east end of dispatch, and a charging area for the trucks.
+add({ type: 'mezzanine', id: 'mez_office', name: 'Office mezzanine', componentId: 'mezzanine.storage.eu', position: [58000, 3500], widthMm: 13000, depthMm: 6000,
+  deckHeightMm: 2600, loadKgPerM2: 350, stairs: [{ side: 'back', offsetMm: 11000, widthMm: 1000 }] });
+[59500, 62000, 64500].forEach((x, i) => add({ type: 'equipment', id: `eqp_pack_${i + 1}`, name: `Packing bench ${i + 1}`, componentId: 'equipment.packing-bench.eu',
+  position: [x, 6000], code: `PK${i + 1}` }));
+add({ type: 'area', id: 'are_charging', name: 'Truck charging', componentId: 'area.mhe-charging.eu', polygon: rect(500, 33000, 7500, 40000), chargers: 6 });
 add({ type: 'marshalling_lanes', id: 'mar_dispatch', name: 'Dispatch lanes', code: 'ML', componentId: 'yard.marshalling-lanes.global',
   position: [40500, 3500], count: 10, laneWidthMm: 1400, laneLengthMm: 7500 });
 

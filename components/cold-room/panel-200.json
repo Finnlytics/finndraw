@@ -1,0 +1,28 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "cold-room.panel-200.global",
+  "family": "cold_room",
+  "name": "Cold room panel, 200 mm",
+  "description": "Insulated PUR or PIR sandwich panel 200 mm thick, for deep freeze rooms, down to about -35 °C. The thickness a room needs comes from the panel maker's calculation for its temperature.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "wall",
+  "defaults": {
+    "wallType": "insulated",
+    "thicknessMm": 200,
+    "heightMm": 6000
+  },
+  "sources": [
+    {
+      "title": "Kingspan modular cam-lock chambers brochure: refrigerated rooms 80 to 150 mm, deep freeze 100 to 200 mm",
+      "url": "https://a.storyblok.com/f/293586193989128/513700/3332e65c53/kingspan-modular-zone-cam-lock-chambers-brochure-en-ceu.pdf",
+      "confirmed": true
+    },
+    {
+      "title": "A panel supplier's guide of 100 mm for about -15 °C, 150 mm for -25 °C and 200 mm for -35 °C (a supplier's claim, not a standard)",
+      "url": "https://d09a2465ef9863b1.en.made-in-china.com/product/rnSYExqvvBUD/China-Insulated-Cold-Storage-Panel-with-100mm-Thickness-for-Efficiency.html",
+      "confirmed": false
+    }
+  ]
+}

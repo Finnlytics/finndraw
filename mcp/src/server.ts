@@ -24,8 +24,9 @@ const FORMAT_NOTES = `FinnDraw layout format, version 1.
 - Every length is in millimetres. Plan x is east, y is north, z is up. Angles are degrees anticlockwise.
 - Every element has a stable id. Keep ids when changing a design: FinnWMS matches on them when it re-imports.
 - building: an outline polygon (outside face of the walls). Edge i runs from outline[i] to outline[i+1].
-- door: sits on a building edge, its centre offsetMm along the edge from the edge's start point.
-  doorType dock (with a leveller, dock height about 1200), roller_shutter or personnel. Dock doors become dock bins.
+- door: sits on a building edge, its centre offsetMm along the edge from the edge's start point, or in a wall element
+  (wallId), offsetMm from the wall's start. doorType dock (with a leveller, dock height about 1200), roller_shutter,
+  personnel, high_speed, strip_curtain or cold_room. Dock doors become dock bins.
 - zone: a polygon with a zoneType (${ZONE_TYPES.join(', ')}). Optional fields set what FinnWMS needs:
   wmsZoneType, temperatureZone, temperatureRangeC, pickable, allocatable, quarantine, restrictedAccess, hazmatCertified, binRules.
 - racking_run: position is the front left corner, standing in the aisle facing the racking. The front faces:
@@ -41,6 +42,10 @@ const FORMAT_NOTES = `FinnDraw layout format, version 1.
 - site.region (na, eu, uk...) picks the figures for the dock and door checks. A building with sprinklers
   ({ deflectorHeightMm }) gets the sprinkler clearance and flue checks. An aisle with a truck (truckComponentId on
   add_aisle) gets its width checked against the truck's turning space.
+- mezzanine (position is the front left corner, widthMm along the front, deckHeightMm, loadKgPerM2, stairs on a side),
+  conveyor (roller or belt along points, or a spiral at points[0] with diameterMm), equipment (position is its centre:
+  packing benches, which become pack_station bins, chargers, sprinkler tanks) and area (a polygon that isn't stock:
+  MHE charging, ante room, office, plant). Add these with add_element; list_components has defaults for each.
 - mapping_study: loggers for a temperature mapping study of a zone; plan_mapping_study makes one from the WHO grid.
 - validate lists the problems and what was checked, each with its source and whether the figure is confirmed.
   It never says a layout complies with a standard: report what was checked and what was flagged.
@@ -88,6 +93,10 @@ export function summarise(el: Element): Record<string, unknown> {
     case 'column': return { ...base, position: el.position };
     case 'column_grid': return { ...base, origin: el.origin, countX: el.countX, countY: el.countY };
     case 'mapping_study': return { ...base, zoneId: el.zoneId, gridSpacingMm: el.gridSpacingMm, loggers: el.loggers.length };
+    case 'area': return { ...base, areaType: el.areaType, polygon: el.polygon };
+    case 'conveyor': return { ...base, conveyorType: el.conveyorType, points: el.points, widthMm: el.widthMm };
+    case 'mezzanine': return { ...base, position: el.position, rotationDeg: el.rotationDeg, widthMm: el.widthMm, depthMm: el.depthMm, deckHeightMm: el.deckHeightMm };
+    case 'equipment': return { ...base, equipmentType: el.equipmentType, position: el.position, rotationDeg: el.rotationDeg };
     default: return { ...base, position: el.position, rotationDeg: el.rotationDeg };
   }
 }
@@ -162,14 +171,15 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('add_door', {
-    description: 'Add a door on a building edge. Dock doors get a leveller and a door number (D01, D02...) and become dock bins in FinnWMS.',
+    description: 'Add a door on a building edge (buildingId and edge), or in a wall element such as a cold room panel wall (wallId). Dock doors get a leveller and a door number (D01, D02...) and become dock bins in FinnWMS.',
     inputSchema: {
       path: pathArg,
-      buildingId: z.string(),
-      edge: z.number().int().min(0).describe('Outline edge index; edge i runs from outline[i] to outline[i+1]'),
-      offsetMm: z.number().describe('Distance along the edge from its start point to the door centre'),
-      doorType: z.enum(['dock', 'roller_shutter', 'personnel']).optional(),
-      componentId: z.string().optional().describe('e.g. door.dock.eu or door.dock.na; see list_components'),
+      buildingId: z.string().optional(),
+      edge: z.number().int().min(0).optional().describe('Outline edge index; edge i runs from outline[i] to outline[i+1]'),
+      wallId: z.string().optional().describe('The wall element the door is in, instead of a building edge'),
+      offsetMm: z.number().describe('Distance along the edge (or the wall, from its start) to the door centre'),
+      doorType: z.enum(['dock', 'roller_shutter', 'personnel', 'high_speed', 'strip_curtain', 'cold_room']).optional(),
+      componentId: z.string().optional().describe('e.g. door.dock.eu, door.dock.na or cold-room.door-high-speed.global; see list_components'),
       doorNumber: z.string().optional(),
       widthMm: z.number().positive().optional(),
       heightMm: z.number().positive().optional(),
@@ -179,6 +189,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       name: z.string().optional(),
     },
   }, wrap(({ path, ...rest }) => {
+    if (!rest.wallId && (rest.buildingId === undefined || rest.edge === undefined)) throw new Error('Give a buildingId and edge, or a wallId');
     const comp = findComponent(library, rest.componentId);
     const doorType = rest.doorType ?? (comp?.defaults.doorType as string | undefined) ?? 'dock';
     return add(path, { type: 'door', ...rest, doorType });
@@ -372,9 +383,9 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('list_components', {
-    description: 'List library components with their defaults: racking, doors, levellers, pallets, yard and structure. Pass a componentId when adding elements.',
+    description: 'List library components with their defaults: racking, doors, levellers, pallets, trucks, yard, structure and walls, mezzanines, conveyors, cold room panels and doors, equipment and areas. Pass a componentId when adding elements.',
     inputSchema: {
-      family: z.enum(['racking', 'door', 'leveller', 'pallet', 'yard', 'structure', 'truck']).optional(),
+      family: z.enum(['racking', 'door', 'leveller', 'pallet', 'yard', 'structure', 'truck', 'mezzanine', 'conveyor', 'cold_room', 'equipment', 'area']).optional(),
       region: z.string().optional().describe('global, na, eu, uk...'),
     },
   }, wrap(({ family, region }) => {

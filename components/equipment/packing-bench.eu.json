@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "equipment.packing-bench.eu",
+  "family": "equipment",
+  "name": "Packing bench (metric)",
+  "description": "A packing bench 1800 by 800 mm with its top at 900 mm and a shelf over it. Becomes a pack station bin in FinnWMS. Planning size.",
+  "regions": [
+    "eu",
+    "uk",
+    "global"
+  ],
+  "elementType": "equipment",
+  "defaults": {
+    "equipmentType": "packing_bench",
+    "widthMm": 1800,
+    "depthMm": 800,
+    "heightMm": 900
+  },
+  "sources": [
+    {
+      "title": "Research backlog (bench.packing 1800 x 800 x 900, unverified); FinnDraw research, platform/finndraw/research",
+      "confirmed": false
+    }
+  ]
+}
