@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+Guidance for Claude Code sessions in this repo. The README covers what FinnDraw is, the layout
+format and the MCP server; read it first. Decisions about FinnDraw as a product are in the
+`platform` repo (`../platform/finndraw/README.md` and ADR 0021 in `../platform/adr/logistics/`),
+with research on standard sizes in `../platform/finndraw/research/`.
+
+## Layout
+
+| Path | What's there |
+|---|---|
+| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, generated 3D solids, units |
+| `schema/` | JSON Schemas for the layout (`layout.v1`) and for library components (`component.v1`) |
+| `components/` | The component library, one JSON file per component, by family |
+| `samples/` | The sample cold chain warehouse, made by `scripts/make-sample.ts` |
+| `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `camera.ts` and `scene3d.ts` (three.js) |
+| `src/ui/` | React components: the app shell, plan view (SVG), 3D view, sidebar, properties, status bar |
+| `src/components/ui/` | shadcn primitives copied from the logistics frontend |
+| `mcp/` | The MCP server (a workspace package), built to `mcp/dist/finndraw-mcp.mjs` |
+
+## Commands
+
+```bash
+npm install
+npm run dev          # editor on :5173 (clashes with the logistics frontend and the IoT console)
+npm test             # vitest: model, components, snapping, MCP tools
+npm run typecheck
+npm run build        # type-check, static site in dist/, then the MCP bundle
+npm run build:mcp
+npm run sample       # rebuild samples/cold-chain-warehouse.finndraw.json
+```
+
+Run one heavy command (install, build, test run) at a time.
+
+## Conventions
+
+- **Millimetres everywhere** in the model and the format. Units only change display and input
+  (`src/model/units.ts`).
+- **The model stays free of UI code.** The editor and the MCP server both call `src/model`
+  operations (`addElement`, `updateElement`, `removeElement`), so a change to how elements are made
+  belongs there, with a test.
+- **Ids are stable.** Never regenerate an element's id; FinnWMS matches on them. Derived bin ids
+  come from the run id, face, bay, level and position.
+- **Format changes** go in `src/model/types.ts`, `schema/layout.v1.schema.json` and the README's
+  format section together. Adding an optional field is fine within v1; anything that breaks an
+  existing file needs v2, read alongside v1.
+- **FinnWMS names.** Zone types, bin types, temperature zones and bin rules follow FinnWMS's
+  vocabulary (`WmsVocabulary.cs` and the wms migrations in the logistics repo). Keep them lined up.
+- **Component figures need a source.** Each clearance carries its source and a `confirmed` flag.
+  Don't present an unconfirmed figure as a rule.
+- **Styling** follows the logistics frontend's design system: Tailwind with the semantic tokens in
+  `src/styles.css`, shadcn primitives, lucide icons. Never hardcode a colour; drawing colours are
+  `--fd-*` tokens defined for both themes, read by the plan through Tailwind classes and by the 3D
+  view at runtime (`token()` in `scene3d.ts`). Inline styles only for computed positions.
+- **Code from Roughcut** keeps its notice: a header comment on each file and an entry in
+  `THIRD_PARTY_NOTICES.md`.
+- **Dependencies** are pinned to exact versions (`.npmrc` has `save-exact`), at least two weeks old
+  when added.
+- **Writing** (README, comments, commits): plain British English, no em or en dashes, no hype words,
+  no AI attribution lines.
