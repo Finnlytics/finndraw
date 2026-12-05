@@ -836,4 +836,15 @@ export interface SweptPath extends Base {
    * back, for an articulated vehicle) backs along, from where it stopped. Usually ends at a dock door.
    */
   reversePoints?: Point[];
+  /**
+   * Legs after the reversing leg, in order, each from where the last stopped: forwards, the path of the middle of the
+   * steering axle again, or reversing, the path of the middle of the back. A shunt forward and back again, say.
+   */
+  legs?: SweptLeg[];
+}
+
+/** A leg of a swept path after `reversePoints`. */
+export interface SweptLeg {
+  direction: 'forward' | 'reverse';
+  points: Point[];
 }

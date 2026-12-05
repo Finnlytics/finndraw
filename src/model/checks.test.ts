@@ -547,7 +547,7 @@ describe('reversing onto dock doors', () => {
   it('flags a reversing leg that ends away from any dock door, and one that starts across the trailer', () => {
     const l = docked();
     path(l).reversePoints = [[45000, -25000], [45000, -10000]];
-    expect(flagged(l, 'yard.dock')[0].message).toMatch(/doesn't end at a dock door \(the nearest is 18 m from the back of the vehicle\)/);
+    expect(flagged(l, 'yard.dock')[0].message).toMatch(/doesn't end at a dock door or in a trailer bay \(the nearest dock door is 18 m from the back of the vehicle\)/);
     path(l).reversePoints = [[40000, -10000]];
     expect(flagged(l, 'yard.swept').map((i) => i.message)).toEqual(expect.arrayContaining([expect.stringMatching(/to start reversing, the tractor would have to swing \d+° from where it stopped/)]));
   });
@@ -563,6 +563,54 @@ describe('reversing onto dock doors', () => {
     path(l).reversePoints = [[30000, -16000], [30000, -100]];
     (l.elements.find((e) => e.id === 'p') as never as { points: Point[] }).points = [[0, -16000], [60000, -16000]];
     expect(flagged(l, 'yard.apron')[0].message).toMatch(/backs onto it clear, so it may work for that approach/);
+  });
+});
+
+describe('more than one leg, and reversing into trailer bays', () => {
+  // A trailer bay row along y = -30 m to -16.4 m, its bays 3.5 m wide running north to south.
+  const yard = () => {
+    const l = site('uk');
+    addElement(l, { type: 'door', id: 'd', componentId: 'door.dock.eu', buildingId: 'b', edge: 0, offsetMm: 30000 }, lib);
+    addElement(l, { type: 'trailer_bays', id: 'tb', name: 'Trailer park', position: [40000, -50000], rotationDeg: 0, count: 6, bayWidthMm: 3500, bayDepthMm: 17000 }, lib);
+    return l;
+  };
+
+  it('backs a trailer into a trailer bay and says which bay, flagging one left outside its lines', () => {
+    const l = yard();
+    // Drive west past the bays, then back the trailer straight down into bay 3 (x 47 to 50.5 m).
+    addElement(l, { type: 'swept_path', id: 'p', name: 'Into bay 3', points: [[75000, -25000], [20000, -25000]], reversePoints: [[48750, -25000], [48750, -48000]] }, lib);
+    const s = summary(l, 'yard.dock');
+    expect(s.note).toMatch(/Into bay 3 backs into bay 3 of Trailer park/);
+    expect(s.note).toMatch(/whether the trailer .* ends inside the bay/);
+    expect(flagged(l, 'yard.dock').filter((i) => /outside bay/.test(i.message))).toEqual([]);
+    // Stopping short leaves the trailer's front standing out of the bay.
+    (l.elements.find((e) => e.id === 'p') as never as { reversePoints: Point[] }).reversePoints = [[48750, -25000], [48750, -38000]];
+    expect(flagged(l, 'yard.dock')[0].message).toMatch(/Into bay 3: the trailer ends [\d.]+ m outside bay 3 of Trailer park/);
+  });
+
+  it('drives a shunt forward and back again, checking each leg and the arrival at the end', () => {
+    const l = yard();
+    addElement(l, {
+      type: 'swept_path', id: 'p', name: 'Shunt onto D01', points: [[0, -35000], [60000, -35000]],
+      reversePoints: [[30000, -35000], [30000, -5000]],
+      legs: [{ direction: 'forward', points: [[30000, -30000]] }, { direction: 'reverse', points: [[30000, -100]] }],
+    }, lib);
+    expect(validateSchema(l)).toEqual([]);
+    expect(summary(l, 'yard.dock').note).toMatch(/Shunt onto D01 backs onto dock door D01/);
+    expect(flagged(l, 'yard.dock')).toEqual([]);
+    // Driving off forwards at the end means it isn't checked at a dock.
+    const p = l.elements.find((e) => e.id === 'p') as never as { legs: { direction: string; points: Point[] }[] };
+    p.legs = [{ direction: 'forward', points: [[30000, -40000]] }];
+    expect(summary(l, 'yard.dock').checked).toBe(0);
+  });
+
+  it('flags a forward leg that sets off further round than the steering can turn', () => {
+    const l = yard();
+    addElement(l, {
+      type: 'swept_path', id: 'p', name: 'Sharp', points: [[0, -25000], [40000, -25000]],
+      reversePoints: [[25000, -25000]], legs: [{ direction: 'forward', points: [[25000, -40000]] }],
+    }, lib);
+    expect(flagged(l, 'yard.swept').map((i) => i.message)).toEqual(expect.arrayContaining([expect.stringMatching(/Sharp: driving forwards again, the steering axle sets off \d+° from the way the tractor points, more than its steering lock \(about \d+°\)/)]));
   });
 });
 

@@ -3,8 +3,8 @@ import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePl
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { findComponent, palletFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from '@/model/components';
-import { pathLength, sweptPath } from '@/model/swept';
-import { designVehicle, dockArrival, driverSeat, reverseSide, sweptHits } from '@/model/yard';
+import { pathLength, steeringLockDeg, sweptLegs, sweptPath } from '@/model/swept';
+import { bayArrival, designVehicle, dockArrival, driverSeat, endsReversing, reverseSide, sweptHits } from '@/model/yard';
 import { startReverse } from '@/editor/tools';
 import { aisleLoad, runLoadKg } from '@/model/checks';
 import { addLoggerPosition, loggerPositions, removeLoggerPosition, setPositionHeights, setPositionPurpose, studyCeiling } from '@/model/mapping';
@@ -905,7 +905,7 @@ function SweptBody({ el, set }: { el: SweptPath; set: Setter }) {
       <Stat label="Most the trailer turns" value={`${Math.round(r.maxArticulationDeg)}°`} />
       {r.tight.length > 0 && <p className="text-xs text-warning">{r.tight.length} {r.tight.length === 1 ? 'turn is' : 'turns are'} tighter than the vehicle can make: lengthen the legs either side.</p>}
       {r.reverse ? <ReverseStats el={el} /> : (
-        <Button size="sm" variant="outline" onClick={() => startReverse(ed, el.id)} title="Add a reversing leg: where the back of the vehicle backs to, onto a dock door">
+        <Button size="sm" variant="outline" onClick={() => startReverse(ed, el.id)} title="Add a reversing leg: where the back of the vehicle backs to, onto a dock door or into a trailer bay">
           <Undo2 />Add a reversing leg
         </Button>
       )}
@@ -918,7 +918,7 @@ function SweptBody({ el, set }: { el: SweptPath; set: Setter }) {
         )
         : <p className="text-xs text-success">Clear of everything it was checked against</p>}
       <p className="text-[11px] text-muted-foreground">
-        The middle of the steering axle follows the path, driving forwards; the rest of the vehicle follows it at low speed. Reversing, the back of the vehicle follows the dash-dot line and the trailer follows it; the tractor's line reversing is an approximation. The shaded area is where its body goes. Check important manoeuvres with swept path software.
+        The middle of the steering axle follows the path, driving forwards; the rest of the vehicle follows it at low speed. Reversing, the back of the vehicle follows the dash-dot line and the trailer follows it; the tractor's line reversing is an approximation. Dashed outlines show where it stopped to change direction. The shaded area is where its body goes. Check important manoeuvres with swept path software.
       </p>
     </>
   );
@@ -971,26 +971,41 @@ function ShelterFields({ el, set }: { el: Extract<Element, { type: 'door' }>; se
   );
 }
 
-/** The reversing leg of a swept path: where it backs to, and how it arrives at the dock. */
+/** The legs after driving forwards: each reversing leg, how the last one arrives at a dock door or a bay, and shunts forward. */
 function ReverseStats({ el }: { el: SweptPath }) {
   const ed = useEditor();
   const r = sweptPath(el);
+  const legs = sweptLegs(el);
+  const ends = endsReversing(el);
   const rev = r.reverse!;
-  const a = dockArrival(ed.layout, el, r);
-  const side = reverseSide(rev.turn, driverSeat(ed.layout.site.region));
-  const swing = rev.turn === 'straight' ? 'straight back' : `the back swings ${rev.turn}`;
+  const a = ends ? dockArrival(ed.layout, el, r) : null;
+  const bay = ends && !a ? bayArrival(ed.layout, el, r) : null;
+  const seat = driverSeat(ed.layout.site.region);
+  const what = el.vehicle.vehicleType === 'articulated' ? 'tractor' : 'vehicle';
+  const tight = r.legs.reduce((n, l) => n + l.tight.length, 0);
+  const lock = Math.round(steeringLockDeg(el.vehicle));
+  // Take the last leg off; with only the first reversing leg left, that's reversePoints.
+  const removeLast = () => ed.update(el.id, el.legs?.length ? { legs: el.legs.length > 1 ? el.legs.slice(0, -1) : undefined } : { reversePoints: undefined });
   return (
     <>
-      <Stat label="Reversing" value={`${ed.fmt(pathLength(rev.path))}, ${swing}`} />
-      {side && side !== 'straight' && <Stat label="Driver's view" value={side === 'sight' ? 'Sight side' : 'Blind side'} />}
-      {a
-        ? <Stat label="Backs onto" value={`Dock door ${a.door.doorNumber ?? a.door.name ?? ''}: ${a.skewDeg}° off square, ${ed.fmt(a.offsetMm)} off centre, ${ed.fmt(Math.max(a.gapMm, 0))} out`} />
-        : <p className="text-xs text-warning">The reversing leg doesn't end at a dock door.</p>}
-      {rev.startSwingDeg > 15 && <p className="text-xs text-warning">To start reversing the {el.vehicle.vehicleType === 'articulated' ? 'tractor' : 'vehicle'} would have to swing {rev.startSwingDeg}°: stop further on, or start the reversing leg in line.</p>}
-      {rev.tight.length > 0 && <p className="text-xs text-warning">{rev.tight.length} reversing {rev.tight.length === 1 ? 'turn is' : 'turns are'} tighter than the trailer can follow ({ed.fmt(rev.turnRadiusMm)}).</p>}
+      {r.legs.map((leg, i) => {
+        const name = r.legs.length > 1 ? `${i + 1}. ${'turn' in leg ? 'Reversing' : 'Forwards'}` : 'Reversing';
+        if (!('turn' in leg)) return <Stat key={i} label={name} value={`${ed.fmt(pathLength(leg.path))}${leg.startSwingDeg > lock + 1 ? `, sets off ${leg.startSwingDeg}° off line` : ''}`} />;
+        const side = reverseSide(leg.turn, seat);
+        const swing = leg.turn === 'straight' ? 'straight back' : `the back swings ${leg.turn}${side && side !== 'straight' ? ` (${side} side)` : ''}`;
+        return <Stat key={i} label={name} value={`${ed.fmt(pathLength(leg.path))}, ${swing}`} />;
+      })}
+      {a && <Stat label="Backs onto" value={`Dock door ${a.door.doorNumber ?? a.door.name ?? ''}: ${a.skewDeg}° off square, ${ed.fmt(a.offsetMm)} off centre, ${ed.fmt(Math.max(a.gapMm, 0))} out`} />}
+      {bay && <Stat label="Backs into" value={`Bay ${bay.bay} of ${bay.bays.name ?? 'the trailer bays'}: ${bay.outMm > 100 ? `${ed.fmt(bay.outMm)} outside it` : 'inside its lines'}, ${bay.skewDeg}° to it`} />}
+      {ends && !a && !bay && <p className="text-xs text-warning">The last reversing leg doesn't end at a dock door or in a trailer bay.</p>}
+      {!ends && <p className="text-xs text-muted-foreground">It drives forwards at the end, so it isn't checked against a dock door or a bay.</p>}
+      {r.reverses.some((x) => x.startSwingDeg > 15) && <p className="text-xs text-warning">To start reversing the {what} would have to swing {Math.max(...r.reverses.map((x) => x.startSwingDeg))}°: stop further on, or start the reversing leg in line.</p>}
+      {tight > 0 && <p className="text-xs text-warning">{tight} {tight === 1 ? 'turn' : 'turns'} after the first leg {tight === 1 ? 'is' : 'are'} tighter than the vehicle can follow (reversing, {ed.fmt(rev.turnRadiusMm)}).</p>}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => startReverse(ed, el.id)}><Undo2 />Redraw the reversing leg</Button>
-        <Button size="sm" variant="outline" onClick={() => ed.update(el.id, { reversePoints: undefined })}><X />Remove it</Button>
+        <Button size="sm" variant="outline" onClick={() => startReverse(ed, el.id)} title={legs[legs.length - 1].direction === 'reverse' ? 'Stop and drive forwards again, to straighten up' : 'Stop and reverse again'}>
+          <Undo2 />{legs[legs.length - 1].direction === 'reverse' ? 'Add a forward leg' : 'Add a reversing leg'}
+        </Button>
+        <Button size="sm" variant="outline" onClick={removeLast}><X />Remove the last leg</Button>
       </div>
     </>
   );

@@ -106,6 +106,14 @@ describe('MCP server', () => {
     expect(r.note).toMatch(/approximation/);
     const l = JSON.parse(readFileSync(join(root, 'r.finndraw.json'), 'utf8'));
     expect(l.elements.find((e: { id: string }) => e.id === r.saved).reversePoints).toEqual([[30000, -25000], [30000, -100]]);
+    // A shunt: forwards to straighten up, then back onto the door.
+    const shunt = await call('check_swept_path', {
+      path: 'r.finndraw.json', points: [[0, -35000], [60000, -35000]], reversePoints: [[30000, -35000], [30000, -5000]],
+      legs: [{ direction: 'forward', points: [[30000, -30000]] }, { direction: 'reverse', points: [[30000, -100]] }],
+    });
+    expect(shunt.legs.map((x: { direction: string }) => x.direction)).toEqual(['reverse', 'forward', 'reverse']);
+    expect(shunt.arrives).toMatchObject({ dock: 'D01' });
+    expect(await callError('check_swept_path', { path: 'r.finndraw.json', points: [[0, 0], [1000, 0]], legs: [{ direction: 'forward', points: [[2000, 0]] }] })).toMatch(/after reversePoints/);
   });
 
   it('draws a small warehouse from scratch and exports its bins', async () => {

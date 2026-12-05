@@ -6,8 +6,10 @@
  * rod follows). That's the bicycle model swept path software uses for low speeds; it leaves out
  * tyre scrub, steering speed and the width of the wheels.
  *
- * A path can end with a reversing leg: the back of the vehicle (the trailer's, for an articulated
- * one) follows a second sketched path, as a driver backs onto a dock. Reversing, the last axle
+ * A path can go on with a reversing leg: the back of the vehicle (the trailer's, for an articulated
+ * one) follows a second sketched path, as a driver backs onto a dock. More legs can follow, forwards
+ * (the steering axle on the path again) or reversing, each from where the last one stopped: a
+ * shunt forward to straighten up, then back again. Reversing, the last axle
  * trails the back of the vehicle as a tractrix and the trailer's heading follows from it exactly.
  * The tractor's line is an approximation: it is taken to point along the kingpin's path, which is
  * exact when the fifth wheel sits over the drive axle and close when it's a little ahead, and the
@@ -117,6 +119,8 @@ export interface ReverseResult {
   turn: 'left' | 'right' | 'straight';
   /** Always true: the tractor's line reversing is worked out approximately (see the notes at the top). */
   approximate: true;
+  /** Which leg of the manoeuvre it is, counting the first forward leg as 0. */
+  leg: number;
 }
 
 export interface SweptResult {
@@ -129,8 +133,14 @@ export interface SweptResult {
   maxArticulationDeg: number;
   /** Tracks of the vehicle's outside corners and the trailer's wheels, for drawing the envelope. */
   tracks: Point[][];
-  /** The reversing leg, when the path has one. */
+  /** The last reversing leg, when the path has one: the one that arrives at a dock door or a bay. */
   reverse?: ReverseResult;
+  /** Every reversing leg, in order. */
+  reverses: ReverseResult[];
+  /** Every forward leg after the first, in order. */
+  forwards: ForwardResult[];
+  /** Every leg after the first forward one, in order. */
+  legs: (ReverseResult | ForwardResult)[];
 }
 
 /** How far the back of the vehicle is behind its last axle, and whether it has a trailer. */
@@ -172,12 +182,53 @@ function body(frontMid: Point, heading: Point, length: number, width: number, ma
 
 export const POSE_STEP_MM = 250;
 
+/** A leg of a manoeuvre after the first: forwards (the steering axle's path) or reversing (the back's). */
+export interface Leg {
+  direction: 'forward' | 'reverse';
+  points: Point[];
+}
+
+/** A forward leg after the first, as driven. */
+export interface ForwardResult {
+  /** The path the steering axle follows, corners rounded. */
+  path: Point[];
+  tight: TightTurn[];
+  fromMm: number;
+  /**
+   * Angle between the tractor (or rigid vehicle) and the way the steering axle sets off, degrees. Over the steering
+   * lock (steeringLockDeg) means it can't set off that way from a stop.
+   */
+  startSwingDeg: number;
+}
+
+/** The legs of a swept path in order: forwards along points, then reversePoints, then the later legs. */
+export function sweptLegs(el: Pick<SweptPath, 'points' | 'reversePoints' | 'legs'>): Leg[] {
+  const out: Leg[] = [{ direction: 'forward', points: el.points }];
+  if (el.reversePoints?.length) out.push({ direction: 'reverse', points: el.reversePoints });
+  for (const leg of el.legs ?? []) if (leg.points?.length) out.push(leg);
+  return out;
+}
+
+/** Whether a swept path reverses anywhere. */
+export const reverses = (el: Pick<SweptPath, 'points' | 'reversePoints' | 'legs'>) => sweptLegs(el).some((l) => l.direction === 'reverse');
+
+/** The last point drawn: where the vehicle ends up (its front after a forward leg, its back after reversing). */
+export function sweptEnd(el: Pick<SweptPath, 'points' | 'reversePoints' | 'legs'>): Point {
+  const legs = sweptLegs(el);
+  const last = legs[legs.length - 1].points;
+  return last[last.length - 1];
+}
+
+/** The steering's lock, degrees: the angle at the steering axle on the vehicle's tightest turn. */
+export const steeringLockDeg = (v: VehicleProfile) =>
+  (Math.asin(Math.min(1, v.wheelbaseMm / Math.max(v.minTurningRadiusMm, 1))) * 180) / Math.PI;
+
 /**
  * Drive a vehicle along a path and record where its body goes. `reversePoints`, when given, is a
  * reversing leg after the forward path: points the back of the vehicle backs along from where it
- * stopped.
+ * stopped. `legs` carry on after that, forwards or reversing again, each from where the last stopped.
  */
-export function sweep(points: Point[], v: VehicleProfile, o: { turnRadiusMm?: number; marginMm?: number; reversePoints?: Point[] } = {}): SweptResult {
+export function sweep(points: Point[], v: VehicleProfile, o: { turnRadiusMm?: number; marginMm?: number; reversePoints?: Point[]; legs?: Leg[] } = {}): SweptResult {
   const radius = Math.max(o.turnRadiusMm ?? 0, v.minTurningRadiusMm);
   const { points: path, tight } = roundPath(points, radius, 50);
   const margin = o.marginMm ?? 0;
@@ -187,7 +238,7 @@ export function sweep(points: Point[], v: VehicleProfile, o: { turnRadiusMm?: nu
   const tw = v.trailerWidthMm ?? v.widthMm, kf = v.kingpinToFrontMm ?? 0;
   const poses: VehiclePose[] = [];
   const tracks: Point[][] = [[], [], [], [], [], []];
-  if (path.length < 2) return { path, tight, poses, maxArticulationDeg: 0, tracks: [] };
+  if (path.length < 2) return { path, tight, poses, maxArticulationDeg: 0, tracks: [], legs: [], reverses: [], forwards: [] };
   let maxArt = 0;
 
   /** Record the vehicle at one place: its outlines and the tracks of its corners and wheels. */
@@ -211,43 +262,45 @@ export function sweep(points: Point[], v: VehicleProfile, o: { turnRadiusMm?: nu
     tracks[5].push(sub(axle, scale(perp(ah), half)));
   };
 
-  // Start straight, lined up with the first leg.
+  // Start straight, lined up with the first leg. The state carries from leg to leg: the drive axle, the tractor's
+  // heading, and for an articulated vehicle the kingpin and the trailer's bogie.
   const d0 = norm(sub(path[1], path[0]));
   let drive = sub(path[0], scale(d0, wb));
   let bogie = artic ? sub(add(drive, scale(d0, lead)), scale(d0, l2)) : undefined;
   let h: Point = d0;
   let kingpin: Point | undefined;
   let s = 0, next = 0;
-  for (let i = 0; i < path.length; i++) {
-    const front = path[i];
-    if (i > 0) s += dist(path[i - 1], front);
-    drive = sub(front, scale(norm(sub(front, drive)), wb));
-    h = norm(sub(front, drive));
-    let h2: Point | undefined;
-    if (artic && bogie) {
-      kingpin = add(drive, scale(h, lead));
-      bogie = sub(kingpin, scale(norm(sub(kingpin, bogie)), l2));
-      h2 = norm(sub(kingpin, bogie));
-    }
-    if (s >= next || i === path.length - 1) {
-      next = s + POSE_STEP_MM;
-      record(s, front, drive, h, kingpin, bogie, h2, false);
-    }
-  }
 
-  let reverse: ReverseResult | undefined;
-  if (o.reversePoints?.length) {
-    const fromMm = s;
-    const rRev = Math.max(reverseTurnRadius(v, radius), 1);
-    const leg = roundPath([poses[poses.length - 1].rear, ...o.reversePoints], rRev, 50);
+  /** Drive forwards with the steering axle along a rounded path that starts where it is. */
+  const forward = (fp: Point[]) => {
+    for (let i = 0; i < fp.length; i++) {
+      const front = fp[i];
+      if (i > 0) s += dist(fp[i - 1], front);
+      drive = sub(front, scale(norm(sub(front, drive)), wb));
+      h = norm(sub(front, drive));
+      let h2: Point | undefined;
+      if (artic && bogie) {
+        kingpin = add(drive, scale(h, lead));
+        bogie = sub(kingpin, scale(norm(sub(kingpin, bogie)), l2));
+        h2 = norm(sub(kingpin, bogie));
+      }
+      if (s >= next || i === fp.length - 1) {
+        next = s + POSE_STEP_MM;
+        record(s, front, drive, h, kingpin, bogie, h2, false);
+      }
+    }
+  };
+
+  /** Reverse with the back of the vehicle along a rounded path that starts where it is. */
+  const reverse = (leg: Point[]) => {
     let axle: Point = artic && bogie ? bogie : drive;
-    let ht = h;
     let prevKing = kingpin;
     let startSwing: number | null = null;
     let worst = 0;
-    for (let i = 1; i < leg.points.length; i++) {
-      const rear = leg.points[i];
-      s += dist(leg.points[i - 1], rear);
+    const startHeading = poses[poses.length - 1].rearHeading;
+    for (let i = 1; i < leg.length; i++) {
+      const rear = leg[i];
+      s += dist(leg[i - 1], rear);
       // The last axle trails the back of the vehicle as it backs.
       axle = add(rear, scale(norm(sub(axle, rear)), ro));
       const hr = norm(sub(axle, rear));
@@ -259,46 +312,74 @@ export function sweep(points: Point[], v: VehicleProfile, o: { turnRadiusMm?: nu
         const moved = prevKing ? sub(prevKing, kingpin) : null;
         if (moved && len(moved) > 1) {
           const want = norm(moved);
-          if (startSwing === null) startSwing = Math.abs(signedDeg(ht, want));
-          ht = want;
+          if (startSwing === null) startSwing = Math.abs(signedDeg(h, want));
+          h = want;
         }
         prevKing = kingpin;
-        drive = sub(kingpin, scale(ht, lead));
-        const sd = signedDeg(ht, h2);
+        drive = sub(kingpin, scale(h, lead));
+        bogie = axle;
+        const sd = signedDeg(h, h2);
         if (Math.abs(sd) > Math.abs(worst)) worst = sd;
       } else {
-        if (startSwing === null) startSwing = Math.abs(signedDeg(ht, hr));
-        ht = hr;
+        if (startSwing === null) startSwing = Math.abs(signedDeg(h, hr));
+        h = hr;
         drive = axle;
       }
-      const front = add(drive, scale(ht, wb));
-      if (s >= next || i === leg.points.length - 1) {
+      const front = add(drive, scale(h, wb));
+      if (s >= next || i === leg.length - 1) {
         next = s + POSE_STEP_MM;
-        record(s, front, drive, ht, kingpin, artic ? axle : undefined, h2, true);
+        record(s, front, drive, h, kingpin, artic ? axle : undefined, h2, true);
       }
     }
     // A rigid vehicle: which way it turned as it backed.
-    if (!artic) {
-      const first = poses.find((p) => p.reverse)?.rearHeading;
-      worst = first ? signedDeg(first, poses[poses.length - 1].rearHeading) : 0;
+    if (!artic) worst = signedDeg(startHeading, poses[poses.length - 1].rearHeading);
+    return { startSwing: startSwing ?? 0, worst };
+  };
+
+  forward(path);
+  const legs: Leg[] = [...(o.reversePoints?.length ? [{ direction: 'reverse' as const, points: o.reversePoints }] : []), ...(o.legs ?? [])];
+  const reversesOut: ReverseResult[] = [];
+  const forwardsOut: ForwardResult[] = [];
+  const results: (ReverseResult | ForwardResult)[] = [];
+  const rRev = Math.max(reverseTurnRadius(v, radius), 1);
+  legs.forEach((leg, k) => {
+    if (!leg.points?.length) return;
+    const fromMm = s;
+    const now = poses[poses.length - 1];
+    if (leg.direction === 'reverse') {
+      const rounded = roundPath([now.rear, ...leg.points], rRev, 50);
+      const { startSwing, worst } = reverse(rounded.points);
+      const r: ReverseResult = {
+        path: rounded.points, tight: rounded.tight, fromMm, turnRadiusMm: Math.round(rRev), startSwingDeg: Math.round(startSwing),
+        // The back swings left when the last unit turns clockwise from the tractor (or from where it started).
+        turn: Math.abs(worst) < 5 ? 'straight' : worst < 0 ? 'left' : 'right', approximate: true, leg: k + 1,
+      };
+      reversesOut.push(r);
+      results.push(r);
+    } else {
+      const rounded = roundPath([now.front, ...leg.points], radius, 50);
+      const first = rounded.points.find((q) => dist(q, now.front) > 1);
+      const startSwingDeg = first ? Math.round(Math.abs(signedDeg(h, norm(sub(first, now.front))))) : 0;
+      forward(rounded.points);
+      const f: ForwardResult = { path: rounded.points, tight: rounded.tight, fromMm, startSwingDeg };
+      forwardsOut.push(f);
+      results.push(f);
     }
-    reverse = {
-      path: leg.points, tight: leg.tight, fromMm, turnRadiusMm: Math.round(rRev), startSwingDeg: Math.round(startSwing ?? 0),
-      // The back swings left when the last unit turns clockwise from the tractor (or from where it started).
-      turn: Math.abs(worst) < 5 ? 'straight' : worst < 0 ? 'left' : 'right', approximate: true,
-    };
-  }
-  return { path, tight, poses, maxArticulationDeg: maxArt, tracks, reverse };
+  });
+  return {
+    path, tight, poses, maxArticulationDeg: maxArt, tracks, reverse: reversesOut[reversesOut.length - 1], reverses: reversesOut,
+    forwards: forwardsOut, legs: results,
+  };
 }
 
 const cache = new Map<string, SweptResult>();
 
 /** The swept path of a swept_path element, worked out once for each version of it. */
 export function sweptPath(el: SweptPath): SweptResult {
-  const key = JSON.stringify([el.points, el.vehicle, el.turnRadiusMm, el.clearanceMm, el.reversePoints]);
+  const key = JSON.stringify([el.points, el.vehicle, el.turnRadiusMm, el.clearanceMm, el.reversePoints, el.legs]);
   let hit = cache.get(key);
   if (!hit) {
-    hit = sweep(el.points, el.vehicle, { turnRadiusMm: el.turnRadiusMm, marginMm: el.clearanceMm, reversePoints: el.reversePoints });
+    hit = sweep(el.points, el.vehicle, { turnRadiusMm: el.turnRadiusMm, marginMm: el.clearanceMm, reversePoints: el.reversePoints, legs: el.legs });
     if (cache.size > 200) cache.clear();
     cache.set(key, hit);
   }

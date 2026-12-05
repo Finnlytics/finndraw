@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
   type Point, type SweptPath, type VehicleProfile, REVERSE_MAX_ARTICULATION_DEG, addElement, createLayout, dist, dockArrival, findComponent, polygonsTouch,
-  reverseSide, reverseTurnRadius, roundPath, sceneSolids, steadyTurn, sweep, sweptHits, sweptPath, translateElement, validateSchema, vehicleFrom,
+  reverseSide, reverseTurnRadius, roundPath, sceneSolids, steadyTurn, sweep, sweptEnd, sweptHits, sweptLegs, sweptPath, translateElement, validateSchema, vehicleFrom,
 } from './index';
 
 const lib = loadLibrary('components');
@@ -185,5 +185,45 @@ describe('reversing', () => {
     expect(sweptHits(l, p).map((h) => h.what)).toEqual(['Warehouse']);
     translateElement(l, p, [1000, 0]);
     expect(p.reversePoints).toEqual([[31000, -25000], [31000, 400]]);
+  });
+});
+
+describe('more than one leg', () => {
+  it('drives a shunt: reverse, forwards to straighten up, then back again, each leg from where the last stopped', () => {
+    const r = sweep([[0, -35000], [60000, -35000]], eu, {
+      reversePoints: [[30000, -35000], [30000, -5000]],
+      legs: [{ direction: 'forward', points: [[30000, -30000]] }, { direction: 'reverse', points: [[30000, -100]] }],
+    });
+    expect(r.legs.map((l) => ('turn' in l ? 'reverse' : 'forward'))).toEqual(['reverse', 'forward', 'reverse']);
+    expect(r.reverses).toHaveLength(2);
+    expect(r.forwards).toHaveLength(1);
+    // r.reverse is the last reversing leg, the one that arrives.
+    expect(r.reverse).toBe(r.reverses[1]);
+    expect(r.reverse!.leg).toBe(3);
+    // Each leg starts further along than the last, and the poses run on without a jump.
+    expect(r.legs[0].fromMm).toBeLessThan(r.legs[1].fromMm);
+    expect(r.legs[1].fromMm).toBeLessThan(r.legs[2].fromMm);
+    for (let i = 1; i < r.poses.length; i++) expect(dist(r.poses[i].rear, r.poses[i - 1].rear)).toBeLessThan(600);
+    // Driving forwards again, the steering axle sets off from where the tractor stopped, in line with it.
+    const f = r.forwards[0];
+    expect(dist(f.path[0], r.poses.find((p) => p.s >= f.fromMm)!.front)).toBeLessThan(1);
+    expect(f.startSwingDeg).toBeLessThan(5);
+    const end = r.poses[r.poses.length - 1];
+    expect(end.reverse).toBe(true);
+    expect(dist(end.rear, [30000, -100])).toBeLessThan(1);
+    expect(end.rearHeading[1]).toBeLessThan(-0.999);
+  });
+
+  it('keeps the legs in the element: valid, outlined, moved with it, and ending where the last leg ends', () => {
+    const l = createLayout();
+    const p = addElement(l, {
+      type: 'swept_path', points: [[0, -25000], [60000, -25000]], reversePoints: [[30000, -25000], [30000, -12000]],
+      legs: [{ direction: 'forward', points: [[30000, -34000]] }],
+    }, lib) as SweptPath;
+    expect(validateSchema(l)).toEqual([]);
+    expect(sweptEnd(p)).toEqual([30000, -34000]);
+    expect(sweptLegs(p).map((x) => x.direction)).toEqual(['forward', 'reverse', 'forward']);
+    translateElement(l, p, [1000, 0]);
+    expect(p.legs).toEqual([{ direction: 'forward', points: [[31000, -34000]] }]);
   });
 });

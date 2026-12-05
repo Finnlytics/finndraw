@@ -62,8 +62,10 @@ Run one heavy command (install, build, test run) at a time.
 - **Kept in the browser.** The working copy and recent files go in IndexedDB through `keep.ts`,
   keyed by layout id and file name; localStorage keeps only preferences. Opening another site
   doesn't ask first when the current one is kept (`mayLeave` in `editor.ts`).
-- **Reversing is approximate.** Swept path reversing (`reversePoints`) follows the back of the
-  vehicle exactly and the tractor approximately. Anything that shows or reports it says so.
+- **Reversing is approximate.** Swept path reversing (`reversePoints` and reversing `legs`) follows
+  the back of the vehicle exactly and the tractor approximately. Anything that shows or reports it
+  says so. Read a path's legs through `sweptLegs` and its end through `sweptEnd`, not
+  `reversePoints` alone.
 - **Vehicles** for swept paths and the yard checks are components in `components/vehicles/`, each
   figure in `clearances` with its source and `confirmed` flag, as for every other component.
 - **Checks against standards** take their figures from `src/model/standards.ts`, each with its

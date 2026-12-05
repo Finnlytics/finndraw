@@ -27,7 +27,7 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
       ['Hover a point', 'Track it, so you can line up with it'],
       ['Alt', 'Hold to stop snapping'],
       ['Tab', 'Face the other way, or turn a quarter'],
-      ['R while drawing a swept path', 'Stop and reverse: click where the back of the vehicle backs to, onto a dock door'],
+      ['R while drawing a swept path', 'Stop and reverse: click where the back of the vehicle backs to, onto a dock door or into a trailer bay. R again stops and drives forwards again'],
       ['Esc', 'Cancel, then back to Select'],
     ],
   },

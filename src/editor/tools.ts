@@ -14,7 +14,7 @@ import { faceProbe, runDepth, runFootprint, runLength } from '@/model/racking';
 import type { CadUnderlay, Element, Layout, Point, RackingRun, Underlay } from '@/model/types';
 import { scaleUnderlay, straightenUnderlay, underlaySize } from '@/model/underlay';
 import { scaleCad, straightenCad } from '@/model/cad';
-import { sweptPath } from '@/model/swept';
+import { type Leg, sweptLegs, sweptPath } from '@/model/swept';
 import { parseLength } from '@/model/units';
 import { add, area, bounds, centroid, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
 import type { Editor } from './editor';
@@ -486,9 +486,12 @@ const rectPts = (a: Point, b: Point): Point[] => [a, [b[0], a[1]], b, [a[0], b[1
 
 class LineTool extends Tool {
   private pts: Point[] = [];
-  /** A swept path's reversing leg, once R has been pressed: points the back of the vehicle backs along. */
-  private rev: Point[] | null = null;
-  /** Adding a reversing leg to a swept path already drawn. */
+  /**
+   * A swept path's legs after driving forwards, once R has been pressed: reversing (points the back of the vehicle
+   * backs along), then forwards again, and so on. Null until then. The last is the one being drawn.
+   */
+  private legs: Leg[] | null = null;
+  /** Adding legs to a swept path already drawn. */
   private editing: string | null = null;
   private readonly baseHint: string;
 
@@ -505,43 +508,76 @@ class LineTool extends Tool {
     this.baseHint = this.hint;
   }
 
-  private static REVERSE_HINT = 'Reversing: click along where the back of the vehicle goes, ending at the outside face of a dock door, then Enter. R again goes back to driving forwards.';
+  private static REVERSE_HINT = 'Reversing: click along where the back of the vehicle goes, ending at the outside face of a dock door or in a trailer bay, then Enter. R stops here and drives forwards again.';
+  private static FORWARD_HINT = 'Forwards again: click along where the front of the vehicle goes, then Enter. R stops here and reverses again.';
 
-  /** Start a reversing leg from where the vehicle has driven to (R while drawing a swept path). */
+  /** The leg being drawn, once R has been pressed. */
+  private get leg(): Leg | null {
+    return this.legs?.[this.legs.length - 1] ?? null;
+  }
+
+  /**
+   * R while drawing a swept path: stop where the vehicle is and set off the other way. R on a leg with no points yet
+   * takes it back off, so R twice changes nothing.
+   */
   onLetter(k: string) {
     if (this.kind !== 'swept_path' || k !== 'r') return false;
-    if (this.rev) {
-      if (this.editing) return true;
-      this.rev = null;
-      this.hint = this.baseHint;
+    const leg = this.leg;
+    if (leg && !leg.points.length) {
+      if (this.editing && this.legs!.length <= this.editingFrom) return true;
+      this.legs!.pop();
+      if (!this.legs!.length) this.legs = null;
     } else if (this.pts.length < 2) {
       this.ed.flash('Click at least two points driving forwards first, then R where the vehicle stops');
       return true;
     } else {
-      this.rev = [];
-      this.hint = LineTool.REVERSE_HINT;
+      this.legs = [...(this.legs ?? []), { direction: leg?.direction === 'reverse' ? 'forward' : 'reverse', points: [] }];
     }
+    this.hint = this.leg ? (this.leg.direction === 'reverse' ? LineTool.REVERSE_HINT : LineTool.FORWARD_HINT) : this.baseHint;
     this.ed.setHint(this.hint);
     this.refresh();
     return true;
   }
 
-  /** Add (or redraw) the reversing leg of a swept path that's already drawn. */
-  reverseFrom(el: Element) {
+  /** Whether the leg being drawn reverses. */
+  drawingReverse() {
+    return this.leg?.direction === 'reverse';
+  }
+
+  /** How many legs the path being edited had already; R doesn't take those back off. */
+  private editingFrom = 0;
+
+  /** Add a leg to a swept path that's already drawn: reversing after forwards, forwards after reversing. */
+  legFrom(el: Element) {
     if (el.type !== 'swept_path') return;
     this.pts = [...el.points];
-    this.rev = [];
+    const had = sweptLegs(el).slice(1).map((l) => ({ direction: l.direction, points: [...l.points] }));
+    const last = had[had.length - 1]?.direction ?? 'forward';
+    this.legs = [...had, { direction: last === 'reverse' ? 'forward' : 'reverse', points: [] }];
+    this.editingFrom = this.legs.length;
     this.editing = el.id;
-    this.hint = LineTool.REVERSE_HINT;
+    this.hint = this.leg!.direction === 'reverse' ? LineTool.REVERSE_HINT : LineTool.FORWARD_HINT;
     this.ed.setHint(this.hint);
   }
 
-  /** Where the back of the vehicle is when it stops to reverse. */
-  private stopRear(): Point | null {
+  /** The swept path's fields for its legs after the first: the first reversing leg, then the rest. */
+  private legFields(legs: Leg[] | null): { reversePoints?: Point[]; legs?: Leg[] } {
+    const drawn = (legs ?? []).filter((l) => l.points.length);
+    if (!drawn.length) return {};
+    // The first leg after driving forwards is always reversing (R reverses first).
+    const [first, ...rest] = drawn;
+    return { reversePoints: first.points, ...(rest.length ? { legs: rest } : {}) };
+  }
+
+  /** Where the leg being drawn starts: the back of the vehicle to reverse, the front to drive on. */
+  private legStart(): Point | null {
+    const leg = this.leg;
+    if (!leg) return null;
+    if (leg.points.length) return leg.points[leg.points.length - 1];
     const ghost = buildElement(this.ed.layout, this.input(this.pts), this.ed.library);
     if (ghost.type !== 'swept_path') return null;
-    const r = sweptPath(ghost);
-    return r.poses[r.poses.length - 1]?.rear ?? null;
+    const end = sweptPath(ghost).poses.at(-1);
+    return (leg.direction === 'reverse' ? end?.rear : end?.front) ?? null;
   }
 
   private spiral() {
@@ -562,19 +598,21 @@ class LineTool extends Tool {
     if (this.kind === 'aisle') return { type: 'aisle', start: points[0], end: points[1], widthMm: o.aisleWidthMm, truckComponentId: o.truckComponentId || undefined };
     if (this.kind === 'kerb') return { type: 'kerb', componentId: 'yard.kerb.global', points };
     if (this.kind === 'swept_path') {
-      const back = this.rev?.length ? { reversePoints: this.rev } : {};
+      // The legs drawn so far, all but the one being drawn when it's empty.
+      const back = this.legFields(this.legs);
       const own = this.editing ? this.ed.element(this.editing) : undefined;
-      if (own?.type === 'swept_path') return { ...own, points, ...back } as ElementInput;
+      if (own?.type === 'swept_path') return { ...own, points, reversePoints: undefined, legs: undefined, ...back } as ElementInput;
       return { type: 'swept_path', points, vehicleComponentId: o.vehicleComponentId, ...back };
     }
     return { type: 'road', points, widthMm: o.roadWidthMm };
   }
 
   onDown(e: PtrEvt) {
-    if (this.rev) {
-      const from = this.rev[this.rev.length - 1] ?? this.stopRear();
-      const p = tidyPoint(this.snap(e, from).p);
-      if (!from || dist(from, p) >= 1) this.rev.push(p);
+    const leg = this.leg;
+    if (leg) {
+      const from = this.legStart();
+      const p = tidyPoint(this.snap(e, from ?? undefined).p);
+      if (!from || dist(from, p) >= 1) leg.points.push(p);
       this.refresh();
       return;
     }
@@ -612,7 +650,7 @@ class LineTool extends Tool {
 
   onEnter() {
     if (this.editing) {
-      if (this.rev?.length) this.ed.update(this.editing, { reversePoints: this.rev });
+      if (this.legs?.some((l) => l.points.length)) this.ed.update(this.editing, { reversePoints: undefined, legs: undefined, ...this.legFields(this.legs) });
       const id = this.editing;
       this.cancel();
       this.ed.setTool('select');
@@ -632,13 +670,16 @@ class LineTool extends Tool {
     if (this.spiral()) {
       o.ghosts.push(buildElement(this.ed.layout, this.input([s.p]), this.ed.library));
       this.drawSnap(o, s);
-    } else if (this.rev) {
-      const start = this.rev[this.rev.length - 1] ?? this.stopRear();
-      const rs = this.snap(e, start);
+    } else if (this.leg) {
+      const leg = this.leg;
+      const start = this.legStart();
+      const rs = this.snap(e, start ?? undefined);
       const ghost = buildElement(this.ed.layout, this.input(this.pts), this.ed.library);
-      o.ghosts.push({ ...ghost, reversePoints: [...this.rev, rs.p] } as Element);
+      const legs = this.legs!.map((l) => (l === leg ? { ...l, points: [...l.points, rs.p] } : l));
+      o.ghosts.push({ ...ghost, reversePoints: undefined, legs: undefined, ...this.legFields(legs) } as Element);
+      const what = leg.direction === 'reverse' ? 'Reversing' : 'Forwards';
       if (start) this.ed.setMeasure(dist(start, rs.p));
-      this.drawSnap(o, rs, start, start ? `Reversing · ${this.ed.fmt(dist(start, rs.p))}` : 'Reversing');
+      this.drawSnap(o, rs, start ?? undefined, start ? `${what} · ${this.ed.fmt(dist(start, rs.p))}` : what);
     } else if (from) {
       const pts = [...this.pts, s.p];
       o.ghosts.push(buildElement(this.ed.layout, this.input(this.multi() ? pts : [from, s.p]), this.ed.library));
@@ -652,11 +693,12 @@ class LineTool extends Tool {
 
   onVcb(text: string) {
     const v = this.parse(text);
-    if (this.rev) {
-      const from = this.rev[this.rev.length - 1] ?? this.stopRear();
+    const leg = this.leg;
+    if (leg) {
+      const from = this.legStart();
       const d = from && this.typedDir(from);
       if (v === null || !from || !d) return false;
-      this.rev.push(tidyPoint(add(from, scale(d, v))));
+      leg.points.push(tidyPoint(add(from, scale(d, v))));
       this.refresh();
       return true;
     }
@@ -670,21 +712,23 @@ class LineTool extends Tool {
 
   cancel() {
     this.pts = [];
-    this.rev = null;
+    this.legs = null;
     this.editing = null;
+    this.editingFrom = 0;
     this.hint = this.baseHint;
     if (this.ed.toolName === this.kind) this.ed.hint = this.hint;
     super.cancel();
   }
 }
 
-/** Start drawing the reversing leg of a swept path that's already drawn. */
+/** Start drawing another leg of a swept path that's already drawn: reversing after forwards, forwards after reversing. */
 export function startReverse(ed: Editor, id: string) {
   const el = ed.element(id);
   if (el?.type !== 'swept_path') return;
   ed.setTool('swept_path');
-  (ed.tool as LineTool).reverseFrom(el);
-  ed.flash('Click along where the back of the vehicle backs to, then Enter');
+  const tool = ed.tool as LineTool;
+  tool.legFrom(el);
+  ed.flash(tool.drawingReverse() ? 'Click along where the back of the vehicle backs to, then Enter' : 'Click along where the front of the vehicle goes, then Enter');
 }
 
 // --- Doors ---------------------------------------------------------------------

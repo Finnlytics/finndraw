@@ -179,11 +179,22 @@ checks look at it against the vehicles that use it.
   and whether it's a sight side reverse (the back swings to the driver's side, so they see it come
   round) or blind side, for the region's cabs: right-hand drive in the UK, left-hand drive in North
   America, the EU, Latin America and the Middle East.
-- **Reversing onto dock doors.** For each swept path with a reversing leg: the dock door it backs
-  onto (or how far it ends from the nearest), whether one back corner of the trailer stands further
-  out than the leveller's lip allows (8 in, from MHI's figures), whether it's further off the
-  door's centre than half the difference between the trailer's and the leveller's widths, whether
-  it stops further out than the lip reaches, and sight or blind side.
+- **More legs.** R again while reversing stops there and drives forwards (the steering axle on the
+  path again), and R again reverses once more, so a shunt (back, forward to straighten up, back
+  again) is one swept path; R on a leg with no points yet takes it back off. On a path already
+  drawn, "Add a forward leg" or "Add a reversing leg" carries on from where it ends, and "Remove
+  the last leg" takes one off. Each leg sets off from where the last stopped, the plan shows where
+  the vehicle stopped as a dashed outline, and every leg's corners and starting swing are checked:
+  a forward leg that sets off further round than the steering lock (the angle at the steering axle
+  on the vehicle's tightest turn) is flagged.
+- **Reversing onto dock doors and into trailer bays.** For each swept path whose last leg reverses:
+  the dock door it backs onto (or how far it ends from the nearest), whether one back corner of the
+  trailer stands further out than the leveller's lip allows (8 in, from MHI's figures), whether
+  it's further off the door's centre than half the difference between the trailer's and the
+  leveller's widths, whether it stops further out than the lip reaches, and sight or blind side.
+  A path that ends with the back of the vehicle in a trailer bay (or an HGV parking bay) backs into
+  that bay instead: it says which, and flags a trailer (or the whole vehicle, for bays with
+  tractors and HGV parking) left more than 100 mm outside the bay's lines.
 - **The apron in front of dock doors.** The clear depth straight out from each dock door, across
   its width, to the nearest obstacle or the site boundary, against the yard's design vehicle: its
   length plus room to manoeuvre. Trailer bays that start at the dock are where the trailers stand,
@@ -230,8 +241,8 @@ a racking, fire or dock specialist should still check the design.
 | Racking on a mezzanine | The run's full load over its footprint against the deck's rated load; runs off the edge of the deck; floor racking reaching into a deck above; uprights above the building | The deck's rating as entered | |
 | Temperature mapping grid and heights | A logger every 5 to 10 m; at floor, 1.2 m and 3.0 m up to a 3.6 m ceiling, a vertical array above | WHO TRS 992 Annex 5, Supplement 8 | Yes |
 | Temperature mapping results | Readings outside the zone's range, loggers with no readings, readings shorter than the planned study | The zone's range | |
-| Swept paths | Where the vehicle's body hits something, turns too tight, and jackknifing; reversing, a swing at the start | The vehicle profile | See the vehicles above; reversing is approximate |
-| Reversing onto dock doors | One back corner at most 8 in (203 mm) further out than the other; off centre at most half the trailer's width less the leveller's; stopping within 12 in (305 mm) of the wall | MHI Dock Planning 101: a 16 in lip projects 12 in past 4 in bumpers and must reach 4 in into the truck (ANSI MH30.1) | Yes, with FinnDraw's reading of the lip figures |
+| Swept paths | Where the vehicle's body hits something, turns too tight, and jackknifing; each reversing leg's swing at the start; each later forward leg setting off past the steering lock | The vehicle profile | See the vehicles above; reversing is approximate |
+| Reversing onto dock doors and into bays | One back corner at most 8 in (203 mm) further out than the other; off centre at most half the trailer's width less the leveller's; stopping within 12 in (305 mm) of the wall | MHI Dock Planning 101: a 16 in lip projects 12 in past 4 in bumpers and must reach 4 in into the truck (ANSI MH30.1) | Yes, with FinnDraw's reading of the lip figures |
 | Dock shelters and seals | Neighbouring shelters overlapping at the door centres; a seal under 20 in (508 mm) deep for an edge-of-dock leveller | Geometry; MHI Dock Seals and Shelters 101, read in a search summary | Seal depth no |
 | Apron in front of dock doors | Twice the vehicle plus 5 to 15 ft by door centres in North America; 25 m for a 16.5 m artic (its length plus 8.5 m) elsewhere | Rite-Hite quoting the ATA; ARMO's loading bay planning manual | Yes, with FinnDraw's reading of the 5 to 15 ft range |
 | Trailer bays | 12 ft wide and 74 ft long for tractor-trailers in North America; 3.5 by 17 m in Europe and the UK | FHWA Truck Parking Development Handbook; Thurrock Council's parking standards | Yes (one UK council's standard for Europe) |
@@ -342,8 +353,10 @@ The rules that matter:
   and each of its columns.
 - **The yard.** `kerb` (points, `widthMm`, `heightMm`, `closed` for an island) and `swept_path`
   (`points`, the path of the middle of the steering axle driving forwards, and a `vehicle`, with
-  optional `turnRadiusMm` and `clearanceMm`, and `reversePoints`, a reversing leg after it: the
-  path of the middle of the back of the vehicle from where it stopped). A vehicle profile has `vehicleType` (articulated or
+  optional `turnRadiusMm` and `clearanceMm`, `reversePoints`, a reversing leg after it: the
+  path of the middle of the back of the vehicle from where it stopped, and `legs`, more legs after
+  that, each `{ direction, points }` with `direction` forward or reverse, from where the last
+  stopped). A vehicle profile has `vehicleType` (articulated or
   rigid), `overallLengthMm`, `widthMm`, `frontOverhangMm`, `wheelbaseMm`, `rearOverhangMm`,
   `fifthWheelLeadMm`, `trailerLengthMm`, `trailerWidthMm`, `kingpinToFrontMm`, `kingpinToAxleMm`
   and `minTurningRadiusMm`. `site.designVehicle` is the yard's largest vehicle, and a
@@ -485,7 +498,7 @@ The tools:
 | `add_zone`, `add_racking_run`, `add_aisle` | Storage: zones with FinnWMS's rules, racking (on the floor or a mezzanine) and aisles with their truck |
 | `add_mezzanine`, `add_conveyor`, `add_equipment`, `add_area` | Decks with their load rating and stairs, conveyors and spirals, packing benches, chargers and tanks, and floor that isn't stock |
 | `add_yard_element` | Gates, parking, trailer bays, marshalling lanes, roads and kerbs |
-| `check_swept_path`, `yard_report` | Drive a vehicle along a path, forwards and then optionally reversing onto a dock (`reversePoints`), and say what it hits and how it arrives (and save it as a swept path); the apron in front of each dock door and the yard checks |
+| `check_swept_path`, `yard_report` | Drive a vehicle along a path, forwards and then optionally reversing onto a dock or into a trailer bay (`reversePoints`, and more legs in `legs`), and say what it hits and how it arrives (and save it as a swept path); the apron in front of each dock door and the yard checks |
 | `add_element`, `update_element`, `remove_element` | Anything else as raw JSON, changes and removals |
 | `list_elements`, `get_element` | What's in a layout (a picture's data and long readings are left out of replies) |
 | `validate`, `describe_checks` | The problems found, what each check looked at, and each figure's source and whether it's confirmed |
@@ -551,8 +564,7 @@ Not built yet, in no particular order:
 - Sortation and pick-to-light from the research backlog, and makers' figures for the planning values
   (shelters in Europe, restraints, carton flow, shuttle and mobile racking).
 - Reversing with the tractor's steering worked out over time (a controller driving the model
-  backwards), so the steering can be checked; and more than one reversing leg, or forwards again
-  after reversing.
+  backwards), so the steering can be checked.
 - FinnWMS showing dock shelters and restraints (they're in the export since this round; FinnWMS
   ignores them for now).
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
@@ -569,7 +581,7 @@ Not built yet, in no particular order:
 - Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the
   makers' tables, and truck profiles from real data sheets.
 - The point loads of racking on a mezzanine deck.
-- Steering speed in swept paths, and reversing into a trailer bay (the checks look for dock doors).
+- Steering speed in swept paths.
 - The plan doesn't reframe when switching between Plan, Split and 3D.
 
 ## Licence

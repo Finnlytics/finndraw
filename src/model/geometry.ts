@@ -1,6 +1,7 @@
 import { runFootprint } from './racking';
 import { underlayCorners } from './underlay';
 import { cadCorners } from './cad';
+import { sweptLegs } from './swept';
 import type { Building, Column, ColumnGrid, Door, Element, Layout, Point, RackingRun, Side, Wall } from './types';
 import {
   add, closestOnSegment, dist, edges, len, norm, perp, pointInPolygon, rectCorners, rotate, scale, signedArea, sub,
@@ -117,7 +118,11 @@ export function outlines(layout: Layout, el: Element): Point[][] {
     case 'aisle': return stripQuads([el.start, el.end], el.widthMm);
     case 'road': return stripQuads(el.points, el.widthMm);
     case 'kerb': return el.closed && el.points.length > 2 ? [el.points] : stripQuads(el.points, Math.max(el.widthMm, 1));
-    case 'swept_path': return [...stripQuads(el.points, 1000), ...(el.reversePoints ? stripQuads([el.points[el.points.length - 1], ...el.reversePoints], 1000) : [])];
+    case 'swept_path': {
+      // Each leg from the last point drawn: close enough to pick the path by, as the legs start where the vehicle stopped.
+      const legs = sweptLegs(el);
+      return legs.flatMap((l, i) => stripQuads(i === 0 ? l.points : [legs[i - 1].points[legs[i - 1].points.length - 1], ...l.points], 1000));
+    }
     case 'mezzanine': return [rectCorners(el.position, el.rotationDeg, 0, 0, el.widthMm, el.depthMm), ...mezzanineStairs(el).map((st) => st.footprint)];
     case 'conveyor': return el.conveyorType === 'spiral' ? [circlePoly(el.points[0], (el.diameterMm ?? 2000) / 2)] : stripQuads(el.points, el.widthMm);
     case 'equipment': return [rectCorners(el.position, el.rotationDeg, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
@@ -174,7 +179,7 @@ export function cornerPoints(layout: Layout, el: Element): Point[] {
     case 'aisle': return [el.start, el.end];
     case 'road': return el.points;
     case 'kerb': return el.points;
-    case 'swept_path': return [...el.points, ...(el.reversePoints ?? [])];
+    case 'swept_path': return sweptLegs(el).flatMap((l) => l.points);
     case 'mapping_study': return uniquePoints(el.loggers.map((l) => l.position));
     case 'underlay': return [];
     case 'cad_underlay': return [];
@@ -218,7 +223,11 @@ export function translateElement(layout: Layout, el: Element, d: Point): void {
     case 'zone': el.polygon = el.polygon.map(mv); break;
     case 'road': el.points = el.points.map(mv); break;
     case 'kerb': el.points = el.points.map(mv); break;
-    case 'swept_path': el.points = el.points.map(mv); if (el.reversePoints) el.reversePoints = el.reversePoints.map(mv); break;
+    case 'swept_path':
+      el.points = el.points.map(mv);
+      if (el.reversePoints) el.reversePoints = el.reversePoints.map(mv);
+      if (el.legs) el.legs = el.legs.map((l) => ({ ...l, points: l.points.map(mv) }));
+      break;
     case 'mapping_study': el.loggers = el.loggers.map((l) => ({ ...l, position: mv(l.position) })); break;
     case 'area': el.polygon = el.polygon.map(mv); break;
     case 'conveyor': el.points = el.points.map(mv); break;

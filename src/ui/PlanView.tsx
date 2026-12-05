@@ -4,7 +4,7 @@ import { heatGrid, heatPoints, heatScale } from '@/model/results';
 import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
 import { cadCorners } from '@/model/cad';
-import { sweptPath } from '@/model/swept';
+import { sweptLegs, sweptPath } from '@/model/swept';
 import { sweptHits } from '@/model/yard';
 import { loggerPositions } from '@/model/mapping';
 import { UPRIGHT_MM, rackRows, runLength, throughLanes } from '@/model/racking';
@@ -269,7 +269,9 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
       const r = sweptPath(el);
       const bodies: Point[][] = r.poses.flatMap((p) => (p.trailer ? [p.tractor, p.trailer] : [p.tractor]));
       const last = r.poses[r.poses.length - 1];
-      const stop = r.reverse ? [...r.poses].reverse().find((p) => !p.reverse) : undefined;
+      // Where the vehicle stopped to change direction: the last pose of each leg but the last.
+      const stops = r.poses.filter((p, i) => i + 1 < r.poses.length && !!p.reverse !== !!r.poses[i + 1].reverse);
+      const legs = sweptLegs(el);
       const hits = ghost ? [] : sweptHits(layout, el);
       const line = (p: Point[]) => `M${p.map((q) => `${q[0]} ${q[1]}`).join(' L')}`;
       return (
@@ -279,14 +281,16 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
           {r.tracks.map((t, i) => <path key={i} d={line(t)} className="fill-none stroke-swept/70" strokeWidth={1} {...NS} />)}
           <path d={line(r.path)} className={cn('fill-none', edge ?? 'stroke-swept')} strokeWidth={sel || hov ? 2.5 : 1.5} {...NS} />
           <path d={line(el.points)} className="fill-none stroke-swept/50" strokeWidth={1} strokeDasharray="6 4" {...NS} />
-          {r.reverse && stop && (
-            <>
-              {/* Reversing: the back of the vehicle's line, and where it stopped to reverse. */}
-              <path d={line(r.reverse.path)} className={cn('fill-none', edge ?? 'stroke-swept')} strokeWidth={sel || hov ? 2.5 : 1.5} strokeDasharray="14 5 3 5" {...NS} />
-              <path d={line([el.points[el.points.length - 1], ...(el.reversePoints ?? [])])} className="fill-none stroke-swept/40" strokeWidth={1} strokeDasharray="2 4" {...NS} />
-              <path d={pathOf(stop.trailer ? [stop.tractor, stop.trailer] : [stop.tractor])} className="fill-none stroke-swept/70" strokeWidth={1} strokeDasharray="4 3" {...NS} />
-            </>
-          )}
+          {/* Later legs: reversing, the back of the vehicle's line dash-dot; forwards again, the steering axle's. */}
+          {r.legs.map((leg, i) => (
+            <path key={i} d={line(leg.path)} className={cn('fill-none', edge ?? 'stroke-swept')} strokeWidth={sel || hov ? 2.5 : 1.5} strokeDasharray={'turn' in leg ? '14 5 3 5' : undefined} {...NS} />
+          ))}
+          {legs.slice(1).map((leg, i) => (
+            <path key={i} d={line([legs[i].points[legs[i].points.length - 1], ...leg.points])} className="fill-none stroke-swept/40" strokeWidth={1} strokeDasharray="2 4" {...NS} />
+          ))}
+          {stops.map((stop, i) => (
+            <path key={i} d={pathOf(stop.trailer ? [stop.tractor, stop.trailer] : [stop.tractor])} className="fill-none stroke-swept/70" strokeWidth={1} strokeDasharray="4 3" {...NS} />
+          ))}
           {last && <path d={pathOf(last.trailer ? [last.tractor, last.trailer] : [last.tractor])} className="fill-swept/30 stroke-swept" strokeWidth={1.5} {...NS} />}
           {hits.map((h, i) => (
             <path key={i} d={pathOf([h.part === 'trailer' ? h.pose.trailer! : h.pose.tractor])} className="fill-destructive/25 stroke-destructive" strokeWidth={1.5} {...NS} />

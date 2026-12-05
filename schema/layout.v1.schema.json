@@ -2541,6 +2541,32 @@
             "$ref": "#/$defs/point"
           },
           "minItems": 1
+        },
+        "legs": {
+          "description": "Legs after reversePoints, in order, each from where the last stopped: forward (the path of the middle of the steering axle) or reverse (the path of the middle of the back of the vehicle). A shunt forward and back again, say.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "direction",
+              "points"
+            ],
+            "properties": {
+              "direction": {
+                "enum": [
+                  "forward",
+                  "reverse"
+                ]
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/point"
+                },
+                "minItems": 1
+              }
+            }
+          }
         }
       }
     },
