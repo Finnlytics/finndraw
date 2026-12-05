@@ -67,7 +67,8 @@ Run one heavy command (install, build, test run) at a time.
 - **Styling** follows the logistics frontend's design system: Tailwind with the semantic tokens in
   `src/styles.css`, shadcn primitives, lucide icons. Never hardcode a colour; drawing colours are
   `--fd-*` tokens defined for both themes, read by the plan through Tailwind classes and by the 3D
-  view at runtime (`token()` in `scene3d.ts`). Inline styles only for computed positions.
+  view at runtime (`token()` in `scene3d.ts`). Inline styles only for computed positions, and for
+  the heat map's cells, which mix the `--fd-heat-*` tokens with `color-mix`.
 - **Code from Roughcut** keeps its notice: a header comment on each file and an entry in
   `THIRD_PARTY_NOTICES.md`.
 - **Dependencies** are pinned to exact versions (`.npmrc` has `save-exact`), at least two weeks old
