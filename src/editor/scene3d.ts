@@ -40,6 +40,20 @@ const OPACITY: Partial<Record<string, number>> = { wall: 0.5, aisle: 0.35 };
 
 const v3 = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
 
+/**
+ * Moving things in the 3D view. The view finds the point under the cursor on a level plane at the
+ * height where the element was grabbed, and says how many screen pixels a millimetre is there, so
+ * snapping can use the same pixel tolerances as the plan.
+ */
+export interface DragHooks {
+  /** Whether pressing on this element and dragging moves it (rather than orbiting). */
+  canDrag(id: string): boolean;
+  start(id: string, grab: V3, pxPerMm: number): void;
+  /** Returns the snapped point, to mark in the view, or null. */
+  move(p: V3, pxPerMm: number, alt: boolean): V3 | null;
+  end(): void;
+}
+
 export class Scene3D {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -54,18 +68,22 @@ export class Scene3D {
   private unitBox = new THREE.BoxGeometry(1, 1, 1);
   width = 1;
   height = 1;
-  private drag: { mode: 'orbit' | 'pan'; x: number; y: number; moved: boolean } | null = null;
+  private drag: { mode: 'orbit' | 'pan' | 'move'; x: number; y: number; moved: boolean; id?: string; grab?: V3 } | null = null;
+  private marker: THREE.Mesh;
   private raf = 0;
   private resizeObs: ResizeObserver;
 
-  constructor(private host: HTMLElement, private onPick: (id: string | null, shift: boolean) => void) {
+  constructor(private host: HTMLElement, private onPick: (id: string | null, shift: boolean) => void, private hooks?: DragHooks) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.className = 'block h-full w-full outline-none';
     this.camera.up.set(0, 0, 1);
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial());
-    this.scene.add(this.hemi, this.light, this.light.target, this.ground, this.content);
+    this.marker = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.9 }));
+    this.marker.renderOrder = 10;
+    this.marker.visible = false;
+    this.scene.add(this.hemi, this.light, this.light.target, this.ground, this.content, this.marker);
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(host);
     this.bindInput();
@@ -92,6 +110,7 @@ export class Scene3D {
 
   applyTheme() {
     this.renderer.setClearColor(token('--fd-canvas'));
+    (this.marker.material as THREE.MeshBasicMaterial).color = token('--fd-select');
     (this.ground.material as THREE.MeshLambertMaterial).color = token('--fd-ground');
   }
 
@@ -224,11 +243,27 @@ export class Scene3D {
     return id ? { id, point: [hit.point.x, hit.point.y, hit.point.z] } : null;
   }
 
-  private groundAt(x: number, y: number): V3 | null {
+  private groundAt(x: number, y: number, z = 0): V3 | null {
     const rc = new THREE.Raycaster();
     rc.setFromCamera(this.ndc(x, y), this.camera);
     const p = new THREE.Vector3();
-    return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), p) ? [p.x, p.y, p.z] : null;
+    return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p) ? [p.x, p.y, p.z] : null;
+  }
+
+  /** Screen pixels per millimetre at a point, for snapping tolerances. */
+  pxPerMm(p: V3): number {
+    const d = this.camera.position.distanceTo(v3(p));
+    return this.height / (2 * Math.max(d, 1) * Math.tan((this.camera.fov * Math.PI) / 360));
+  }
+
+  /** Show a small mark at a point (where a drag has snapped to), or hide it. */
+  setMarker(p: V3 | null) {
+    this.marker.visible = !!p;
+    if (p) {
+      this.marker.position.set(p[0], p[1], p[2]);
+      this.marker.scale.setScalar(5 / this.pxPerMm(p));
+    }
+    this.render();
   }
 
   private axes() {
@@ -264,6 +299,12 @@ export class Scene3D {
       el.focus();
       const pan = e.button === 1 || e.button === 2 || e.shiftKey;
       this.drag = { mode: pan ? 'pan' : 'orbit', x: e.clientX, y: e.clientY, moved: false };
+      // Pressing on a selected element and dragging moves it.
+      if (!pan && e.button === 0 && this.hooks) {
+        const { x, y } = xy(e);
+        const hit = this.pick(x, y);
+        if (hit && this.hooks.canDrag(hit.id)) this.drag = { ...this.drag, mode: 'move', id: hit.id, grab: hit.point };
+      }
       el.setPointerCapture(e.pointerId);
     });
     el.addEventListener('pointermove', (e) => {
@@ -271,6 +312,14 @@ export class Scene3D {
       if (!d) return;
       const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
       if (!d.moved && Math.hypot(dx, dy) < 4) return;
+      if (d.mode === 'move' && this.hooks && d.grab) {
+        if (!d.moved) this.hooks.start(d.id!, d.grab, this.pxPerMm(d.grab));
+        d.moved = true;
+        const { x, y } = xy(e);
+        const p = this.groundAt(x, y, d.grab[2]);
+        if (p) this.setMarker(this.hooks.move(p, this.pxPerMm(p), e.altKey));
+        return;
+      }
       d.moved = true;
       d.x = e.clientX;
       d.y = e.clientY;
@@ -285,6 +334,11 @@ export class Scene3D {
       const d = this.drag;
       this.drag = null;
       el.releasePointerCapture(e.pointerId);
+      if (d?.mode === 'move' && d.moved) {
+        this.hooks?.end();
+        this.setMarker(null);
+        return;
+      }
       if (d && !d.moved && e.button === 0) {
         const { x, y } = xy(e);
         this.onPick(this.pick(x, y)?.id ?? null, e.shiftKey);

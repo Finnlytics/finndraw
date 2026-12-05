@@ -7,18 +7,18 @@
  */
 import { type ComponentLibrary } from '@/model/components';
 import { deriveWms } from '@/model/derive';
-import { elementPoints, findElement, translateElement } from '@/model/geometry';
+import { cornerPoints, elementPoints, findElement, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
 import type { Element, Layout, MappingStudy, Point } from '@/model/types';
 import { type Units, formatLength } from '@/model/units';
 import type { CheckSummary } from '@/model/checks';
 import { type Issue, checkLayout, validateSchema } from '@/model/validate';
-import { bounds } from '@/model/vec2';
+import { bounds, dist } from '@/model/vec2';
 import { newInference } from './inference';
 import { LIBRARY } from './library';
 import { type SnapTargets, snapTargets } from './snap';
-import { type Overlay, type Tool, type ToolName, emptyOverlay, makeTool } from './tools';
+import { MoveDrag, type Overlay, type Tool, type ToolName, emptyOverlay, makeTool } from './tools';
 
 const AUTOSAVE_KEY = 'finndraw:autosave';
 const PREFS_KEY = 'finndraw:prefs';
@@ -102,6 +102,8 @@ export class Editor {
   plan = { center: [20000, 15000] as Point, zoom: 0.02, width: 800, height: 600 };
   /** Asks the 3D view to frame the layout. */
   frame3d = 0;
+  /** A move being dragged in the 3D view. */
+  drag3d: MoveDrag | null = null;
 
   fileName = 'untitled.finndraw.json';
   private handle: FileHandle | null = null;
@@ -433,6 +435,29 @@ export class Editor {
     });
   }
 
+  /**
+   * Start moving the selection from the 3D view. The grab point snaps to the nearest corner of the
+   * selection within 12 pixels, so a corner can be dragged onto the same targets as in the plan.
+   */
+  startMove3d(grab: Point, pxPerMm: number) {
+    let at = grab;
+    let best = 12 / pxPerMm;
+    for (const id of this.selection) {
+      const el = this.element(id);
+      if (!el) continue;
+      for (const c of cornerPoints(this.layout, el)) {
+        const d = dist(c, grab);
+        if (d < best) { best = d; at = c; }
+      }
+    }
+    this.drag3d = new MoveDrag(this, this.selection.slice(), at);
+  }
+
+  endMove3d() {
+    this.drag3d?.end();
+    this.drag3d = null;
+  }
+
   // --- view ----------------------------------------------------------------
 
   /** Frame everything (or the selection) in both views. */
@@ -651,6 +676,11 @@ export class Editor {
       return;
     }
 
+    if (e.key === 'Escape' && this.drag3d) {
+      this.drag3d.cancel();
+      this.drag3d = null;
+      return;
+    }
     if (e.key === 'Escape') {
       this.inf = newInference();
       this.axisLock = null;

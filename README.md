@@ -35,7 +35,10 @@ a pick area with shelving and a yard.
 
 - **Plan and 3D.** Draw in the plan; look at the result in 3D beside it, or switch to one view at
   the top. In the plan, scroll or two-finger drag to pan, pinch or use the mouse wheel to zoom, and
-  drag with the right or middle button to pan. In 3D, drag to orbit, Shift or right drag to pan.
+  drag with the right or middle button to pan. In 3D, drag to orbit, Shift or right drag to pan,
+  click to select, and drag a selected element to move it. A move in 3D snaps as it does in the plan
+  (the grabbed corner goes to corners, edges, axes and aisle guides; Alt stops it; Esc cancels), and
+  the plan beside it shows the guides. Reshaping outlines and placing new things stay in the plan.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
   R racking, A aisle, and O, G, P, T and M for roads, gates, parking, trailer bays and marshalling
   lanes. V or Space selects.
@@ -232,7 +235,7 @@ Not built yet, in no particular order:
 
 - Drawing glTF models from components in the 3D view.
 - Mezzanines, conveyors, cold room panels and other objects from the research backlog.
-- Editing in the 3D view (it selects; editing is in the plan).
+- Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - FinnWMS's import of the layout (that's FinnWMS's side).
 
 ## Licence

@@ -46,3 +46,45 @@ describe('plan snapping', () => {
     expect(s.p).toEqual([10000, 25000]);
   });
 });
+
+describe('moving by dragging (plan and 3D)', async () => {
+  const { MoveDrag } = await import('./tools');
+  /** Just enough of the editor for MoveDrag. */
+  function fakeEditor() {
+    const layout = site();
+    const steps: string[] = [];
+    const ed = {
+      layout, library, inf: newInference(), axisLock: null, noSnap: false, overlay: null as unknown, measure: '',
+      element: (id: string) => layout.elements.find((e) => e.id === id),
+      targets: (ex?: Set<string>) => snapTargets(layout, library, ex),
+      begin: () => steps.push('begin'), live: () => steps.push('live'), end: () => steps.push('end'), abandon: () => steps.push('abandon'),
+      emit: () => {}, setMeasure: () => {}, fmt: (v: number) => `${v}`,
+    };
+    return { ed, steps, layout };
+  }
+
+  it('moves the selection, snapping the grabbed corner, with zoom from the caller', () => {
+    const { ed, steps, layout } = fakeEditor();
+    const run = layout.elements[1] as { id: string; position: [number, number] };
+    const drag = new MoveDrag(ed as never, [run.id], run.position);
+    // 3 mm from the building's corner at a zoom where 10 px is 500 mm: snaps onto it.
+    const now = () => (ed.element(run.id) as { position: [number, number] }).position;
+    const s = drag.to([3, 3], 0.02, false);
+    expect(s.kind).toBe('endpoint');
+    expect(now()).toEqual([0, 0]);
+    // With Alt held it doesn't snap to points, only to the grid.
+    expect(drag.to([1003, 2003], 0.02, true).kind).not.toBe('endpoint');
+    expect(now()).toEqual([1000, 2000]);
+    drag.end();
+    expect(steps.filter((x) => x !== 'live')).toEqual(['begin', 'end']);
+  });
+
+  it('puts things back when cancelled', () => {
+    const { ed, steps, layout } = fakeEditor();
+    const run = layout.elements[1] as { id: string; position: [number, number] };
+    const drag = new MoveDrag(ed as never, [run.id], run.position);
+    drag.to([5000, 5000], 0.02, true);
+    drag.cancel();
+    expect(steps.at(-1)).toBe('abandon');
+  });
+});

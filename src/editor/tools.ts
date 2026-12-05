@@ -44,6 +44,78 @@ export interface Overlay {
 
 export const emptyOverlay = (): Overlay => ({ lines: [], polys: [], markers: [], ghosts: [], tip: null, box: null });
 
+/** Snap a plan point; zoom is screen pixels per millimetre where the point is (it differs in 3D). */
+export function snapPoint(ed: Editor, p: Point, zoom: number, alt: boolean, from?: Point | null, exclude?: Set<string>): Snap {
+  return infer(
+    { layout: ed.layout, library: ed.library, zoom, inf: ed.inf, lock: ed.axisLock, exclude, enabled: !ed.noSnap && !alt },
+    ed.targets(exclude),
+    p,
+    from,
+  );
+}
+
+/** Draw the snap marker, the rubber band from `from`, inference lines and the tooltip into an overlay. */
+export function drawSnap(ed: Editor, o: Overlay, s: Snap, from?: Point | null, extra = '') {
+  if (from) o.lines.push({ a: from, b: s.p, tone: snapColour(s) });
+  for (const t of ed.inf.tracked) o.markers.push({ p: t, kind: 'track' });
+  if (s.ref) o.lines.push({ a: s.ref, b: s.p, tone: s.axis === 0 ? 'x' : s.axis === 1 ? 'y' : 'track', dashed: true });
+  if (s.dir && ed.inf.refEdge) o.lines.push({ a: ed.inf.refEdge.a, b: ed.inf.refEdge.b, tone: 'inference' });
+  if (s.kind === 'guide' && s.seg) o.lines.push({ a: s.seg[0], b: s.seg[1], tone: 'guide', dashed: true });
+  if (!['axis', 'grid', 'free', 'parallel', 'perp', 'track'].includes(s.kind)) o.markers.push({ p: s.p, kind: s.kind });
+  const locked = ed.axisLock ? ' (locked)' : '';
+  const label = s.ref ? 'From point' : s.kind === 'axis' ? `On ${s.axis === 0 ? 'red (x)' : 'green (y)'} axis${locked}` : SNAP_LABEL[s.kind] + (s.dir ? locked : '');
+  const text = [label, extra].filter(Boolean).join(' · ');
+  o.tip = text ? { text, p: s.p } : null;
+}
+
+/**
+ * Moving a set of elements by dragging, with snapping: used by the select tool in the plan and by
+ * the 3D view. The first move starts an undo step; end() keeps the move and cancel() undoes it.
+ */
+export class MoveDrag {
+  private orig: string;
+  started = false;
+
+  constructor(private ed: Editor, readonly ids: string[], readonly grab: Point) {
+    this.orig = JSON.stringify(ids.map((id) => ed.element(id)));
+  }
+
+  /** Move so the grabbed point goes to p (snapped). zoom is pixels per millimetre at p. */
+  to(p: Point, zoom: number, alt: boolean): Snap {
+    const ed = this.ed;
+    if (!this.started) {
+      ed.begin();
+      this.started = true;
+    }
+    const s = snapPoint(ed, p, zoom, alt, this.grab, new Set(this.ids));
+    const delta = sub(s.p, this.grab);
+    const orig = JSON.parse(this.orig) as Element[];
+    ed.layout.elements = ed.layout.elements.map((el) => orig.find((x) => x.id === el.id) ?? el);
+    for (const id of this.ids) {
+      const el = ed.element(id);
+      if (el) translateElement(ed.layout, el, delta);
+    }
+    const o = emptyOverlay();
+    drawSnap(ed, o, s, this.grab, ed.fmt(len(delta)));
+    ed.setMeasure(len(delta));
+    ed.overlay = o;
+    ed.live();
+    return s;
+  }
+
+  end() {
+    if (this.started) this.ed.end();
+    this.ed.overlay = emptyOverlay();
+    this.ed.emit();
+  }
+
+  cancel() {
+    if (this.started) this.ed.abandon();
+    this.ed.overlay = emptyOverlay();
+    this.ed.emit();
+  }
+}
+
 export abstract class Tool {
   hint = '';
   vcbLabel = 'Length';
@@ -68,27 +140,12 @@ export abstract class Tool {
   refresh() { if (this.last) this.onMove(this.last); }
 
   protected snap(e: PtrEvt, from?: Point | null, exclude?: Set<string>): Snap {
-    const ed = this.ed;
-    return infer(
-      { layout: ed.layout, library: ed.library, zoom: ed.plan.zoom, inf: ed.inf, lock: ed.axisLock, exclude, enabled: !ed.noSnap && !e.alt },
-      ed.targets(exclude),
-      e.p,
-      from,
-    );
+    return snapPoint(this.ed, e.p, this.ed.plan.zoom, e.alt, from, exclude);
   }
 
   /** Draw the snap marker, the rubber band from `from`, inference lines and the tooltip. */
   protected drawSnap(o: Overlay, s: Snap, from?: Point | null, extra = '') {
-    if (from) o.lines.push({ a: from, b: s.p, tone: snapColour(s) });
-    for (const t of this.ed.inf.tracked) o.markers.push({ p: t, kind: 'track' });
-    if (s.ref) o.lines.push({ a: s.ref, b: s.p, tone: s.axis === 0 ? 'x' : s.axis === 1 ? 'y' : 'track', dashed: true });
-    if (s.dir && this.ed.inf.refEdge) o.lines.push({ a: this.ed.inf.refEdge.a, b: this.ed.inf.refEdge.b, tone: 'inference' });
-    if (s.kind === 'guide' && s.seg) o.lines.push({ a: s.seg[0], b: s.seg[1], tone: 'guide', dashed: true });
-    if (!['axis', 'grid', 'free', 'parallel', 'perp', 'track'].includes(s.kind)) o.markers.push({ p: s.p, kind: s.kind });
-    const locked = this.ed.axisLock ? ' (locked)' : '';
-    const label = s.ref ? 'From point' : s.kind === 'axis' ? `On ${s.axis === 0 ? 'red (x)' : 'green (y)'} axis${locked}` : SNAP_LABEL[s.kind] + (s.dir ? locked : '');
-    const text = [label, extra].filter(Boolean).join(' · ');
-    o.tip = text ? { text, p: s.p } : null;
+    drawSnap(this.ed, o, s, from, extra);
   }
 
   protected show(o: Overlay) {
@@ -158,7 +215,7 @@ export function vertices(el: Element): { p: Point; set: (q: Point) => void }[] {
 class SelectTool extends Tool {
   hint = 'Click to select, Shift to add. Drag to move; drag a corner to reshape. Q turns, Delete removes, arrows nudge.';
   private drag:
-    | { kind: 'move'; ids: string[]; orig: string; grab: Point; x: number; y: number; started: boolean }
+    | { kind: 'move'; move: MoveDrag; x: number; y: number; started: boolean }
     | { kind: 'vertex'; id: string; index: number; orig: string; from: Point | null; started: boolean; x: number; y: number }
     | { kind: 'box'; a: Point; x: number; y: number }
     | null = null;
@@ -194,8 +251,7 @@ class SelectTool extends Tool {
       const ids = this.ed.selection.slice();
       if (!ids.includes(hit.id)) return;
       const grab = this.snap(e, null, new Set(ids)).p;
-      const orig = JSON.stringify(ids.map((id) => this.ed.element(id)));
-      this.drag = { kind: 'move', ids, orig, grab, x: e.x, y: e.y, started: false };
+      this.drag = { kind: 'move', move: new MoveDrag(this.ed, ids, grab), x: e.x, y: e.y, started: false };
     } else {
       if (!e.shift) this.ed.select(null);
       this.drag = { kind: 'box', a: e.p, x: e.x, y: e.y };
@@ -219,28 +275,20 @@ class SelectTool extends Tool {
       return;
     }
     if (!d.started && !moved) return;
+    if (d.kind === 'move') {
+      d.started = true;
+      d.move.to(e.p, this.ed.plan.zoom, e.alt);
+      return;
+    }
     if (!d.started) {
       this.ed.begin();
       d.started = true;
     }
-    if (d.kind === 'move') {
-      const s = this.snap(e, d.grab, new Set(d.ids));
-      const delta = sub(s.p, d.grab);
-      const orig = JSON.parse(d.orig) as Element[];
-      this.ed.layout.elements = this.ed.layout.elements.map((el) => orig.find((x) => x.id === el.id) ?? el);
-      for (const id of d.ids) {
-        const el = this.ed.element(id);
-        if (el) translateElement(this.ed.layout, el, delta);
-      }
-      this.drawSnap(o, s, d.grab, this.ed.fmt(len(delta)));
-      this.ed.setMeasure(len(delta));
-    } else {
-      const s = this.snap(e, d.from, new Set([d.id]));
-      const orig = JSON.parse(d.orig) as Element;
-      this.ed.layout.elements = this.ed.layout.elements.map((el) => (el.id === d.id ? orig : el));
-      vertices(orig)[d.index].set(tidyPoint(s.p));
-      this.drawSnap(o, s, d.from, d.from ? this.ed.fmt(dist(d.from, s.p)) : '');
-    }
+    const s = this.snap(e, d.from, new Set([d.id]));
+    const orig = JSON.parse(d.orig) as Element;
+    this.ed.layout.elements = this.ed.layout.elements.map((el) => (el.id === d.id ? orig : el));
+    vertices(orig)[d.index].set(tidyPoint(s.p));
+    this.drawSnap(o, s, d.from, d.from ? this.ed.fmt(dist(d.from, s.p)) : '');
     this.ed.overlay = o;
     this.ed.live();
   }
@@ -264,14 +312,16 @@ class SelectTool extends Tool {
       this.show(emptyOverlay());
       return;
     }
-    if (d.started) this.ed.end();
+    if (d.kind === 'move') d.move.end();
+    else if (d.started) this.ed.end();
     this.show(emptyOverlay());
   }
 
   cancel() {
     const d = this.drag;
     this.drag = null;
-    if (d && d.kind !== 'box' && d.started) this.ed.abandon();
+    if (d?.kind === 'move') d.move.cancel();
+    else if (d && d.kind !== 'box' && d.started) this.ed.abandon();
     super.cancel();
   }
 }
