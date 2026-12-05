@@ -4,7 +4,7 @@
  * pattern (a hint, a measurements box label, typed values on Enter) follows Roughcut's tools.
  */
 import { findComponent } from '@/model/components';
-import { RACKING_PRESETS, ZONE_LABELS } from '@/model/defaults';
+import { ZONE_LABELS, rackingPreset } from '@/model/defaults';
 import {
   buildingEdge, clampDoorOffset, doorPlace, hitElement, mezzanineAt, nearestBuildingEdge, nearestWall, ofType, outlines, translateElement, uniquePoints,
   wallEdge,
@@ -783,7 +783,7 @@ class RunTool extends Tool {
 
   private unit(): number {
     const d = this.comp()?.defaults ?? {};
-    if (this.kind === 'racking') return (d.bayWidthMm as number) ?? RACKING_PRESETS[(d.rackingType as RackingRun['rackingType']) ?? 'selective_pallet'].bayWidthMm;
+    if (this.kind === 'racking') return (d.bayWidthMm as number) ?? rackingPreset((d.rackingType as string | undefined) ?? 'selective_pallet').bayWidthMm;
     if (this.kind === 'marshalling') return (d.laneWidthMm as number) ?? 1400;
     return (d.bayWidthMm as number) ?? 2400;
   }
@@ -884,7 +884,7 @@ class RunTool extends Tool {
 
 /** Link a new run to the aisles in front of (and behind) it, drawing them when there aren't any. */
 function linkAisles(ed: Editor, run: RackingRun) {
-  const width = findComponent(ed.library, run.componentId)?.aisleWidthMm ?? RACKING_PRESETS[run.rackingType].aisleWidthMm;
+  const width = findComponent(ed.library, run.componentId)?.aisleWidthMm ?? rackingPreset(run.rackingType).aisleWidthMm;
   const faces: ('front' | 'back')[] = run.configuration === 'back_to_back' ? ['front', 'back'] : ['front'];
   for (const face of faces) {
     const probe = faceProbe(run, face);

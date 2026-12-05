@@ -10,7 +10,7 @@
   "elementType": "racking_run",
   "aisleWidthMm": 3500,
   "defaults": {
-    "rackingType": "drive_in",
+    "rackingType": "drive_through",
     "bayWidthMm": 1500,
     "depthMm": 7400,
     "uprightHeightMm": 7000,

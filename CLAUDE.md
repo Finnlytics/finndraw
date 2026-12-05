@@ -52,10 +52,13 @@ Run one heavy command (install, build, test run) at a time.
   vocabulary (`WmsVocabulary.cs` and the wms migrations in the logistics repo). Keep them lined up.
 - **Component figures need a source.** Each clearance carries its source and a `confirmed` flag.
   Don't present an unconfirmed figure as a rule.
-- **Racking types are shared with FinnWMS.** FinnWMS's site view copies FinnDraw's drawing code and
-  looks racking presets up by `rackingType`, so a new racking type breaks its drawing until the
-  copy is updated. New kinds of racking are components using the existing types (carton flow as
-  shelving, shuttle as drive-in); add a type only together with a change to FinnWMS's copy.
+- **Racking types are shared with FinnWMS.** FinnWMS's site view copies FinnDraw's drawing code.
+  Since open_tms #217 the copy draws a racking type it doesn't know as the nearest one it does
+  (`rackingShape` and `RACKING_FALLBACKS` in `defaults.ts`, the same table in both) and an element
+  type it doesn't know as the generic shape its fields give, so a new type is additive within v1.
+  Give a new racking type its preset, label, geometry in `scene.ts`, bin test and a
+  `RACKING_FALLBACKS` entry, and look presets up with `rackingPreset`, never `RACKING_PRESETS[...]`
+  directly.
 - **Kept in the browser.** The working copy and recent files go in IndexedDB through `keep.ts`,
   keyed by layout id and file name; localStorage keeps only preferences. Opening another site
   doesn't ask first when the current one is kept (`mayLeave` in `editor.ts`).

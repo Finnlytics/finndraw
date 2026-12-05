@@ -57,6 +57,7 @@ docks.forEach((offset, i) => add({
   type: 'door', id: `dor_dock_${i + 1}`, componentId: 'door.dock.eu', buildingId: 'bld_main', edge: 0, offsetMm: offset,
   doorNumber: `D${String(i + 1).padStart(2, '0')}`,
   direction: i < 4 ? 'inbound' : 'outbound', opensOntoZoneId: i < 4 ? 'zon_receiving' : 'zon_dispatch',
+  shelterComponentId: 'shelter.fixed.eu', restraintComponentId: 'restraint.wheel.eu',
 }));
 add({ type: 'door', id: 'dor_shutter_e', componentId: 'door.roller-shutter.global', name: 'East roller shutter', buildingId: 'bld_main', edge: 1, offsetMm: 6000 });
 add({ type: 'door', id: 'dor_staff_w', componentId: 'door.personnel.global', name: 'Staff entrance', buildingId: 'bld_main', edge: 3, offsetMm: 42000 });

@@ -141,7 +141,27 @@
         "shelter": { "type": "boolean" },
         "widthMm": { "type": "number" },
         "heightMm": { "type": "number" },
-        "position": { "$ref": "#/$defs/point" }
+        "position": { "$ref": "#/$defs/point" },
+        "dockShelter": {
+          "type": "object",
+          "description": "The shelter or seal round the door, when the layout says what it is. Added within version 1: optional, and a reader may ignore it",
+          "required": ["shelterType", "projectionMm", "widthMm"],
+          "properties": {
+            "shelterType": { "type": "string", "description": "shelter, seal or inflatable. Open ended" },
+            "projectionMm": { "type": "number", "description": "How far it stands out from the wall's outside face" },
+            "widthMm": { "type": "number", "description": "Across the door" },
+            "componentId": { "type": "string", "description": "The library component it was made from" }
+          }
+        },
+        "restraint": {
+          "type": "object",
+          "description": "What holds the vehicle at the door, when it has something. Added within version 1: optional, and a reader may ignore it",
+          "required": ["restraintType"],
+          "properties": {
+            "restraintType": { "type": "string", "description": "rotating_hook, wheel_restraint or wheel_chock. Open ended" },
+            "componentId": { "type": "string", "description": "The library component it was made from" }
+          }
+        }
       }
     },
     "yardSlot": {

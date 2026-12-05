@@ -6,7 +6,7 @@
  * see THIRD_PARTY_NOTICES.md. The aisle guides and grid fallback are FinnDraw's own.
  */
 import { findComponent, type ComponentLibrary } from '@/model/components';
-import { RACKING_PRESETS } from '@/model/defaults';
+import { rackingPreset } from '@/model/defaults';
 import { cornerPoints, snapSegments } from '@/model/geometry';
 import { cadSegments, cadSnapPoints } from '@/model/cad';
 import { runDepth, runLength } from '@/model/racking';
@@ -78,7 +78,7 @@ export function aisleGuides(layout: Layout, library: ComponentLibrary, exclude?:
   const out: Guide[] = [];
   for (const el of layout.elements) {
     if (el.type !== 'racking_run' || exclude?.has(el.id)) continue;
-    const width = findComponent(library, el.componentId)?.aisleWidthMm ?? RACKING_PRESETS[el.rackingType].aisleWidthMm;
+    const width = findComponent(library, el.componentId)?.aisleWidthMm ?? rackingPreset(el.rackingType).aisleWidthMm;
     const d = rotate([1, 0], el.rotationDeg);
     const at = (y: number): Point => add(el.position, rotate([0, y], el.rotationDeg));
     out.push({ p: at(-width), d, label: `Aisle ${Math.round(width)} mm` });

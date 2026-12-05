@@ -3,14 +3,14 @@
   "id": "racking.shuttle.global",
   "family": "racking",
   "name": "Pallet shuttle racking",
-  "description": "Deep lanes worked by a battery shuttle that carries pallets along rails under the loads; trucks put a pallet at the lane mouth and don't drive in. Ten deep, one SKU per lane, first in first out or last in first out depending on how it's worked. Drawn with the drive-in type; planning values, not from a maker.",
+  "description": "Deep lanes worked by a battery shuttle that carries pallets along rails under the loads; trucks put a pallet at the lane mouth and don't drive in. Ten deep, one SKU per lane, first in first out or last in first out depending on how it's worked. Planning values, not from a maker.",
   "regions": [
     "global"
   ],
   "elementType": "racking_run",
   "aisleWidthMm": 3200,
   "defaults": {
-    "rackingType": "drive_in",
+    "rackingType": "pallet_shuttle",
     "bayWidthMm": 1450,
     "depthMm": 12400,
     "uprightHeightMm": 9000,

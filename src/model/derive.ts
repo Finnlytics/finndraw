@@ -1,9 +1,9 @@
 import { formatAddress } from './address';
-import { BASE_BIN_RULES, RACKING_PRESETS, zoneSettings } from './defaults';
+import { BASE_BIN_RULES, rackingPreset, zoneSettings } from './defaults';
 import { doorPlace, findElement, ofType, runBase, zoneAt } from './geometry';
-import { type Face, faceProbe, rackCells } from './racking';
+import { type Face, faceProbe, rackCells, throughLanes } from './racking';
 import type {
-  BinRules, BinType, Door, Layout, Leveller, Point, RackingRun, TemperatureRange, TemperatureZone, WmsZoneType,
+  BinRules, BinType, DockShelter, Door, Layout, Leveller, Point, RackingRun, TemperatureRange, TemperatureZone, VehicleRestraint, WmsZoneType,
 } from './types';
 import { add, area, centroid, deg, pointInPolygon, scale, tidy, tidyPoint } from './vec2';
 import { outlines } from './geometry';
@@ -102,6 +102,10 @@ export interface WmsDock {
   widthMm: number;
   heightMm: number;
   position: Point;
+  /** The shelter or seal, when the door says what it is. Added within wms-export v1, so a reader may not know it. */
+  dockShelter?: DockShelter;
+  /** What holds the vehicle at the door, when it has something. Added within wms-export v1. */
+  restraint?: VehicleRestraint;
 }
 
 export interface YardSlot {
@@ -150,14 +154,20 @@ function rowAisleCode(layout: Layout, run: RackingRun, face: Face, fallback: str
 
 /** Bins from one racking run, with addresses, rules and zones resolved. */
 export function runBins(layout: Layout, run: RackingRun, runIndex: number, warnings: string[]): WmsBin[] {
-  const preset = RACKING_PRESETS[run.rackingType];
+  const preset = rackingPreset(run.rackingType);
   const runZone = findElement(layout, run.zoneId, 'zone');
   const aisles = {
     front: rowAisleCode(layout, run, 'front', `R${runIndex + 1}`),
     back: rowAisleCode(layout, run, 'back', `R${runIndex + 1}B`),
   };
   if (!run.aisleId && !run.aisleCode && !aisles.front.aisleId) {
-    warnings.push(`${run.name ?? run.id}: no aisle in front of it, so its bins use the code ${aisles.front.code}`);
+    warnings.push(run.rackingType === 'mobile'
+      ? `${run.name ?? run.id}: mobile racking's aisle moves, so give the run an aisle code; its bins use the code ${aisles.front.code}`
+      : `${run.name ?? run.id}: no aisle in front of it, so its bins use the code ${aisles.front.code}`);
+  }
+  // Drive-through lanes are loaded from behind and picked from the front; the bins take the front aisle's code.
+  if (throughLanes(run) && run.configuration === 'single' && !rowAisle(layout, run, 'back')) {
+    warnings.push(`${run.name ?? run.id}: drive-through lanes are loaded from behind, but there's no aisle behind it`);
   }
   const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
   const base = runBase(layout, run);
@@ -413,10 +423,12 @@ export function deriveWms(layout: Layout): WmsExport {
       direction: door.direction ?? 'both',
       zoneId: b.zoneId,
       leveller: door.leveller ?? null,
-      shelter: !!door.shelter,
+      shelter: !!door.shelter || !!door.dockShelter,
       widthMm: door.widthMm,
       heightMm: door.heightMm,
       position: [b.position[0], b.position[1]],
+      ...(door.dockShelter && { dockShelter: { ...door.dockShelter } }),
+      ...(door.restraint && { restraint: { ...door.restraint } }),
     });
   }
 

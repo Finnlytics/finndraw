@@ -1,4 +1,4 @@
-import { RACKING_PRESETS } from './defaults';
+import { rackingPreset } from './defaults';
 import type { Point, RackingRun } from './types';
 import { rectCorners, toWorld } from './vec2';
 
@@ -20,7 +20,7 @@ export interface RackRow {
 export const runLength = (run: RackingRun) => run.bays * run.bayWidthMm;
 
 export const flueGap = (run: RackingRun) =>
-  run.configuration === 'back_to_back' ? (run.flueGapMm ?? RACKING_PRESETS[run.rackingType].flueGapMm) : 0;
+  run.configuration === 'back_to_back' ? (run.flueGapMm ?? rackingPreset(run.rackingType).flueGapMm) : 0;
 
 /** Full depth of the run, both rows and the flue gap for back-to-back. */
 export const runDepth = (run: RackingRun) =>
@@ -39,7 +39,26 @@ export function rackRows(run: RackingRun): RackRow[] {
 export const runFootprint = (run: RackingRun): Point[] =>
   rectCorners(run.position, run.rotationDeg, 0, 0, runLength(run), runDepth(run));
 
-export const deckThickness = (run: RackingRun) => (run.rackingType === 'shelving' ? SHELF_DECK_MM : BEAM_MM);
+/** Racking whose levels are decks (shelving, and carton flow's roller beds), not a pair of beams. */
+export const hasDecks = (run: Pick<RackingRun, 'rackingType'>) => run.rackingType === 'shelving' || run.rackingType === 'carton_flow';
+
+/**
+ * Deep lanes worked from the end: trucks drive into drive-in and drive-through lanes, and a shuttle runs along a
+ * shuttle lane. Each level is a pair of rails along the lane, not beams across the front.
+ */
+export const hasLanes = (run: Pick<RackingRun, 'rackingType'>) =>
+  run.rackingType === 'drive_in' || run.rackingType === 'drive_through' || run.rackingType === 'pallet_shuttle';
+
+/** Lanes open at both ends, loaded from the back aisle and picked from the front: first in, first out. */
+export const throughLanes = (run: Pick<RackingRun, 'rackingType'>) => run.rackingType === 'drive_through';
+
+/**
+ * Height of a mobile racking base. A planning value: makers' bases are about 150 to 250 mm; the first level of a
+ * mobile run stands on it.
+ */
+export const MOBILE_BASE_MM = 150;
+
+export const deckThickness = (run: RackingRun) => (hasDecks(run) ? SHELF_DECK_MM : BEAM_MM);
 
 /**
  * Clear height of each level: up to the underside of the next level's beam, and for the top

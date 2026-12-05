@@ -3,12 +3,15 @@
  * three.js in sight. The 3D view turns these into meshes; tests check them directly.
  */
 import { type ComponentLibrary, findComponent } from './components';
-import { RACKING_PRESETS } from './defaults';
+import { rackingPreset } from './defaults';
 import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, runBase, stripQuads, uniquePoints } from './geometry';
-import { BEAM_MM, UPRIGHT_MM, deckThickness, rackCells, rackRows, runLength } from './racking';
+import { BEAM_MM, MOBILE_BASE_MM, UPRIGHT_MM, deckThickness, hasDecks, hasLanes, rackCells, rackRows, runLength } from './racking';
 import type { Door, Element, Layout, Point, Side, ZoneType } from './types';
 import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
 import { sweptPath } from './swept';
+
+/** How far a carton flow bed falls from the back to the pick face, drawn in steps. A planning value. */
+const CARTON_FALL_MM = 90;
 
 export type Material =
   | 'floor' | 'wall' | 'column' | 'rack_upright' | 'rack_beam' | 'rack_deck' | 'pallet' | 'load'
@@ -247,24 +250,51 @@ function conveyorSolids(c: Extract<Element, { type: 'conveyor' }>, out: Solid[])
 function rackSolids(run: Extract<Element, { type: 'racking_run' }>, out: Solid[], o: SceneOptions) {
   const L = runLength(run);
   const toW = (x: number, y: number) => add(run.position, rotate([x, y], run.rotationDeg));
-  const shelving = run.rackingType === 'shelving';
+  const decks = hasDecks(run), lanes = hasLanes(run), carton = run.rackingType === 'carton_flow';
+  const mobile = run.rackingType === 'mobile';
   const top = run.uprightHeightMm;
   const deck = deckThickness(run);
+  const per = Math.max(1, Math.floor(run.positionsPerLevel));
+  const w = run.bayWidthMm - UPRIGHT_MM;
+  // Mobile racking stands on a base the length of the run; the uprights stand on the base.
+  const foot = mobile ? Math.min(MOBILE_BASE_MM, Math.max(0, run.levels[0]?.heightMm ?? MOBILE_BASE_MM)) : 0;
   for (const row of rackRows(run)) {
-    // Upright frames at each bay boundary, a post at the front and back of the row.
+    const d = row.y1 - row.y0;
+    if (mobile && foot > 0) out.push(box(run.id, 'rack_beam', toW(L / 2, (row.y0 + row.y1) / 2), 0, [L, d, foot], run.rotationDeg));
+    // Upright frames at each bay boundary: a post at the front and back of the row, and for deep lanes, posts
+    // between them about every 2.5 m, as drive-in and shuttle frames have.
+    const posts = lanes ? Math.max(1, Math.ceil(d / 2500)) : 1;
     for (let k = 0; k <= run.bays; k++) {
       const x = Math.min(Math.max(k * run.bayWidthMm, UPRIGHT_MM / 2), L - UPRIGHT_MM / 2);
-      for (const y of [row.y0 + 40, row.y1 - 40]) {
-        out.push(box(run.id, 'rack_upright', toW(x, y), 0, [UPRIGHT_MM, 80, top], run.rotationDeg));
+      for (let j = 0; j <= posts; j++) {
+        const y = row.y0 + 40 + ((d - 80) * j) / posts;
+        out.push(box(run.id, 'rack_upright', toW(x, y), foot, [UPRIGHT_MM, 80, top - foot], run.rotationDeg));
       }
     }
     for (const lvl of run.levels) {
-      if (lvl.heightMm <= 0) continue;
+      if (lvl.heightMm <= foot) continue;
       for (let b = 0; b < run.bays; b++) {
         const cx = (b + 0.5) * run.bayWidthMm;
-        const w = run.bayWidthMm - UPRIGHT_MM;
-        if (shelving) {
-          out.push(box(run.id, 'rack_deck', toW(cx, (row.y0 + row.y1) / 2), lvl.heightMm - deck, [w, row.y1 - row.y0, deck], run.rotationDeg));
+        if (carton) {
+          // Roller beds fall towards the pick face: three steps, the front lowest, and a lane guide between lanes.
+          for (let s = 0; s < 3; s++) {
+            const y = row.face === 'front' ? row.y0 + ((s + 0.5) * d) / 3 : row.y1 - ((s + 0.5) * d) / 3;
+            out.push(box(run.id, 'rack_deck', toW(cx, y), lvl.heightMm - deck + s * CARTON_FALL_MM / 3, [w, d / 3, deck], run.rotationDeg));
+          }
+          for (let p = 1; p < per; p++) {
+            const x = b * run.bayWidthMm + UPRIGHT_MM / 2 + (p * w) / per;
+            out.push(box(run.id, 'rack_beam', toW(x, (row.y0 + row.y1) / 2), lvl.heightMm, [20, d, 40], run.rotationDeg));
+          }
+        } else if (decks) {
+          out.push(box(run.id, 'rack_deck', toW(cx, (row.y0 + row.y1) / 2), lvl.heightMm - deck, [w, d, deck], run.rotationDeg));
+        } else if (lanes) {
+          // A rail each side of every lane, the length of the lane, with the pallets standing across them.
+          for (let p = 0; p < per; p++) {
+            for (const edge of [p, p + 1]) {
+              const x = b * run.bayWidthMm + UPRIGHT_MM / 2 + (edge * w) / per + (edge === p ? 60 : -60);
+              out.push(box(run.id, 'rack_beam', toW(x, (row.y0 + row.y1) / 2), lvl.heightMm - BEAM_MM, [80, d, BEAM_MM], run.rotationDeg));
+            }
+          }
         } else {
           for (const y of [row.y0 + 30, row.y1 - 30]) {
             out.push(box(run.id, 'rack_beam', toW(cx, y), lvl.heightMm - BEAM_MM, [w, 50, BEAM_MM], run.rotationDeg));
@@ -272,15 +302,45 @@ function rackSolids(run: Extract<Element, { type: 'racking_run' }>, out: Solid[]
         }
       }
     }
+    if (lanes) {
+      // Tie beams across the top, front and back; drive-in lanes are closed at the back with a beam at each level.
+      for (const y of [row.y0 + 30, row.y1 - 30]) {
+        out.push(box(run.id, 'rack_beam', toW(L / 2, y), top - BEAM_MM, [L, 50, BEAM_MM], run.rotationDeg));
+      }
+      if (run.rackingType === 'drive_in') {
+        const back = row.face === 'front' ? row.y1 - 30 : row.y0 + 30;
+        for (const lvl of run.levels) {
+          if (lvl.heightMm > 0) out.push(box(run.id, 'rack_beam', toW(L / 2, back), lvl.heightMm - BEAM_MM, [L, 50, BEAM_MM], run.rotationDeg));
+        }
+      }
+    }
+    // The shuttle, parked at the mouth of the first lane on the lowest railed level.
+    if (run.rackingType === 'pallet_shuttle') {
+      const lvl = run.levels.find((l) => l.heightMm > 0);
+      if (lvl) {
+        const y = row.face === 'front' ? row.y0 + 700 : row.y1 - 700;
+        out.push(box(run.id, 'equipment', toW(UPRIGHT_MM / 2 + w / per / 2, y), lvl.heightMm - BEAM_MM - 60, [Math.min(1000, w / per - 200), 1200, 180], run.rotationDeg));
+      }
+    }
   }
   if (o.loads === false) return;
-  const preset = RACKING_PRESETS[run.rackingType];
-  const loadH = run.loadHeightMm ?? (shelving ? 300 : 1400);
+  const preset = rackingPreset(run.rackingType);
+  const loadH = run.loadHeightMm ?? (decks ? 300 : 1400);
   const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
   for (const c of rackCells(run)) {
     const h = Math.min(loadH, c.size[2] - 80);
     if (h < 100) continue;
-    if (shelving) {
+    if (carton) {
+      // Cartons queue down the lane, nose to tail.
+      const each = c.size[1] / deep;
+      for (let k = 0; k < deep; k++) {
+        const localOff = -c.size[1] / 2 + (k + 0.5) * each;
+        const center = add(c.center, rotate([0, c.face === 'front' ? localOff : -localOff], run.rotationDeg));
+        out.push(box(run.id, 'load', center, c.z + (k * CARTON_FALL_MM) / deep, [c.size[0] * 0.85, each * 0.9, Math.min(h, 350)], run.rotationDeg));
+      }
+      continue;
+    }
+    if (decks) {
       out.push(box(run.id, 'load', c.center, c.z, [c.size[0] * 0.8, c.size[1] * 0.8, Math.min(h, 350)], run.rotationDeg));
       continue;
     }

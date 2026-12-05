@@ -103,6 +103,10 @@ export const RACKING_LABELS: Record<RackingType, string> = {
   cantilever: 'Cantilever racking',
   shelving: 'Shelving',
   very_narrow_aisle: 'Very narrow aisle racking',
+  carton_flow: 'Carton flow racking',
+  pallet_shuttle: 'Pallet shuttle racking',
+  drive_through: 'Drive-through racking',
+  mobile: 'Mobile racking',
 };
 
 /** Typical sizes for each racking type, used when a run isn't made from a library component. */
@@ -149,7 +153,47 @@ export const RACKING_PRESETS: Record<RackingType, RackingPreset> = {
     bayWidthMm: 1000, depthMm: 500, uprightHeightMm: 2400, levelHeightsMm: [100, 500, 900, 1300, 1700, 2100],
     positionsPerLevel: 2, palletsDeep: 1, flueGapMm: 0, aisleWidthMm: 1200, binType: 'shelf', maxWeightKg: 100,
   },
+  // The four below are planning values from the research backlog (components/racking), not makers' figures.
+  // Carton flow: each lane on a level is a shelf location, cartons deep; maxWeightKg is a carton.
+  carton_flow: {
+    bayWidthMm: 2400, depthMm: 2400, uprightHeightMm: 2100, levelHeightsMm: [300, 700, 1100, 1500],
+    positionsPerLevel: 6, palletsDeep: 6, flueGapMm: 0, aisleWidthMm: 1200, binType: 'shelf', maxWeightKg: 15,
+  },
+  pallet_shuttle: {
+    bayWidthMm: 1450, depthMm: 12400, uprightHeightMm: 9000, levelHeightsMm: [0, 1800, 3600, 5400, 7200],
+    positionsPerLevel: 1, palletsDeep: 10, flueGapMm: 300, aisleWidthMm: 3200, binType: 'pallet', maxWeightKg: 1000,
+  },
+  drive_through: {
+    bayWidthMm: 1500, depthMm: 7400, uprightHeightMm: 7000, levelHeightsMm: [0, 1800, 3600, 5400],
+    positionsPerLevel: 1, palletsDeep: 6, flueGapMm: 300, aisleWidthMm: 3500, binType: 'pallet', maxWeightKg: 1000,
+  },
+  // Selective racking on bases: the first level stands on the base, MOBILE_BASE_MM up.
+  mobile: {
+    bayWidthMm: 2800, depthMm: 1100, uprightHeightMm: 8000, levelHeightsMm: [150, 1950, 3750, 5550],
+    positionsPerLevel: 3, palletsDeep: 1, flueGapMm: 200, aisleWidthMm: 3200, binType: 'pallet', maxWeightKg: 1000,
+  },
 };
+
+/**
+ * The racking type each type is drawn as by a reader that doesn't know it, nearest first. FinnWMS's copy of this code
+ * (open_tms #217) has the same table for the types it doesn't know yet; anything else falls back to selective.
+ */
+export const RACKING_FALLBACKS: Partial<Record<string, RackingType>> = {
+  carton_flow: 'shelving',
+  pallet_shuttle: 'drive_in',
+  drive_through: 'drive_in',
+  mobile: 'selective_pallet',
+};
+
+/** The racking type a run is drawn as: its own when it's known, else the nearest, else selective. */
+export function rackingShape(type: string): RackingType {
+  const own = (o: object) => Object.prototype.hasOwnProperty.call(o, type);
+  if (own(RACKING_PRESETS)) return type as RackingType;
+  return (own(RACKING_FALLBACKS) && RACKING_FALLBACKS[type]) || 'selective_pallet';
+}
+
+/** Typical sizes for a racking type, through rackingShape for one this version doesn't know (a newer file). */
+export const rackingPreset = (type: string): RackingPreset => RACKING_PRESETS[rackingShape(type)];
 
 /** The rules every bin starts from, before the zone, run, level and overrides change them. */
 export const BASE_BIN_RULES: Required<Omit<BinRules, 'temperatureZone' | 'maxVolumeCbm' | 'maxWeightKg' | 'maxPalletPositions'>> = {

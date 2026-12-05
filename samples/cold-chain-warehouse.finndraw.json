@@ -371,6 +371,16 @@
       },
       "shelter": true,
       "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_1",
       "componentId": "door.dock.eu",
@@ -393,6 +403,16 @@
       },
       "shelter": true,
       "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_2",
       "componentId": "door.dock.eu",
@@ -415,6 +435,16 @@
       },
       "shelter": true,
       "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_3",
       "componentId": "door.dock.eu",
@@ -437,6 +467,16 @@
       },
       "shelter": true,
       "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_4",
       "componentId": "door.dock.eu",
@@ -459,6 +499,16 @@
       },
       "shelter": true,
       "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_5",
       "componentId": "door.dock.eu",
@@ -481,6 +531,16 @@
       },
       "shelter": true,
       "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_6",
       "componentId": "door.dock.eu",
@@ -503,6 +563,16 @@
       },
       "shelter": true,
       "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_7",
       "componentId": "door.dock.eu",
@@ -525,6 +595,16 @@
       },
       "shelter": true,
       "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
       "type": "door",
       "id": "dor_dock_8",
       "componentId": "door.dock.eu",
@@ -2389,6 +2469,6 @@
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T19:05:24.114Z"
+    "updatedAt": "2026-12-05T20:32:05.172Z"
   }
 }

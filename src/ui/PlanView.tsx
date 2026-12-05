@@ -7,7 +7,7 @@ import { cadCorners } from '@/model/cad';
 import { sweptPath } from '@/model/swept';
 import { sweptHits } from '@/model/yard';
 import { loggerPositions } from '@/model/mapping';
-import { rackRows, runLength } from '@/model/racking';
+import { UPRIGHT_MM, rackRows, runLength, throughLanes } from '@/model/racking';
 import type { CadPath, CadUnderlay, Element, Layout, Point, ZoneType } from '@/model/types';
 import { add, area, centroid, edges, rectCorners, rotate, scale, sub } from '@/model/vec2';
 import { cn } from '@/lib/utils';
@@ -88,11 +88,32 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
       const rects = rows.map((r) => [toW(0, r.y0), toW(L, r.y0), toW(L, r.y1), toW(0, r.y1)]);
       const dividers: Point[][] = [];
       for (const r of rows) for (let b = 1; b < el.bays; b++) dividers.push([toW(b * el.bayWidthMm, r.y0), toW(b * el.bayWidthMm, r.y1)]);
+      // Carton flow shows its lanes; a lane between bay lines is a bin.
+      const lanes: Point[][] = [];
+      const per = Math.max(1, Math.floor(el.positionsPerLevel));
+      if (el.rackingType === 'carton_flow' && per > 1) {
+        for (const r of rows) {
+          for (let b = 0; b < el.bays; b++) {
+            for (let p = 1; p < per; p++) {
+              const x = b * el.bayWidthMm + UPRIGHT_MM / 2 + (p * (el.bayWidthMm - UPRIGHT_MM)) / per;
+              lanes.push([toW(x, r.y0), toW(x, r.y1)]);
+            }
+          }
+        }
+      }
+      // The faces stock is worked from: drive-through lanes from both ends.
       const fronts: Point[][] = rows.map((r) => (r.face === 'front' ? [toW(0, r.y0), toW(L, r.y0)] : [toW(0, r.y1), toW(L, r.y1)]));
+      if (throughLanes(el) && rows.length === 1) fronts.push([toW(0, rows[0].y1), toW(L, rows[0].y1)]);
+      // Mobile racking's base, drawn as its rails under the run.
+      const rails: Point[][] = el.rackingType === 'mobile'
+        ? rows.flatMap((r) => [[toW(0, r.y0 + 150), toW(L, r.y0 + 150)], [toW(0, r.y1 - 150), toW(L, r.y1 - 150)]])
+        : [];
       return (
         <g className={g}>
           <path d={pathOf(rects)} className={cn('fill-rack-upright/20', edge ?? 'stroke-rack-upright')} strokeWidth={w} {...NS} />
           <path d={pathOf(dividers, false)} className="fill-none stroke-rack-upright/60" strokeWidth={0.75} {...NS} />
+          {lanes.length > 0 && <path d={pathOf(lanes, false)} className="fill-none stroke-rack-upright/35" strokeWidth={0.5} {...NS} />}
+          {rails.length > 0 && <path d={pathOf(rails, false)} className="fill-none stroke-rack-beam/60" strokeWidth={0.75} strokeDasharray="6 4" {...NS} />}
           <path d={pathOf(fronts, false)} className="fill-none stroke-rack-beam" strokeWidth={2} {...NS} />
         </g>
       );

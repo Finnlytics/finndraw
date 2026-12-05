@@ -7,9 +7,9 @@
  * with anything: it says what was checked and what was flagged.
  */
 import { type ComponentLibrary, findComponent } from './components';
-import { RACKING_PRESETS } from './defaults';
+import { rackingPreset } from './defaults';
 import { buildingEdge, columnFootprints, findElement, mezzanineDeck, ofType, outlines, runBase, stripQuads } from './geometry';
-import { faceProbe, palletFaceMm, rackRows, runDepth, runFootprint, runLength, UPRIGHT_MM } from './racking';
+import { faceProbe, hasDecks, palletFaceMm, rackRows, runDepth, runFootprint, runLength, UPRIGHT_MM } from './racking';
 import {
   type CheckRef, type Figure, FIGURES, aisleNeeded, figureFor, figureNote, refOf,
 } from './standards';
@@ -176,7 +176,7 @@ function dockChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
 /** Height of the top of the loads on a run: the top level plus the load. */
 export function topOfLoad(run: RackingRun): number {
   const top = run.levels[run.levels.length - 1]?.heightMm ?? 0;
-  const load = run.loadHeightMm ?? (run.rackingType === 'shelving' ? 300 : 1400);
+  const load = run.loadHeightMm ?? (hasDecks(run) ? 300 : 1400);
   return top + load;
 }
 
@@ -204,12 +204,12 @@ function sprinklerChecks(layout: Layout, c: Collector) {
     }
     if (run.configuration === 'back_to_back') {
       b2b++;
-      const flue = run.flueGapMm ?? RACKING_PRESETS[run.rackingType].flueGapMm;
+      const flue = run.flueGapMm ?? rackingPreset(run.rackingType).flueGapMm;
       if (flue < lf.value) c.warn('sprinkler.flue', `${label(run)}: the flue between its rows is ${mm(flue)}, under the ${lf.name} of ${mm(lf.value)}`, run.id, lf);
     }
     // Transverse flue: the gap between loads side by side in a bay, for pallet racking with a pallet set.
     const face = palletFaceMm(run);
-    if (face !== null && (run.rackingType === 'selective_pallet' || run.rackingType === 'very_narrow_aisle')) {
+    if (face !== null && (run.rackingType === 'selective_pallet' || run.rackingType === 'very_narrow_aisle' || run.rackingType === 'mobile')) {
       transverse++;
       const n = Math.max(1, Math.floor(run.positionsPerLevel));
       const gap = (run.bayWidthMm - UPRIGHT_MM - n * face) / (n + 1);
@@ -460,7 +460,7 @@ function columnClearanceChecks(layout: Layout, c: Collector) {
 
 /** Weight of the loads a run carries when full, in kg: every position at its load weight. */
 export function runLoadKg(run: RackingRun): number {
-  const preset = RACKING_PRESETS[run.rackingType];
+  const preset = rackingPreset(run.rackingType);
   const rows = run.configuration === 'back_to_back' ? 2 : 1;
   const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
   return rows * run.bays * run.levels.length * Math.max(1, Math.floor(run.positionsPerLevel)) * deep * (run.loadWeightKg ?? preset.maxWeightKg);

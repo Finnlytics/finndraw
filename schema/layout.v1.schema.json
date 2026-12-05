@@ -1106,7 +1106,11 @@
             "pallet_flow",
             "cantilever",
             "shelving",
-            "very_narrow_aisle"
+            "very_narrow_aisle",
+            "carton_flow",
+            "pallet_shuttle",
+            "drive_through",
+            "mobile"
           ]
         },
         "position": {

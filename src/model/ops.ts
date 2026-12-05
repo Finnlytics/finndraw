@@ -3,7 +3,7 @@
  * place and returns what it made. None of them knows about React or three.js.
  */
 import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from './components';
-import { RACKING_PRESETS } from './defaults';
+import { rackingPreset } from './defaults';
 import { clampDoorOffset, doorEdge, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
 import {
@@ -54,7 +54,7 @@ function typeDefaults(type: ElementType, input: ElementInput): Record<string, un
     case 'zone': return { name: 'Zone', zoneType: 'ambient', polygon: [] };
     case 'racking_run': {
       const rackingType = ((input.rackingType as RackingType) ?? 'selective_pallet');
-      const p = RACKING_PRESETS[rackingType];
+      const p = rackingPreset(rackingType);
       return {
         rackingType,
         rotationDeg: 0,

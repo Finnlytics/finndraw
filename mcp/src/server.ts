@@ -3,7 +3,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
-  CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
+  CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_TYPES, rackingPreset,
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
@@ -46,7 +46,8 @@ Structure
   become dock_door bins in FinnWMS. A dock door's shelter is true when it has a shelter or seal; dockShelter says
   which ({ shelterType shelter, seal or inflatable, projectionMm out from the wall, widthMm }) and restraint what
   holds the vehicle ({ restraintType rotating_hook, wheel_restraint or wheel_chock }). add_door takes them as
-  shelterComponentId and restraintComponentId from the library.
+  shelterComponentId and restraintComponentId from the library. export_wms gives each dock its dockShelter and
+  restraint too, when the door has them.
 
 Storage
 - zone: a polygon with a zoneType (${ZONE_TYPES.join(', ')}). The type sets FinnWMS defaults (chilled is
@@ -60,6 +61,13 @@ Storage
   pallet, palletOrientation, loadHeightMm and loadWeightKg describe the loads; binRules and binOverrides set FinnWMS
   rules per run, level or bay. mezzanineId stands the run on a mezzanine: its levels are then measured from the top
   of the deck and its bins sit that much higher.
+  What the types mean for drawing and bins: carton_flow is gravity lanes for cartons (each lane on a level is a
+  shelf bin, palletsDeep is cartons deep and loadWeightKg a carton); drive_in, drive_through and pallet_shuttle are
+  deep lanes (one pallet bin per lane and level, palletsDeep pallets); drive_through lanes are loaded from an aisle
+  behind and picked from the front, so give it an aisle at each end; mobile is selective racking on bases (the first
+  level at about 150 mm, on the base), its runs drawn close together with one working aisle, so give each run an
+  aisleCode. Use the racking components (list_components family racking) for sensible figures. A reader that
+  doesn't know a racking type draws it as the nearest it does (FinnWMS since open_tms #217).
 - aisle: a centreline from start to end with widthMm and a code. Bin addresses use the code of the aisle in front of
   each row (linked with aisleId and backAisleId, or found just in front of the row). truck (a truck profile, or
   truckComponentId on add_aisle) turns on the aisle width and lift height checks.
@@ -121,8 +129,7 @@ Checks
   report what was checked and what was flagged.
 - list_components has library parts with sensible defaults (racking, doors, levellers, dock shelters and seals,
   vehicle restraints, pallets, trucks, vehicles, yard, walls, mezzanines, conveyors, cold room parts, equipment
-  and areas): pass componentId when adding. New kinds of racking (carton flow, shuttle, mobile, drive-through)
-  use the existing racking types; don't invent a rackingType.
+  and areas): pass componentId when adding.
 
 FinnWMS
 - FinnWMS sets a facility up from export_wms's file (the FinnWMS export) and, optionally, the layout without
@@ -334,7 +341,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }, wrap(({ path, lengthMm, levelHeightsMm, ...rest }) => {
     const comp = findComponent(library, rest.componentId);
     const rackingType = rest.rackingType ?? (comp?.defaults.rackingType as typeof rest.rackingType) ?? 'selective_pallet';
-    const bayWidth = rest.bayWidthMm ?? (comp?.defaults.bayWidthMm as number | undefined) ?? RACKING_PRESETS[rackingType].bayWidthMm;
+    const bayWidth = rest.bayWidthMm ?? (comp?.defaults.bayWidthMm as number | undefined) ?? rackingPreset(rackingType).bayWidthMm;
     const bays = rest.bays ?? (lengthMm ? Math.max(1, Math.floor(lengthMm / bayWidth)) : undefined);
     return add(path, { type: 'racking_run', ...rest, rackingType, bays, levels: levelHeightsMm?.map((heightMm) => ({ heightMm })) });
   }));

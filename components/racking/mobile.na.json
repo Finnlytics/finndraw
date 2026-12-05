@@ -10,7 +10,7 @@
   "elementType": "racking_run",
   "aisleWidthMm": 3048,
   "defaults": {
-    "rackingType": "selective_pallet",
+    "rackingType": "mobile",
     "bayWidthMm": 2843,
     "depthMm": 1067,
     "uprightHeightMm": 7315,

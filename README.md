@@ -34,7 +34,7 @@ Hosting or any other static host as it is. Nothing else is needed to host it.
 
 There are two samples on the File menu:
 
-- **The cold chain sample**, a small made-up cold chain warehouse with dock doors, chilled and
+- **The cold chain sample**, a small made-up cold chain warehouse with dock doors (with shelters and wheel restraints), chilled and
   ambient stores behind cold room panels, a quarantine cage, an unknown goods area, selective
   racking, a pick area with shelving, packing benches under an office mezzanine, a charging area, a
   temperature mapping study of the chilled store and a yard.
@@ -357,7 +357,8 @@ The rules that matter:
   higher. A run drawn on a deck is put on it, and moving the mezzanine moves the racking on it.
 - **Racking.** A run's `position` is its front left corner, standing in the aisle facing the
   racking. At rotation 0 the bays run east and the front faces south. Racking types are selective
-  pallet, drive-in, push-back, pallet flow, cantilever, shelving and very narrow aisle. A run carries
+  pallet, drive-in, drive-through, pallet shuttle, push-back, pallet flow, carton flow, mobile,
+  cantilever, shelving and very narrow aisle (see "Racking types" below). A run carries
   its bays, bay width, depth, upright height, level heights, single or back-to-back, positions per
   level, pallets deep, the pallet it's designed for and which way the pallet faces, the load height
   and weight, the aisles it faces, bay numbering (for odd and even sides) and bin rules.
@@ -380,6 +381,27 @@ The rules that matter:
   ([`scripts/make-models.ts`](scripts/make-models.ts)), so it carries no third-party licence.
 - Fields starting `x-` are extensions: kept, not read. A breaking change to the format means a new
   version, and readers keep reading the old one beside it.
+
+### Racking types
+
+Each type draws differently in 3D and on the plan, and gives FinnWMS its own kind of bins:
+
+| Type | Drawn as | Bins |
+|---|---|---|
+| `selective_pallet`, `very_narrow_aisle` | Uprights and a pair of beams at each level | A pallet bin for each position on each level |
+| `drive_in` | Deep lanes on rails, posts along the lane, closed at the back with a beam at each level | A pallet bin for each lane and level, `palletsDeep` pallets |
+| `drive_through` | As drive-in, open at both ends; the plan marks both faces | As drive-in, addressed from the aisle in front (the pick face). The export warns when there's no aisle behind to load from |
+| `pallet_shuttle` | As drive-in, with a rail each side of every lane and the shuttle at the mouth of the first | A pallet bin for each lane and level, ten deep by default |
+| `push_back`, `pallet_flow` | Beams at each level | A pallet bin for each lane and level, `palletsDeep` pallets |
+| `carton_flow` | Roller beds falling towards the pick face (90 mm, in three steps) with lane guides; the plan shows the lanes | A shelf bin for each lane on each level; `palletsDeep` is cartons deep and `loadWeightKg` a carton |
+| `mobile` | Selective racking on a 150 mm base, the first level on the base; the plan marks the rails | As selective. The aisle moves, so the export asks for an aisle code on each run |
+| `cantilever`, `shelving` | Arms on beams; shelf decks | A shelf bin for each position on each level |
+
+The presets and the components' figures are planning values (see Contributing components). A
+reader that doesn't know a racking type draws it as the nearest one it does (`rackingShape` in
+[`src/model/defaults.ts`](src/model/defaults.ts)): carton flow as shelving, drive-through and
+shuttle as drive-in, mobile as selective. FinnWMS's site view does the same since open_tms #217, so
+new racking types are added within version 1.
 
 ### Round trip with FinnWMS
 
@@ -417,7 +439,10 @@ with FinnWMS's tables:
   level, then overrides for chosen bays and levels. Dock doors and marshalling lanes give bins too,
   and a zone with nothing in it (a quarantine cage) gets one floor bin. Each packing bench is a
   `pack_station` bin.
-- **docks** and **yard slots** (parking and trailer bays, for FinnYMS later)
+- **docks** and **yard slots** (parking and trailer bays, for FinnYMS later). A dock carries its
+  door number, leveller and `shelter`, and, when the door says what they are, `dockShelter`
+  (`shelterType`, `projectionMm`, `widthMm`, `componentId`) and `restraint` (`restraintType`,
+  `componentId`): optional fields added within version 1, so FinnWMS can show them when it's ready
 - **warnings** about anything FinnWMS would refuse: bins outside a zone, clashing labels
 
 The export is a versioned contract of its own, `finndraw.wms-export` version 1, described by
@@ -499,10 +524,7 @@ columns), `mezzanines`, `conveyors`, `cold-room` (panels, cold room doors, ante 
 
 Racking includes selective (EU, UK and North American), drive-in and drive-through, push-back on
 carts and on rollers, pallet flow, carton flow, pallet shuttle, mobile (EU and North American),
-cantilever, longspan shelving and very narrow aisle. New kinds use the existing racking types
-(carton flow is drawn as shelving, shuttle and drive-through as drive-in, mobile as selective),
-because FinnWMS's copy of the drawing code looks presets up by racking type: a new type has to
-reach FinnWMS's copy before a layout uses it. Where figures differ by region there's a component for each (mezzanine
+cantilever, longspan shelving and very narrow aisle, each on its own racking type. Where figures differ by region there's a component for each (mezzanine
 loads and stairs, packing benches, charging areas); most new figures are unconfirmed planning
 figures and say what to check them against. Each one is a
 parametric family member with defaults for the element it makes, and says where its figures came
@@ -531,7 +553,8 @@ Not built yet, in no particular order:
 - Reversing with the tractor's steering worked out over time (a controller driving the model
   backwards), so the steering can be checked; and more than one reversing leg, or forwards again
   after reversing.
-- Dock restraints and shelter types in the FinnWMS export (they're in the layout only).
+- FinnWMS showing dock shelters and restraints (they're in the export since this round; FinnWMS
+  ignores them for now).
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
 - From DXF: hatches, raster images and paper space layouts aren't read. Reading wall thickness

@@ -335,6 +335,10 @@ export const RACKING_TYPES = [
   'cantilever',
   'shelving',
   'very_narrow_aisle',
+  'carton_flow',
+  'pallet_shuttle',
+  'drive_through',
+  'mobile',
 ] as const;
 export type RackingType = (typeof RACKING_TYPES)[number];
 
@@ -385,7 +389,10 @@ export interface RackingRun extends Base {
   flueGapMm?: number;
   /** Positions side by side in a bay on each level: pallets for pallet racking, locations for shelving. */
   positionsPerLevel: number;
-  /** Pallets deep in each position: 1 for selective, more for drive-in, push-back and pallet flow lanes. */
+  /**
+   * Pallets deep in each position: 1 for selective, more for drive-in, drive-through, shuttle, push-back and pallet
+   * flow lanes. For carton flow, cartons deep in a lane.
+   */
   palletsDeep?: number;
   /** The pallet the run is designed for. The bay width can be fitted to it (see fitBayWidth). */
   pallet?: PalletSpec;
@@ -393,7 +400,7 @@ export interface RackingRun extends Base {
   palletOrientation?: 'long_side_to_aisle' | 'short_side_to_aisle';
   /** Height of a loaded pallet, pallet included. Used to draw loads and to check the level gaps. */
   loadHeightMm?: number;
-  /** Weight of one loaded pallet. A parameter of the load, not of the pallet type. Default 1000 kg. */
+  /** Weight of one loaded pallet (a carton, for carton flow). A parameter of the load, not of the pallet type. */
   loadWeightKg?: number;
   /** The aisle the front faces. Its code goes into the bin addresses. */
   aisleId?: string;
