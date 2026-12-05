@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePlus, Plus, RefreshCw, RotateCw, Ruler, Thermometer, Trash, Undo2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -108,8 +108,16 @@ function SitePanel() {
   const w = ed.wms;
   const buildings = ofType(l, 'building');
   const floor = buildings.reduce((s, b) => s + area(b.outline), 0);
-  const pallets = w.bins.reduce((s, b) => s + (b.binType === 'pallet' ? b.maxPalletPositions ?? 0 : 0), 0);
-  const byType = w.bins.reduce<Record<string, number>>((acc, b) => ({ ...acc, [b.binType]: (acc[b.binType] ?? 0) + 1 }), {});
+  // Counted once per export, not on every render: a big site has 40,000 bins.
+  const { pallets, byType } = useMemo(() => {
+    let pallets = 0;
+    const byType: Record<string, number> = {};
+    for (const b of w.bins) {
+      if (b.binType === 'pallet') pallets += b.maxPalletPositions ?? 0;
+      byType[b.binType] = (byType[b.binType] ?? 0) + 1;
+    }
+    return { pallets, byType };
+  }, [w]);
   const example = formatAddress(l.addressing.pattern, { aisle: '03', bay: 7, level: 2, position: 1, run: 'Run 1' });
   return (
     <>

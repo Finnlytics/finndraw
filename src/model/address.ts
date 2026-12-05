@@ -28,19 +28,40 @@ const pad = (v: string | number, width?: number) => (width ? String(v).padStart(
  * as it is, so a typo shows up in the address rather than vanishing.
  */
 export function formatAddress(pattern: string, parts: AddressParts): string {
-  return pattern.replace(/\{(\w+)(?::(\d+))?\}/g, (whole, token: string, w?: string) => {
+  return addressFormatter(pattern)(parts);
+}
+
+/**
+ * formatAddress with the pattern read once, for the thousands of bins in a big site: the pattern
+ * is split into its literal text and its tokens, and each address joins them.
+ */
+export function addressFormatter(pattern: string): (parts: AddressParts) => string {
+  const pieces: ((p: AddressParts) => string)[] = [];
+  let last = 0;
+  for (const m of pattern.matchAll(/\{(\w+)(?::(\d+))?\}/g)) {
+    const text = pattern.slice(last, m.index);
+    if (text) pieces.push(() => text);
+    last = m.index! + m[0].length;
+    const [whole, token, w] = m;
     const width = w ? +w : undefined;
     switch (token) {
-      case 'aisle': return pad(parts.aisle, width);
-      case 'bay': return pad(parts.bay, width);
-      case 'level': return pad(parts.level, width);
-      case 'position': return pad(parts.position, width);
-      case 'levelLetter': return letters(parts.level);
-      case 'positionLetter': return letters(parts.position);
-      case 'run': return pad(parts.run, width);
-      default: return whole;
+      case 'aisle': pieces.push((p) => pad(p.aisle, width)); break;
+      case 'bay': pieces.push((p) => pad(p.bay, width)); break;
+      case 'level': pieces.push((p) => pad(p.level, width)); break;
+      case 'position': pieces.push((p) => pad(p.position, width)); break;
+      case 'levelLetter': pieces.push((p) => letters(p.level)); break;
+      case 'positionLetter': pieces.push((p) => letters(p.position)); break;
+      case 'run': pieces.push((p) => pad(p.run, width)); break;
+      default: pieces.push(() => whole);
     }
-  });
+  }
+  const tail = pattern.slice(last);
+  if (tail) pieces.push(() => tail);
+  return (parts) => {
+    let s = '';
+    for (const f of pieces) s += f(parts);
+    return s;
+  };
 }
 
 /** Problems with a pattern: unknown tokens, or no way to tell bins apart. */

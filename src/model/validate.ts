@@ -3,7 +3,7 @@ import componentSchema from '../../schema/component.v1.schema.json';
 import layoutSchema from '../../schema/layout.v1.schema.json';
 import wmsExportSchema from '../../schema/wms-export.v1.schema.json';
 import { checkPattern } from './address';
-import { deriveWms } from './derive';
+import { deriveWms, type WmsExport } from './derive';
 import { buildingEdge, doorPlace, findElement, ofType } from './geometry';
 import { levelClearHeights } from './racking';
 import { type CheckSummary, standardsChecks } from './checks';
@@ -63,15 +63,19 @@ export function validateComponent(data: unknown): Issue[] {
  * Check a layout: the schema, then links, fits and labels, then the standards checks. `checked`
  * lists what the standards checks looked at. None of it says the layout complies with anything.
  */
-export function checkLayout(data: unknown, library: ComponentLibrary = []): { issues: Issue[]; checked: CheckSummary[] } {
-  const issues = validateLayout(data);
+export function checkLayout(data: unknown, library: ComponentLibrary = [], wms?: () => WmsExport): { issues: Issue[]; checked: CheckSummary[] } {
+  const issues = validateLayout(data, wms);
   if (hasErrors(issues) && validateSchema(data).length) return { issues, checked: [] };
   const r = standardsChecks(data as Layout, library);
   return { issues: [...issues, ...r.issues], checked: r.checked };
 }
 
-/** Check a layout: the schema first, then the things a schema can't say (links, fits, labels). */
-export function validateLayout(data: unknown): Issue[] {
+/**
+ * Check a layout: the schema first, then the things a schema can't say (links, fits, labels). The
+ * FinnWMS export's warnings are among them; an editor that already has the export passes it in
+ * (`wms`) rather than have a big site's 40,000 bins worked out twice.
+ */
+export function validateLayout(data: unknown, wms: () => WmsExport = () => deriveWms(data as Layout)): Issue[] {
   const issues = validateSchema(data);
   if (issues.length) return issues;
   const layout = data as Layout;
@@ -167,7 +171,7 @@ export function validateLayout(data: unknown): Issue[] {
 
   const buildings = ofType(layout, 'building');
   if (!buildings.length && layout.elements.length) warn('There is no building yet');
-  for (const w of deriveWms(layout).warnings) warn(w);
+  for (const w of wms().warnings) warn(w);
   return issues;
 }
 

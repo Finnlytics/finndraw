@@ -1,9 +1,9 @@
-import { formatAddress } from './address';
+import { addressFormatter } from './address';
 import { BASE_BIN_RULES, rackingPreset, zoneSettings } from './defaults';
-import { doorPlace, findElement, ofType, runBase, sorterDestinations, zoneAt } from './geometry';
+import { doorPlace, findElement, ofType, runBase, sorterDestinations, zoneAt, zoneLocator } from './geometry';
 import { type Face, faceProbe, rackCells, throughLanes } from './racking';
 import type {
-  BinRules, BinType, DockShelter, Door, Layout, Leveller, PickToLight, Point, RackingRun, TemperatureRange, TemperatureZone, VehicleRestraint, WmsZoneType,
+  BinRules, BinType, DockShelter, Door, Layout, Leveller, PickToLight, Point, RackingRun, TemperatureRange, TemperatureZone, VehicleRestraint, WmsZoneType, Zone,
 } from './types';
 import { add, area, centroid, deg, pointInPolygon, scale, tidy, tidyPoint } from './vec2';
 import { outlines } from './geometry';
@@ -157,7 +157,7 @@ function rowAisleCode(layout: Layout, run: RackingRun, face: Face, fallback: str
 }
 
 /** Bins from one racking run, with addresses, rules and zones resolved. */
-export function runBins(layout: Layout, run: RackingRun, runIndex: number, warnings: string[]): WmsBin[] {
+export function runBins(layout: Layout, run: RackingRun, runIndex: number, warnings: string[], findZone = zoneLocator(layout)): WmsBin[] {
   const preset = rackingPreset(run.rackingType);
   const runZone = findElement(layout, run.zoneId, 'zone');
   const aisles = {
@@ -177,14 +177,22 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
   const base = runBase(layout, run);
   const lit = run.pickToLight && new Set(run.pickToLight.levels ?? run.levels.map((_, i) => i + 1));
   const out: WmsBin[] = [];
+  const address = addressFormatter(layout.addressing.pattern);
+  // Cells in the same zone, on the same level, with the same overrides and size get the same rules.
+  const ruleCache = new Map<string, BinRules>();
+  const settings = new Map<Zone, ReturnType<typeof zoneSettings>>();
+  const allOverrides = run.binOverrides ?? [];
   for (const c of rackCells(run)) {
-    const zone = runZone ?? zoneAt(layout, c.center);
-    const zs = zone && zoneSettings(zone);
-    const overrides = (run.binOverrides ?? []).filter((o) =>
+    const zone = runZone ?? findZone(c.center);
+    let zs = zone && settings.get(zone);
+    if (zone && !zs) settings.set(zone, (zs = zoneSettings(zone)));
+    const overrides = allOverrides.filter((o) =>
       (!o.face || o.face === c.face)
       && (!o.bays || (c.bay >= o.bays[0] && c.bay <= o.bays[1]))
       && (!o.levels || o.levels.includes(c.level)));
-    const rules = mergeRules(
+    const key = `${zone?.id ?? ''}|${c.level}|${overrides.map((o) => allOverrides.indexOf(o)).join(',')}|${c.size.join(',')}`;
+    let rules = ruleCache.get(key);
+    if (!rules) ruleCache.set(key, (rules = mergeRules(
       BASE_BIN_RULES,
       {
         binType: preset.binType,
@@ -197,9 +205,9 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
       run.binRules,
       run.levels[c.level - 1]?.binRules,
       ...overrides.map((o) => o.rules),
-    );
+    )));
     const aisle = aisles[c.face];
-    const label = formatAddress(layout.addressing.pattern, {
+    const label = address({
       aisle: aisle.code, bay: c.bayNumber, level: c.level, position: c.position, run: run.name ?? String(runIndex + 1),
     });
     out.push({
@@ -231,7 +239,8 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
 /** Every bin the layout gives FinnWMS, in walk order with walk sequences set. */
 export function deriveBins(layout: Layout, warnings: string[] = []): WmsBin[] {
   const bins: WmsBin[] = [];
-  ofType(layout, 'racking_run').forEach((run, i) => bins.push(...runBins(layout, run, i, warnings)));
+  const findZone = zoneLocator(layout);
+  ofType(layout, 'racking_run').forEach((run, i) => { for (const b of runBins(layout, run, i, warnings, findZone)) bins.push(b); });
 
   // Dock doors are bins in FinnWMS: receiving and loading happen "at" them.
   let dockN = 0;
@@ -395,16 +404,27 @@ export function deriveBins(layout: Layout, warnings: string[] = []): WmsBin[] {
   }
 
   // Walk order: by aisle, then bay along it, then level, then position. Docks and lanes after.
-  const aisleOf = (b: WmsBin) => b.label.split('-')[0];
-  const order = [...bins].sort((a, b) => {
-    const ra = a.source.elementType === 'racking_run' ? 0 : 1, rb = b.source.elementType === 'racking_run' ? 0 : 1;
-    if (ra !== rb) return ra - rb;
-    return natural.compare(aisleOf(a), aisleOf(b))
+  // The aisle codes are ranked once, so the sort compares numbers rather than strings.
+  const aisleOf = (b: WmsBin) => {
+    const i = b.label.indexOf('-');
+    return i < 0 ? b.label : b.label.slice(0, i);
+  };
+  const aisleCodes = bins.map(aisleOf);
+  const codes = [...new Set(aisleCodes)].sort(natural.compare);
+  // Codes the collator holds equal (A1 and A01) share a rank, as they compared equal before.
+  const rank = new Map<string, number>();
+  codes.forEach((c, i) => rank.set(c, i && natural.compare(codes[i - 1], c) === 0 ? rank.get(codes[i - 1])! : i));
+  const keyed = bins.map((b, i) => ({ b, racking: b.source.elementType === 'racking_run' ? 0 : 1, aisle: rank.get(aisleCodes[i])! }));
+  keyed.sort((x, y) => {
+    const a = x.b, b = y.b;
+    return x.racking - y.racking
+      || x.aisle - y.aisle
       || (a.source.bay ?? 0) - (b.source.bay ?? 0)
       || (a.level ?? 0) - (b.level ?? 0)
       || (a.source.position ?? 0) - (b.source.position ?? 0)
       || natural.compare(a.label, b.label);
   });
+  const order = keyed.map((k) => k.b);
   order.forEach((b, i) => { b.walkSequence = (i + 1) * 10; });
   return order;
 }

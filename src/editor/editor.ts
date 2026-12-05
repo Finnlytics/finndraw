@@ -348,7 +348,7 @@ export class Editor {
     // While something is being dragged, keep the last results: a big site takes a few hundred
     // milliseconds to check, too slow for every pointer move. They update when the drag ends.
     if (this.issuesCache && this.dragging) return this.issuesCache;
-    if (this.issuesCache?.rev !== this.rev) this.issuesCache = { rev: this.rev, ...checkLayout(this.layout, this.library) };
+    if (this.issuesCache?.rev !== this.rev) this.issuesCache = { rev: this.rev, ...checkLayout(this.layout, this.library, () => this.wms) };
     return this.issuesCache;
   }
 

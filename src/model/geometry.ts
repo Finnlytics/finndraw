@@ -3,7 +3,7 @@ import { underlayCorners } from './underlay';
 import { cadCorners } from './cad';
 import { dimensionGeometry } from './dimensions';
 import { sweptLegs } from './swept';
-import type { Building, Column, ColumnGrid, Door, Element, Layout, Point, RackingRun, Side, Wall } from './types';
+import type { Building, Column, ColumnGrid, Door, Element, Layout, Point, RackingRun, Side, Wall, Zone } from './types';
 import {
   add, closestOnSegment, dist, edges, len, norm, perp, pointInPolygon, rectCorners, rotate, scale, signedArea, sub,
 } from './vec2';
@@ -312,13 +312,26 @@ export function mezzanineAt(layout: Layout, p: Point) {
 
 /** The smallest zone containing p, so a pick zone inside a chilled zone wins over the chilled zone. */
 export function zoneAt(layout: Layout, p: Point) {
-  let best: { id: string; area: number } | null = null;
-  for (const z of ofType(layout, 'zone')) {
-    if (!pointInPolygon(p, z.polygon)) continue;
-    const a = Math.abs(signedArea(z.polygon));
-    if (!best || a < best.area) best = { id: z.id, area: a };
-  }
-  return best ? findElement(layout, best.id, 'zone') : undefined;
+  return zoneLocator(layout)(p);
+}
+
+/**
+ * zoneAt for many points: the zones' areas and bounding boxes worked out once, smallest first, so
+ * finding the zone for each of 40,000 bins doesn't test every zone's polygon every time. Gives the
+ * same zone as zoneAt: the smallest containing the point, the earliest drawn of equal ones.
+ */
+export function zoneLocator(layout: Layout): (p: Point) => Zone | undefined {
+  const zones = ofType(layout, 'zone').map((z) => {
+    const xs = z.polygon.map((q) => q[0]), ys = z.polygon.map((q) => q[1]);
+    return { z, area: Math.abs(signedArea(z.polygon)), box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  }).sort((a, b) => a.area - b.area);
+  return (p) => {
+    for (const { z, box } of zones) {
+      if (p[0] < box[0] || p[0] > box[2] || p[1] < box[1] || p[1] > box[3]) continue;
+      if (pointInPolygon(p, z.polygon)) return z;
+    }
+    return undefined;
+  };
 }
 
 /** Points with near-duplicates (within 1 mm) dropped, in first-seen order. */
