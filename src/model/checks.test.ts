@@ -544,10 +544,22 @@ describe('reversing onto dock doors', () => {
     expect(flagged(l, 'yard.dock')[0].message).toMatch(/stops 1000 mm out from dock door D01/);
   });
 
+  it('takes a van backing up to a level door, with no leveller to check', () => {
+    const l = site('uk');
+    addElement(l, { type: 'door', id: 'v', name: 'Van door', componentId: 'door.roller-shutter.global', buildingId: 'b', edge: 0, offsetMm: 30000, widthMm: 3000 }, lib);
+    addElement(l, { type: 'swept_path', id: 'p', name: 'Van', vehicleComponentId: 'vehicle.van-3.5t-lwb.global', points: [[0, -20000], [40000, -20000]], reversePoints: [[34159, -20000], [30000, -16000], [30000, -100]] }, lib);
+    expect(flagged(l, 'yard.dock')).toEqual([]);
+    expect(flagged(l, 'yard.swept')).toEqual([]);
+    expect(summary(l, 'yard.dock').note).toMatch(/Van backs onto Van door \(a level door\)/);
+    // A personnel door doesn't count.
+    (l.elements.find((e) => e.id === 'v') as never as { doorType: string }).doorType = 'personnel';
+    expect(flagged(l, 'yard.dock')[0].message).toMatch(/doesn't end at a dock door, a level door or in a trailer bay/);
+  });
+
   it('flags a reversing leg that ends away from any dock door, and one that starts across the trailer', () => {
     const l = docked();
     path(l).reversePoints = [[45000, -25000], [45000, -10000]];
-    expect(flagged(l, 'yard.dock')[0].message).toMatch(/doesn't end at a dock door or in a trailer bay \(the nearest dock door is 18 m from the back of the vehicle\)/);
+    expect(flagged(l, 'yard.dock')[0].message).toMatch(/doesn't end at a dock door, a level door or in a trailer bay \(the nearest dock door is 18 m from the back of the vehicle\)/);
     path(l).reversePoints = [[40000, -10000]];
     expect(flagged(l, 'yard.swept').map((i) => i.message)).toEqual(expect.arrayContaining([expect.stringMatching(/to start reversing, the tractor would have to swing \d+° from where it stopped/)]));
   });

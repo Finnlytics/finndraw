@@ -310,6 +310,20 @@
       "offsetMm": 20000
     },
     {
+      "doorType": "roller_shutter",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_ward_van",
+      "componentId": "door.roller-shutter.global",
+      "name": "Ward dispatch van door",
+      "buildingId": "bld_stores",
+      "edge": 0,
+      "offsetMm": 33000
+    },
+    {
       "heightMm": 3000,
       "thicknessMm": 100,
       "wallType": "insulated",
@@ -1449,7 +1463,7 @@
     },
     {
       "rotationDeg": 0,
-      "count": 5,
+      "count": 4,
       "vehicle": "van",
       "bayWidthMm": 3000,
       "bayDepthMm": 6500,
@@ -1459,8 +1473,92 @@
       "code": "V",
       "componentId": "yard.parking-car.global",
       "position": [
-        20000,
-        -12000
+        14000,
+        -18000
+      ]
+    },
+    {
+      "points": [
+        [
+          -12000,
+          -28000
+        ],
+        [
+          22000,
+          -28000
+        ]
+      ],
+      "vehicle": {
+        "id": "van-3.5t-lwb.global",
+        "name": "Van, 3.5 t, long wheelbase",
+        "vehicleType": "rigid",
+        "overallLengthMm": 6845,
+        "widthMm": 1990,
+        "frontOverhangMm": 1004,
+        "wheelbaseMm": 4325,
+        "rearOverhangMm": 1516,
+        "minTurningRadiusMm": 6600
+      },
+      "type": "swept_path",
+      "id": "swp_van_dock",
+      "name": "Van to the dock",
+      "reversePoints": [
+        [
+          16159,
+          -28000
+        ],
+        [
+          8000,
+          -27000
+        ],
+        [
+          8000,
+          -100
+        ]
+      ]
+    },
+    {
+      "points": [
+        [
+          -12000,
+          -28000
+        ],
+        [
+          41000,
+          -28000
+        ],
+        [
+          44000,
+          -24000
+        ]
+      ],
+      "vehicle": {
+        "id": "van-3.5t-lwb.global",
+        "name": "Van, 3.5 t, long wheelbase",
+        "vehicleType": "rigid",
+        "overallLengthMm": 6845,
+        "widthMm": 1990,
+        "frontOverhangMm": 1004,
+        "wheelbaseMm": 4325,
+        "rearOverhangMm": 1516,
+        "minTurningRadiusMm": 6600
+      },
+      "type": "swept_path",
+      "id": "swp_van_wards",
+      "name": "Van to ward dispatch",
+      "reversePoints": [
+        [
+          38000,
+          -22000
+        ],
+        [
+          33000,
+          -14000
+        ],
+        [
+          33000,
+          -100
+        ]
       ]
     },
     {
@@ -1616,6 +1714,6 @@
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up hospital stores building for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T21:12:07.479Z"
+    "updatedAt": "2026-12-05T21:42:27.512Z"
   }
 }

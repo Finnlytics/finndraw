@@ -39,6 +39,8 @@ export function makeHospitalStore(lib: ComponentLibrary): Layout {
     direction: 'both', opensOntoZoneId: 'zon_goods_in', shelterComponentId: 'shelter.fixed.eu', restraintComponentId: 'restraint.wheel.eu' });
   add({ type: 'door', id: 'dor_staff', componentId: 'door.personnel.global', name: 'Staff entrance', buildingId: 'bld_stores', edge: 1, offsetMm: 3000 });
   add({ type: 'door', id: 'dor_wards', componentId: 'door.roller-shutter.global', name: 'Door to the hospital corridor', buildingId: 'bld_stores', edge: 1, offsetMm: 20000, widthMm: 3000, heightMm: 3000 });
+  // The van that takes ward and community deliveries loads at ground level, its tail lift at this door.
+  add({ type: 'door', id: 'dor_ward_van', componentId: 'door.roller-shutter.global', name: 'Ward dispatch van door', buildingId: 'bld_stores', edge: 0, offsetMm: 33000, widthMm: 3000, heightMm: 3000 });
 
   // The pharmacy cold room: 100 mm panels, a hinged cold room door.
   add({ type: 'wall', id: 'wal_cold_s', name: 'Cold room front', componentId: 'cold-room.panel-100.global', start: [250, 14000], end: [9000, 14000], heightMm: 3000 });
@@ -98,7 +100,13 @@ export function makeHospitalStore(lib: ComponentLibrary): Layout {
   // The yard: the approach to the dock, a road, a gate and vans.
   add({ type: 'road', id: 'rd_service', name: 'Service road', componentId: 'yard.road-two-way.global', points: [[-15000, -28000], [48000, -28000], [48000, 30000]] });
   add({ type: 'gate', id: 'gat_service', name: 'Service gate', code: 'G1', componentId: 'yard.gate.global', position: [-15000, -32000], rotationDeg: 90 });
-  add({ type: 'parking', id: 'prk_vans', name: 'Van bays', code: 'V', componentId: 'yard.parking-car.global', vehicle: 'van', bayWidthMm: 3000, bayDepthMm: 6500, position: [20000, -12000], count: 5 });
+  add({ type: 'parking', id: 'prk_vans', name: 'Van bays', code: 'V', componentId: 'yard.parking-car.global', vehicle: 'van', bayWidthMm: 3000, bayDepthMm: 6500, position: [14000, -18000], count: 4 });
+
+  // The van's swept paths: in from the gate, past the dock and back onto it; and in, past the ward dispatch door and
+  // back up to it. Reversing is worked out approximately.
+  const van = 'vehicle.van-3.5t-lwb.global';
+  add({ type: 'swept_path', id: 'swp_van_dock', name: 'Van to the dock', vehicleComponentId: van, points: [[-12000, -28000], [22000, -28000]], reversePoints: [[16159, -28000], [8000, -27000], [8000, -100]] });
+  add({ type: 'swept_path', id: 'swp_van_wards', name: 'Van to ward dispatch', vehicleComponentId: van, points: [[-12000, -28000], [41000, -28000], [44000, -24000]], reversePoints: [[38000, -22000], [33000, -14000], [33000, -100]] });
 
   // A temperature mapping study of the cold room from the WHO grid. Fixed ids keep the file stable.
   const cold = findElement(layout, 'zon_cold', 'zone')!;

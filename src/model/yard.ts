@@ -93,9 +93,14 @@ export interface SweptHit {
   part: 'tractor' | 'trailer';
 }
 
-/** Where a reversing swept path ends: the dock door it backs onto, how square and how far off centre. */
+/**
+ * Where a reversing swept path ends: the dock door it backs onto (or a level door in an outside wall, such as a
+ * roller shutter a van loads at), how square and how far off centre.
+ */
 export interface DockArrival {
   door: Door;
+  /** True for a level door rather than a dock door: no leveller, so its lip isn't checked. */
+  level: boolean;
   /** From the door's centre line to the middle of the back of the vehicle, across the door. */
   offsetMm: number;
   /** Angle between the last unit (the trailer) and straight out from the door, degrees. */
@@ -103,6 +108,9 @@ export interface DockArrival {
   /** From the wall's outside face to the back of the vehicle; negative is into the wall. */
   gapMm: number;
 }
+
+/** Doors in an outside wall a vehicle can back up to at ground level. */
+const LEVEL_DOORS = new Set<Door['doorType']>(['roller_shutter', 'high_speed', 'strip_curtain']);
 
 /** The back of a reversing path ends this near a dock door to count as backing onto it. */
 const ARRIVE_ACROSS_MM = 1500, ARRIVE_OUT_MM = 3000;
@@ -117,16 +125,20 @@ export function dockArrival(layout: Layout, el: SweptPath, r: SweptResult = swep
   if (!end) return null;
   let best: DockArrival | null = null, score = Infinity;
   for (const d of ofType(layout, 'door')) {
-    if (d.doorType !== 'dock') continue;
+    // Dock doors, and doors a vehicle can back up to at ground level; not doors for people or into cold rooms.
+    const level = LEVEL_DOORS.has(d.doorType);
+    if (d.doorType !== 'dock' && !level) continue;
     const place = doorPlace(layout, d);
     if (!place?.building) continue;
     const out = scale(place.edge.inward, -1), along = place.edge.dir;
     const u = dot(sub(end.rear, place.center), along), v = dot(sub(end.rear, place.center), out);
     if (Math.abs(u) > d.widthMm / 2 + ARRIVE_ACROSS_MM || v < -ARRIVE_OUT_MM || v > ARRIVE_OUT_MM) continue;
-    if (Math.abs(u) + Math.abs(v) >= score) continue;
-    score = Math.abs(u) + Math.abs(v);
+    // A dock door wins over a level door just as near.
+    const sc = Math.abs(u) + Math.abs(v) + (level ? 1 : 0);
+    if (sc >= score) continue;
+    score = sc;
     const skew = (Math.acos(Math.max(-1, Math.min(1, dot(end.rearHeading, out)))) * 180) / Math.PI;
-    best = { door: d, offsetMm: Math.round(Math.abs(u)), skewDeg: Math.round(skew * 10) / 10, gapMm: Math.round(v) };
+    best = { door: d, level, offsetMm: Math.round(Math.abs(u)), skewDeg: Math.round(skew * 10) / 10, gapMm: Math.round(v) };
   }
   return best;
 }
@@ -304,14 +316,14 @@ function dockApproachChecks(layout: Layout, c: Collector) {
       }
       const docks = ofType(layout, 'door').filter((d) => d.doorType === 'dock').map((d) => doorPlace(layout, d)?.center).filter((x): x is Point => !!x);
       const near = docks.length ? Math.min(...docks.map((q) => dist(q, end.rear))) : null;
-      c.warn('yard.dock', `${name}: the reversing leg doesn't end at a dock door or in a trailer bay${near !== null ? ` (the nearest dock door is ${metres(near)} from the back of the vehicle)` : ''}`, p.id);
+      c.warn('yard.dock', `${name}: the reversing leg doesn't end at a dock door, a level door or in a trailer bay${near !== null ? ` (the nearest dock door is ${metres(near)} from the back of the vehicle)` : ''}`, p.id);
       continue;
     }
-    const door = `dock door ${a.door.doorNumber ?? label(a.door)}`;
+    const door = a.level ? `${label(a.door)} (a level door)` : `dock door ${a.door.doorNumber ?? label(a.door)}`;
     sides.push(`${name} backs onto ${door}${side ? `, ${side === 'straight' ? 'straight back' : `${side} side`}` : ''}`);
     const width = p.vehicle.trailerWidthMm ?? p.vehicle.widthMm;
     const skewMm = width * Math.sin((a.skewDeg * Math.PI) / 180);
-    if (skewMm > slack) {
+    if (!a.level && skewMm > slack) {
       c.warn('yard.dock', `${name}: the ${p.vehicle.vehicleType === 'articulated' ? 'trailer' : 'vehicle'} arrives at ${door} ${a.skewDeg}° off square, so one back corner is ${Math.round(skewMm)} mm further out than the other, more than the ${slack} mm the leveller's lip allows (reversing is worked out approximately)`, p.id, f);
     }
     if (a.door.leveller) {
@@ -327,7 +339,7 @@ function dockApproachChecks(layout: Layout, c: Collector) {
   }
   c.summary('yard.dock', 'Reversing onto dock doors and into bays', paths.length,
     paths.length
-      ? `${paths.length} swept paths ending with a reversing leg: the dock door each backs onto, how square the trailer arrives (the leveller's lip allows ${slack} mm between its back corners), how far off the door's centre against the leveller's width, and how far out it stops${intoBays ? `; and for the ${intoBays} backing into a trailer bay, whether the trailer (or the whole vehicle, for bays with tractors and HGV parking) ends inside the bay` : ''}.${sides.length ? ` ${sides.join('; ')}.` : ''}${seat ? ` Sight and blind side are for a ${seat}-hand drive cab.` : ' Set the region for sight and blind side.'} Reversing is worked out approximately`
+      ? `${paths.length} swept paths ending with a reversing leg: the dock door (or level door) each backs onto, how square the trailer arrives (the leveller's lip allows ${slack} mm between its back corners), how far off the door's centre against the leveller's width, and how far out it stops${intoBays ? `; and for the ${intoBays} backing into a trailer bay, whether the trailer (or the whole vehicle, for bays with tractors and HGV parking) ends inside the bay` : ''}.${sides.length ? ` ${sides.join('; ')}.` : ''}${seat ? ` Sight and blind side are for a ${seat}-hand drive cab.` : ' Set the region for sight and blind side.'} Reversing is worked out approximately`
       : 'No swept paths ending with a reversing leg (draw one with the Swept path tool, S, and press R where the vehicle stops to reverse)',
     paths.length ? f : null);
 }

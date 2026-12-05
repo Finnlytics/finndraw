@@ -112,13 +112,16 @@ Yard
   to the vehicle's tightest turn (minTurningRadiusMm, or turnRadiusMm if larger). vehicle is a profile: vehicleType
   articulated or rigid, overallLengthMm, widthMm, frontOverhangMm, wheelbaseMm, rearOverhangMm, fifthWheelLeadMm,
   trailerLengthMm, trailerWidthMm, kingpinToFrontMm, kingpinToAxleMm, minTurningRadiusMm. check_swept_path works out
-  where the body goes and what it hits; the library has vehicle.artic-16.5m.eu and vehicle.tractor-trailer-53ft.na.
+  where the body goes and what it hits; the library has vehicle.artic-16.5m.eu, vehicle.tractor-trailer-53ft.na and
+  vehicle.van-3.5t-lwb.global (a rigid 3.5 t van).
   reversePoints (optional) is a reversing leg after points: the path the middle of the back of the vehicle (the
   trailer's back) backs along from where it stopped, usually ending at the outside face of a dock door. The trailer
   follows it exactly; the tractor's line is an approximation, so say so when you report a reversing manoeuvre. To
   back onto a dock, drive past the door and stop, then reverse: the back swings towards the door. Corners of the
   reversing leg are rounded no tighter than the trailer can hold. validate's yard.dock check says which door it
-  backs onto, how square and centred it arrives, and whether it's a sight or blind side reverse.
+  backs onto, how square and centred it arrives, and whether it's a sight or blind side reverse. A van can back up
+  to a level door (a roller shutter, high speed door or strip curtain in an outside wall) instead of a dock door;
+  then there's no leveller to check.
   legs (optional) carry on after reversePoints, each from where the last stopped: [{ direction: forward|reverse,
   points }], forward the steering axle's path again, reverse the back's. A shunt forward to straighten up and back
   again is legs: [{ direction: forward, ... }, { direction: reverse, ... }]. A path that ends reversing into a
@@ -856,7 +859,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
           startSwingDeg: r.reverse.startSwingDeg,
           backSwings: r.reverse.turn,
           side: reverseSide(r.reverse.turn, driverSeat(l.site.region)),
-          dock: a ? { door: a.door.doorNumber ?? a.door.id, offsetMm: a.offsetMm, skewDeg: a.skewDeg, gapMm: a.gapMm } : null,
+          dock: a ? { door: a.door.doorNumber ?? a.door.id, ...(a.level && { level: true }), offsetMm: a.offsetMm, skewDeg: a.skewDeg, gapMm: a.gapMm } : null,
         };
       })(),
       legs: r.legs.length ? r.legs.map((leg) => ('turn' in leg
@@ -871,10 +874,10 @@ export function createServer(o: ServerOptions = {}): McpServer {
         })) : undefined,
       arrives: endsReversing(el) ? (() => {
         const a = dockArrival(l, el, r);
-        if (a) return { dock: a.door.doorNumber ?? a.door.id, offsetMm: a.offsetMm, skewDeg: a.skewDeg, gapMm: a.gapMm };
+        if (a) return { dock: a.door.doorNumber ?? a.door.id, ...(a.level && { levelDoor: true }), offsetMm: a.offsetMm, skewDeg: a.skewDeg, gapMm: a.gapMm };
         const b = bayArrival(l, el, r);
         if (b) return { trailerBays: b.bays.id, bay: b.bay, wholeVehicle: b.whole, outsideBayMm: b.outMm, skewDeg: b.skewDeg };
-        return { nowhere: 'The last reversing leg ends at no dock door or bay' };
+        return { nowhere: 'The last reversing leg ends at no dock door, level door or bay' };
       })() : undefined,
       note: r.reverse
         ? 'Forwards with the steering axle on the path, then each leg in turn: reversing with the back of the vehicle on the leg\'s points, forwards with the steering axle on them. The trailer\'s line reversing is exact for the model; the tractor\'s is an approximation and its steering isn\'t checked. Confirm reversing manoeuvres with swept path software.'

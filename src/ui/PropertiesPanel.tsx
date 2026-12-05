@@ -1076,9 +1076,9 @@ function ReverseStats({ el }: { el: SweptPath }) {
         const swing = leg.turn === 'straight' ? 'straight back' : `the back swings ${leg.turn}${side && side !== 'straight' ? ` (${side} side)` : ''}`;
         return <Stat key={i} label={name} value={`${what}${ed.fmt(pathLength(leg.path))}, ${swing}`} />;
       })}
-      {a && <Stat label="Backs onto" value={`Dock door ${a.door.doorNumber ?? a.door.name ?? ''}: ${a.skewDeg}° off square, ${ed.fmt(a.offsetMm)} off centre, ${ed.fmt(Math.max(a.gapMm, 0))} out`} />}
+      {a && <Stat label="Backs onto" value={`${a.level ? `${a.door.name ?? 'A door'} (level)` : `Dock door ${a.door.doorNumber ?? a.door.name ?? ''}`}: ${a.skewDeg}° off square, ${ed.fmt(a.offsetMm)} off centre, ${ed.fmt(Math.max(a.gapMm, 0))} out`} />}
       {bay && <Stat label="Backs into" value={`Bay ${bay.bay} of ${bay.bays.name ?? 'the trailer bays'}: ${bay.outMm > 100 ? `${ed.fmt(bay.outMm)} outside it` : 'inside its lines'}, ${bay.skewDeg}° to it`} />}
-      {ends && !a && !bay && <p className="text-xs text-warning">The last reversing leg doesn't end at a dock door or in a trailer bay.</p>}
+      {ends && !a && !bay && <p className="text-xs text-warning">The last reversing leg doesn't end at a dock door, a level door or in a trailer bay.</p>}
       {!ends && <p className="text-xs text-muted-foreground">It drives forwards at the end, so it isn't checked against a dock door or a bay.</p>}
       {r.reverses.some((x) => x.startSwingDeg > 15) && <p className="text-xs text-warning">To start reversing the {what} would have to swing {Math.max(...r.reverses.map((x) => x.startSwingDeg))}°: stop further on, or start the reversing leg in line.</p>}
       {tight > 0 && <p className="text-xs text-warning">{tight} {tight === 1 ? 'turn' : 'turns'} after the first leg {tight === 1 ? 'is' : 'are'} tighter than the vehicle can follow (reversing, {ed.fmt(rev.turnRadiusMm)}).</p>}

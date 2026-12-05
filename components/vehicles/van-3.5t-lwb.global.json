@@ -1,0 +1,53 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "vehicle.van-3.5t-lwb.global",
+  "family": "vehicle",
+  "name": "Van, 3.5 t, long wheelbase",
+  "description": "A 3.5 t van on a 4.3 m wheelbase, as hospitals, stores and parcel rounds use for small deliveries, with a box or panel body about as long as the chassis. Its floor is lower than a dock's, so at a dock door the leveller has to reach down to it; check the leveller's working range.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "vehicleType": "rigid",
+    "overallLengthMm": 6845,
+    "widthMm": 1990,
+    "frontOverhangMm": 1004,
+    "wheelbaseMm": 4325,
+    "rearOverhangMm": 1516,
+    "minTurningRadiusMm": 6600
+  },
+  "clearances": [
+    {
+      "name": "overall length, width, wheelbase and front overhang",
+      "valueMm": 6845,
+      "source": "Maker's figures for a 2011 long wheelbase 3.5 t chassis cab (4325 mm wheelbase), as listed by CarExpert",
+      "confirmed": true
+    },
+    {
+      "name": "rear overhang",
+      "valueMm": 1516,
+      "source": "Worked out from the overall length, wheelbase and front overhang; the listing's own 1350 mm doesn't add up to its length",
+      "confirmed": false
+    },
+    {
+      "name": "turning circle, kerb to kerb",
+      "valueMm": 14600,
+      "source": "Maker's figure in the same CarExpert listing (15,600 mm wall to wall)",
+      "confirmed": true
+    },
+    {
+      "name": "steering axle's tightest path, radius",
+      "valueMm": 6600,
+      "source": "Worked out from the 14.6 m kerb to kerb circle: the radius at which the outside front wheel runs on 7.3 m, taking a 1.72 m track",
+      "confirmed": false,
+      "note": "The track is taken, not read. Check against the van's own data sheet or swept path software"
+    }
+  ],
+  "sources": [
+    {
+      "title": "CarExpert, Mercedes-Benz Sprinter 2011 exterior and dimensions (long wheelbase chassis cab)",
+      "url": "https://www.carexpert.co.nz/mercedes-benz/sprinter/2011/exterior-and-dimensions",
+      "confirmed": true
+    }
+  ]
+}
