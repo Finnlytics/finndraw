@@ -8,7 +8,7 @@
 import { type ComponentLibrary } from '@/model/components';
 import { deriveWms } from '@/model/derive';
 import { cornerPoints, elementPoints, findElement, translateElement } from '@/model/geometry';
-import { mappingStudyInput, planLoggers } from '@/model/mapping';
+import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
 import type { Element, Layout, MappingStudy, Point, Underlay } from '@/model/types';
 import { fitScale, turnUnderlay } from '@/model/underlay';
@@ -18,6 +18,7 @@ import { type Issue, checkLayout, validateSchema } from '@/model/validate';
 import { bounds, dist } from '@/model/vec2';
 import { newInference } from './inference';
 import { pickPictureFile, readPicture } from './picture';
+import { type HeatMode, type ReadingsInput, setReadings } from '@/model/results';
 import { LIBRARY } from './library';
 import { type SnapTargets, snapTargets } from './snap';
 import { MoveDrag, type Overlay, type Tool, type ToolName, emptyOverlay, makeTool } from './tools';
@@ -46,6 +47,18 @@ type PickerWindow = Window & {
 const PICKER_TYPES = [{ description: 'FinnDraw layout', accept: { 'application/json': ['.json'] } }];
 
 export type ViewMode = 'plan' | '3d' | 'split';
+
+/** A heat map of a mapping study's results shown over the plan. */
+export interface HeatView {
+  studyId: string;
+  mode: HeatMode;
+  /** For mode 'time', in milliseconds as the loggers wrote it. */
+  timeMs?: number;
+  /** The nth logger from the bottom at each position, or every height. */
+  height: number | 'all';
+  /** Colour across the zone's temperature range, or across the readings. */
+  scale: 'range' | 'readings';
+}
 
 export interface ToolOptions {
   rackingComponentId: string;
@@ -415,7 +428,10 @@ export class Editor {
     const s = findElement(this.layout, id, 'mapping_study');
     const zone = findElement(this.layout, s?.zoneId, 'zone');
     if (!s || !zone) return;
-    this.commit(() => { s.loggers = planLoggers(this.layout, zone, { spacingMm: s.gridSpacingMm, ceilingHeightMm: s.ceilingHeightMm }); });
+    this.commit(() => {
+      s.loggers = planLoggers(this.layout, zone, { spacingMm: s.gridSpacingMm, ceilingHeightMm: s.ceilingHeightMm });
+      pruneResults(s);
+    });
   }
 
   /** Change a mapping study's loggers as one undo step. */
@@ -499,6 +515,59 @@ export class Editor {
   /** True for elements the plan doesn't let you pick or move: hidden or locked pictures. */
   pinned(el: Element | undefined) {
     return el?.type === 'underlay' && (!!el.locked || !!el.hidden);
+  }
+
+  // --- mapping study results ------------------------------------------------
+
+  heat: HeatView | null = null;
+  /** Logger files waiting to be matched to a study's loggers in the import dialog. */
+  readingsImport: { studyId: string; files: File[] } | null = null;
+
+  setHeat(h: HeatView | null) {
+    this.heat = h;
+    this.emit();
+  }
+
+  /** Open the import dialog for a study with some files, picking them if none are given. */
+  async startReadingsImport(studyId: string, files?: File[]) {
+    let list = files;
+    if (!list) {
+      list = await new Promise<File[]>((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.multiple = true;
+        input.accept = '.csv,.txt,.tsv,text/csv,text/plain';
+        input.onchange = () => resolve([...(input.files ?? [])]);
+        input.oncancel = () => resolve([]);
+        input.click();
+      });
+    }
+    if (!list.length) return;
+    this.readingsImport = { studyId, files: list };
+    this.emit();
+  }
+
+  closeReadingsImport() {
+    this.readingsImport = null;
+    this.emit();
+  }
+
+  /** Put readings on a study as one undo step, and show them as a heat map. */
+  importReadings(studyId: string, items: ReadingsInput[]) {
+    const s = findElement(this.layout, studyId, 'mapping_study');
+    if (!s || !items.length) return;
+    this.commit(() => setReadings(s, items));
+    this.readingsImport = null;
+    this.heat = { studyId, mode: 'max', height: 'all', scale: 'range' };
+    this.flash(`Imported readings for ${items.length} ${items.length === 1 ? 'logger' : 'loggers'}`);
+  }
+
+  clearReadings(studyId: string) {
+    const s = findElement(this.layout, studyId, 'mapping_study');
+    if (!s?.results) return;
+    this.commit(() => { delete s.results; });
+    if (this.heat?.studyId === studyId) this.heat = null;
+    this.emit();
   }
 
   deleteSelection() {

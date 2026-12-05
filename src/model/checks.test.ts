@@ -263,7 +263,7 @@ describe('checkLayout', () => {
     const r = checkLayout(l, lib);
     expect(r.checked.map((c) => c.id)).toEqual([
       'dock.centres', 'dock.height', 'door.width', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
-      'racking.overlap', 'mapping.grid', 'mapping.heights',
+      'racking.overlap', 'mapping.grid', 'mapping.heights', 'mapping.results',
     ]);
     const text = JSON.stringify(r).toLowerCase();
     expect(text).not.toContain('complian');

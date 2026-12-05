@@ -201,6 +201,7 @@ export function setPositionHeights(study: MappingStudy, position: Point, heights
   const rest = study.loggers.filter((l) => !samePlace(l.position, position));
   rest.splice(Math.min(at, rest.length), 0, ...kept);
   study.loggers = rest;
+  pruneResults(study);
 }
 
 /** Add a position with loggers at the given heights, named with the next free number (L07, D02...). */
@@ -216,6 +217,15 @@ export function addLoggerPosition(study: MappingStudy, position: Point, heights:
 
 export function removeLoggerPosition(study: MappingStudy, position: Point): void {
   study.loggers = study.loggers.filter((l) => !samePlace(l.position, position));
+  pruneResults(study);
+}
+
+/** Drop readings for loggers no longer in the study. */
+export function pruneResults(study: MappingStudy): void {
+  if (!study.results) return;
+  const ids = new Set(study.loggers.map((l) => l.id));
+  study.results.series = study.results.series.filter((s) => ids.has(s.loggerId));
+  if (!study.results.series.length) delete study.results;
 }
 
 export function setPositionPurpose(study: MappingStudy, position: Point, purpose: LoggerPurpose): void {

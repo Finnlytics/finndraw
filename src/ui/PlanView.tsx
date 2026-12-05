@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { STAIR_GOING_MM, buildingEdge, doorPlace, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { heatGrid, heatPoints, studyRange, studySummary } from '@/model/results';
+import { STAIR_GOING_MM, buildingEdge, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
 import { loggerPositions } from '@/model/mapping';
 import { rackRows, runLength } from '@/model/racking';
@@ -252,6 +253,99 @@ const ORDER: Record<Element['type'], number> = {
   road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
   area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11, underlay: -1,
 };
+
+
+/** The heat map's colour for a value from 0 (cold) to 1 (hot), mixed from the --fd-heat tokens. */
+function heatFill(t: number): string {
+  const q = Math.round(Math.max(0, Math.min(1, t)) * 50) * 2;
+  return q <= 50
+    ? `color-mix(in oklab, hsl(var(--fd-heat-mid)) ${q * 2}%, hsl(var(--fd-heat-cold)))`
+    : `color-mix(in oklab, hsl(var(--fd-heat-hot)) ${(q - 50) * 2}%, hsl(var(--fd-heat-mid)))`;
+}
+
+/** What the heat map shows: the values at each position, the zone, and the colour scale. */
+function useHeat(ed: Editor) {
+  const h = ed.heat;
+  const study = h && findElement(ed.layout, h.studyId, 'mapping_study');
+  const zone = study && findElement(ed.layout, study.zoneId, 'zone');
+  if (!h || !study?.results) return null;
+  const points = heatPoints(ed.layout, study, h.mode, { timeMs: h.timeMs, height: h.height });
+  const range = studyRange(ed.layout, study);
+  const sum = studySummary(ed.layout, study);
+  const lo = h.scale === 'range' && range ? range.minC : sum.minC ?? 0;
+  const hi = h.scale === 'range' && range ? range.maxC : sum.maxC ?? 1;
+  return { h, study, zone, points, lo, hi: hi > lo ? hi : lo + 1 };
+}
+
+/** The heat map over the study's zone, in plan millimetres. Cells of one colour in a row are drawn as one. */
+function HeatLayer({ ed }: { ed: Editor }) {
+  const heat = useHeat(ed);
+  if (!heat?.zone || !heat.points.length) return null;
+  const g = heatGrid(heat.zone.polygon, heat.points);
+  if (!g) return null;
+  const rects: { x: number; y: number; w: number; fill: string }[] = [];
+  for (let j = 0; j < g.ny; j++) {
+    let run: { i0: number; fill: string } | null = null;
+    for (let i = 0; i <= g.nx; i++) {
+      const v = i < g.nx ? g.values[j * g.nx + i] : NaN;
+      const fill = Number.isNaN(v) ? '' : heatFill((v - heat.lo) / (heat.hi - heat.lo));
+      if (run && fill !== run.fill) {
+        rects.push({ x: g.x0 + run.i0 * g.cellMm, y: g.y0 + j * g.cellMm, w: (i - run.i0) * g.cellMm, fill: run.fill });
+        run = null;
+      }
+      if (!run && fill) run = { i0: i, fill };
+    }
+  }
+  const clip = `heat-${heat.study.id}`;
+  return (
+    <g className="pointer-events-none" opacity={0.6}>
+      <clipPath id={clip}><polygon points={pts(heat.zone.polygon)} /></clipPath>
+      <g clipPath={`url(#${clip})`}>
+        {rects.map((r, k) => <rect key={k} x={r.x} y={r.y} width={r.w + 1} height={g.cellMm + 1} style={{ fill: r.fill }} />)}
+      </g>
+    </g>
+  );
+}
+
+/** Each position's value on the heat map, in screen space. */
+function HeatLabels({ ed, cam }: { ed: Editor; cam: Cam }) {
+  const heat = useHeat(ed);
+  if (!heat) return null;
+  return (
+    <g className="pointer-events-none select-none">
+      {heat.points.map((p) => {
+        const [x, y] = toScreen(cam, p.position);
+        return (
+          <text key={p.prefix + p.position.join(',')} x={x} y={y + 14} className={cn('font-sans font-semibold stroke-canvas', p.outside ? 'fill-destructive' : 'fill-foreground')} fontSize={11} textAnchor="middle" paintOrder="stroke" strokeWidth={3}>
+            {(Math.round(p.value * 10) / 10).toLocaleString('en-GB')}
+          </text>
+        );
+      })}
+    </g>
+  );
+}
+
+const HEAT_TITLE = { max: 'Highest', mean: 'Mean', min: 'Lowest', time: 'At' } as const;
+
+function HeatLegend() {
+  const ed = useEditor();
+  const heat = useHeat(ed);
+  if (!heat) return null;
+  const f = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString('en-GB')} °C`;
+  const title = heat.h.mode === 'time' && heat.h.timeMs !== undefined ? `At ${new Date(heat.h.timeMs).toISOString().slice(0, 16).replace('T', ' ')}` : `${HEAT_TITLE[heat.h.mode]} of the study`;
+  return (
+    <div className="pointer-events-auto absolute bottom-3 right-3 w-56 rounded-md border border-border bg-card/95 p-2 text-[11px] text-card-foreground shadow-md">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="truncate font-medium">{heat.study.name}</span>
+        <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => ed.setHeat(null)} aria-label="Hide the heat map">Hide</button>
+      </div>
+      <div className="mb-1 text-muted-foreground">{title}{heat.h.height === 'all' ? ', every height' : `, logger ${heat.h.height} from the bottom`}</div>
+      <div className="bg-heat-ramp h-2 rounded-sm" />
+      <div className="mt-0.5 flex justify-between tabular-nums text-muted-foreground"><span>{f(heat.lo)}</span><span>{f(heat.hi)}</span></div>
+      {!heat.zone && <p className="mt-1 text-warning">The study has no zone, so only the values are shown.</p>}
+    </div>
+  );
+}
 
 /** Pictures to trace over, under everything else. One that isn't in the file shows where it goes. */
 const UnderlayLayer = memo(function UnderlayLayer({ ed, selection }: { ed: Editor; rev: number; selection: string }) {
@@ -519,11 +613,16 @@ export function PlanView() {
       className="relative h-full w-full overflow-hidden bg-canvas"
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => {
-        const f = e.dataTransfer.files[0];
+        const all = [...e.dataTransfer.files];
+        const f = all[0];
         if (!f) return;
         e.preventDefault();
-        if (f.type.startsWith('image/')) void ed.addPicture(f);
-        else ed.flash('Drop a picture (PNG, JPEG or WebP) to trace over it');
+        if (f.type.startsWith('image/')) return void ed.addPicture(f);
+        const readings = all.filter((x) => /\.(csv|txt|tsv)$/i.test(x.name));
+        const study = ed.selection.map((id) => ed.element(id)).find((x) => x?.type === 'mapping_study')
+          ?? (ofType(ed.layout, 'mapping_study').length === 1 ? ofType(ed.layout, 'mapping_study')[0] : undefined);
+        if (readings.length && study) return void ed.startReadingsImport(study.id, readings);
+        ed.flash(readings.length ? 'Select the mapping study the readings are for, then drop them again' : 'Drop a picture to trace over, or logger readings (CSV) onto a selected mapping study');
       }}
     >
       <svg
@@ -545,7 +644,9 @@ export function PlanView() {
         <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
           <UnderlayLayer ed={ed} rev={ed.rev} selection={ed.selection.join(',')} />
           <ElementsLayer layout={ed.layout} rev={ed.rev} selection={ed.selection.join(',')} hover={ed.hoverId} />
+          <HeatLayer ed={ed} />
         </g>
+        <HeatLabels ed={ed} cam={cam} />
         <Labels layout={ed.layout} cam={cam} />
         <Handles ed={ed} cam={cam} />
         <OverlayLayer overlay={ed.overlay} layout={ed.layout} cam={cam} />
@@ -559,6 +660,7 @@ export function PlanView() {
         </div>
       )}
       <ScaleBar zoom={cam.z} />
+      <HeatLegend />
       {!ed.layout.elements.length && <EmptyHint />}
     </div>
   );

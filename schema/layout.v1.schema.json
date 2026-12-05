@@ -1642,6 +1642,65 @@
               }
             }
           }
+        },
+        "results": {
+          "type": "object",
+          "description": "Logger readings. Times are as the loggers wrote them; each reading is t seconds after start.",
+          "required": [
+            "start",
+            "series"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "start": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "loggerId",
+                  "t",
+                  "c"
+                ],
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^x-": {}
+                },
+                "properties": {
+                  "loggerId": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "serial": {
+                    "type": "string"
+                  },
+                  "t": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "description": "Seconds after start"
+                  },
+                  "c": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "description": "Temperature, °C"
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },

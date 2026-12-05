@@ -11,6 +11,7 @@ import type { ViewMode } from '@/editor/editor';
 import { HelpDialog } from './HelpDialog';
 import { PlanView } from './PlanView';
 import { PropertiesPanel } from './PropertiesPanel';
+import { ReadingsDialog } from './ReadingsDialog';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { useEditor } from './useEditor';
@@ -135,6 +136,7 @@ export function App() {
       </div>
       <StatusBar />
       <HelpDialog open={help} onOpenChange={setHelp} />
+      <ReadingsDialog />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
 import type { Aisle, Building, Door, Layout, Point, RackingRun, SiteRegion } from './types';
 import { add, centroid, convexOverlap, edges, pointInPolygon, scale } from './vec2';
 import { mappingChecks } from './mapping';
+import { resultsChecks } from './results';
 
 export interface CheckIssue {
   level: 'error' | 'warning';
@@ -343,5 +344,6 @@ export function standardsChecks(layout: Layout, library: ComponentLibrary = []):
   aisleChecks(layout, c);
   overlapChecks(layout, c);
   mappingChecks(layout, c);
+  resultsChecks(layout, c);
   return { issues: c.issues, checked: c.checked };
 }

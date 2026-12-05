@@ -502,6 +502,31 @@ export interface MappingStudy extends Base {
   /** Planned length of the study: WHO gives 7 days for ambient stores and 24 to 72 hours for cold rooms. */
   durationHours?: number;
   loggers: MappingLogger[];
+  /** Readings from the study's loggers, once it has been run. Kept in the layout file. */
+  results?: MappingResults;
+}
+
+/**
+ * Logger readings for a mapping study. Times are as the loggers wrote them (no time zone applied),
+ * each reading in seconds after `start`, so a week of readings every few minutes stays compact.
+ */
+export interface MappingResults {
+  /** The time of the first reading of any logger, as written: ISO 8601 date and time without a zone. */
+  start: string;
+  series: LoggerReadings[];
+}
+
+export interface LoggerReadings {
+  /** The MappingLogger these are from. */
+  loggerId: string;
+  /** Where they came from, such as the file name. */
+  source?: string;
+  /** The logger's serial number, when the file gave it. */
+  serial?: string;
+  /** Seconds after the results' start, one per reading, in order. */
+  t: number[];
+  /** Temperature in °C, one per reading. */
+  c: number[];
 }
 
 /** A side of a rectangular element, standing at its front (local -y) looking in. */

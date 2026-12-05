@@ -16,3 +16,5 @@ export * from './standards';
 export * from './checks';
 export * from './mapping';
 export * from './underlay';
+export * from './readings';
+export * from './results';

@@ -135,8 +135,40 @@ the WHO guidance (one every 10 m by default, at the heights for the ceiling) and
 just inside each door into the zone. Select the study and drag a position on the plan to move its
 loggers; edit heights, add or remove positions and mark what each is for (grid, door, cooling unit,
 control sensor) in the properties. The study is saved in the layout as a `mapping_study` element
-with each logger's position, height and a stable id, ready for results later. The MCP server's
-`plan_mapping_study` does the same.
+with each logger's position, height and a stable id. The MCP server's `plan_mapping_study` does the
+same.
+
+### Results
+
+Once the study has run, select it and press "Import readings" (or drop the files on the plan with
+the study selected). FinnDraw reads:
+
+- **Any CSV** (comma, semicolon or tab separated, decimal commas too) with a time column, or a date
+  column and a time column, and a temperature column: one logger per file, or one column per logger
+  headed with its label.
+- **HOBOware exports** from Onset loggers: the "Plot Title" line, `Date Time, GMT+01:00` headings,
+  the serial number from `LGR S/N`, and dates and times in one column or two.
+- Files laid out like Lascar EasyLog exports (`Time`, `Celsius(°C)` and `Serial Number` columns)
+  read as a plain CSV, with the serial number kept.
+
+Temperatures in °F are turned into °C. Each file or column is matched to a logger by its label in
+the file name or heading (`L03-2.csv`, `l3_2`, a column headed `L03-2`), and the import dialog lets
+you change any match. Dates like 03/04/2026 are read day first or month first from the dates
+themselves where a day is over 12; otherwise you choose. Times are read as the loggers wrote them,
+with no time zone applied, so export every logger in the same zone.
+
+The study then shows, per logger, the lowest, mean and highest reading and how many were outside
+the zone's temperature range (the zone's own, or FinnWMS's default for its type), with the reading
+interval, the mean kinetic temperature (ΔH 83.144 kJ/mol) and the time spent outside the range.
+The checks list each logger that went outside the range, loggers with no readings and readings
+that don't cover the planned length of the study. The heat map colours the zone from the readings
+(inverse distance weighting between logger positions) for the study's highest, mean or lowest, or
+at a time you slide to, at every height or one logger height, across the zone's range or the
+readings' own.
+
+The readings are kept on the study in the layout file (`results`: a start time, then each logger's
+readings as seconds after it and °C), so a week of readings every five minutes from 70 loggers adds
+about 2 MB. Nothing leaves the browser.
 
 ## The layout format
 
@@ -174,7 +206,8 @@ The rules that matter:
   `marshalling_lanes` and `road`, `mezzanine` (a deck with its height, load rating and stairs),
   `conveyor` (roller or belt along points, or a spiral), `equipment` (packing benches, chargers,
   tanks: a box or cylinder by its centre), `area` (floor that isn't stock: MHE charging, ante room,
-  office, plant), `mapping_study` (temperature loggers for a zone) and `underlay` (a picture to
+  office, plant), `mapping_study` (temperature loggers for a zone, with their readings in
+  `results` once it has run) and `underlay` (a picture to
   trace over: its `image` with `fileName`, `mediaType`, `widthPx`, `heightPx` and an optional base64
   `dataUrl`, the `position` of its bottom left corner, `rotationDeg`, `mmPerPx`, `opacity`, `locked`
   and `hidden`; drawing only). A reader should skip element types it doesn't know: new ones are
@@ -296,8 +329,8 @@ Not built yet, in no particular order:
   from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - FinnWMS's import of the export (that's FinnWMS's side).
-- Results for temperature mapping studies (logger readings shown over the plan), and studies for
-  Quality.
+- Mapping studies for Quality (a study's results as a record with sign-off), and more logger
+  export formats once real files are to hand.
 - Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the
   makers' tables, and truck profiles from real data sheets.
 - Flue spaces between separate racking runs, rack to wall clearances, and swept paths in the yard.

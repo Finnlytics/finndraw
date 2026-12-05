@@ -146,6 +146,10 @@ export function validateLayout(data: unknown): Issue[] {
         const labels = el.loggers.map((lg) => lg.label);
         const dupes = labels.filter((x, i) => labels.indexOf(x) !== i);
         if (dupes.length) warn(`${label(el)}: logger labels used more than once (${[...new Set(dupes)].slice(0, 5).join(', ')})`, el.id);
+        for (const s of el.results?.series ?? []) {
+          if (!ids.has(s.loggerId)) err(`${label(el)}: it has readings for the logger ${s.loggerId}, which isn't in the study`, el.id);
+          if (s.t.length !== s.c.length) err(`${label(el)}: the readings for ${s.loggerId} have ${s.t.length} times and ${s.c.length} temperatures`, el.id);
+        }
         break;
       }
       default:

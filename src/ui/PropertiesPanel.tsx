@@ -18,6 +18,7 @@ import { underlaySize } from '@/model/underlay';
 import { formatAddress } from '@/model/address';
 import { DEFAULT_LEVELLER } from '@/model/ops';
 import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectField, Stat, TextField } from './Fields';
+import { StudyResults } from './StudyResults';
 import { useEditor } from './useEditor';
 
 const TYPE_LABEL: Record<Element['type'], string> = {
@@ -697,10 +698,12 @@ function StudyBody({ el, set }: { el: MappingStudy; set: Setter }) {
         Heights for a {ed.fmt(ceiling)} ceiling: {whoLoggerHeights(ceiling).map((h) => ed.fmt(h)).join(', ')}. Select the study and drag a position on the plan to move its loggers.
       </p>
       <div className="flex flex-wrap gap-1.5">
-        <Button size="sm" variant="outline" disabled={!zone} onClick={() => { if (confirm('Replace every logger with a new grid?')) ed.regenerateStudy(el.id); }}><RefreshCw />Make the grid again</Button>
+        <Button size="sm" variant="outline" disabled={!zone} onClick={() => { if (confirm(el.results ? 'Replace every logger with a new grid? Readings for loggers that go are removed.' : 'Replace every logger with a new grid?')) ed.regenerateStudy(el.id); }}><RefreshCw />Make the grid again</Button>
         <Button size="sm" variant="outline" disabled={!zone} onClick={() => ed.editStudy(el.id, (st) => { addLoggerPosition(st, centroid(zone!.polygon), whoLoggerHeights(ceiling)); })}><Plus />Add a position</Button>
       </div>
-      <ul className="space-y-1.5 pt-1">
+      <StudyResults el={el} />
+      <p className="pt-2 text-xs font-medium text-muted-foreground">Positions</p>
+      <ul className="space-y-1.5">
         {groups.map((g) => (
           <li key={`${g.prefix}${g.position.join(',')}`} className="rounded-md border border-border p-2 text-xs">
             <div className="mb-1 flex items-center justify-between gap-2">

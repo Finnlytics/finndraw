@@ -98,6 +98,9 @@
     --fd-zone-receiving: 189 80% 45%;
     --fd-zone-packing: 300 50% 60%;
     --fd-zone-dispatch: 60 70% 45%;
+    --fd-heat-cold: 215 90% 58%;
+    --fd-heat-mid: 48 95% 55%;
+    --fd-heat-hot: 0 85% 58%;
   }
 
   [data-theme='light'] {
@@ -175,6 +178,9 @@
     --fd-zone-receiving: 189 80% 38%;
     --fd-zone-packing: 300 45% 50%;
     --fd-zone-dispatch: 55 80% 38%;
+    --fd-heat-cold: 215 85% 50%;
+    --fd-heat-mid: 45 95% 50%;
+    --fd-heat-hot: 0 80% 50%;
   }
 }
 
@@ -259,6 +265,10 @@
   --radius-lg: var(--shadcn-radius);
   --radius-md: calc(var(--shadcn-radius) - 2px);
   --radius-sm: calc(var(--shadcn-radius) - 4px);
+}
+
+@utility bg-heat-ramp {
+  background-image: linear-gradient(90deg, hsl(var(--fd-heat-cold)), hsl(var(--fd-heat-mid)), hsl(var(--fd-heat-hot)));
 }
 
 @utility bg-brand-gradient {
