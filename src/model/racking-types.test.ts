@@ -95,16 +95,19 @@ describe('racking types', () => {
   });
 });
 
+/** The export schema with every object closed, so a field the schema doesn't name fails. */
+const closed = (s: unknown): unknown => {
+  if (Array.isArray(s)) return s.map(closed);
+  if (!s || typeof s !== 'object') return s;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(s)) out[k] = closed(v);
+  if (out.properties && out.additionalProperties === undefined) out.additionalProperties = false;
+  return out;
+};
+const strictExport = new Ajv2020({ allErrors: true, strict: false }).compile(closed(schema) as object);
+
 describe('dock shelters and restraints in the FinnWMS export', () => {
-  const closed = (s: unknown): unknown => {
-    if (Array.isArray(s)) return s.map(closed);
-    if (!s || typeof s !== 'object') return s;
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(s)) out[k] = closed(v);
-    if (out.properties && out.additionalProperties === undefined) out.additionalProperties = false;
-    return out;
-  };
-  const strict = new Ajv2020({ allErrors: true, strict: false }).compile(closed(schema) as object);
+  const strict = strictExport;
 
   it('gives a dock its shelter or seal and its restraint when the door has them, and leaves them out when not', () => {
     const l = createLayout({ name: 'Docks' });
@@ -166,9 +169,36 @@ describe('sortation', () => {
     expect(chutes).toHaveLength(40 * 3);
     const zs = chutes.slice(0, 3).map((s) => (s.kind === 'box' ? s.center[2] : 0));
     expect(zs[0]).toBeGreaterThan(zs[2]);
-    // The FinnWMS export has no bins from a sorter yet, and stays valid.
-    expect(deriveWms(l).bins.some((b) => b.source.elementId === 'c')).toBe(false);
+    // Each chute is a staging bin in the FinnWMS export, and the export stays valid.
+    expect(deriveWms(l).bins.filter((b) => b.source.elementId === 'c')).toHaveLength(40);
     expect(validateWmsExport(JSON.parse(JSON.stringify(deriveWms(l))))).toEqual([]);
+  });
+
+  it('makes each chute or spur a staging bin FinnWMS can direct goods to, with stable ids and labels', () => {
+    const { l, c } = sorterSite('conveyor.sorter-sliding-shoe.global', [[5000, 20000], [35000, 20000]]);
+    addElement(l, { type: 'zone', id: 'z', name: 'Sortation', code: 'SRT', zoneType: 'staging', polygon: rect(0, 0, 80000, 50000) });
+    const exp = deriveWms(l);
+    const bins = exp.bins.filter((b) => b.source.elementId === 'c');
+    expect(bins).toHaveLength(12);
+    expect(bins[0]).toMatchObject({
+      id: 'c/sort/1', label: 'SRT-01', binType: 'staging', zoneId: 'z', level: 1,
+      sortDestination: { sorterId: 'c', number: 1, side: 'right', sorterType: 'sliding_shoe' },
+    });
+    // The bin sits in the middle of the spur, 3 m long, south of the sorter, turned along it.
+    expect(bins[0].position[1]).toBeCloseTo(20000 - 864 / 2 - 1500);
+    expect(bins[0].size).toEqual([760, 3000, 0]);
+    expect(bins[0].rotationDeg).toBe(0);
+    expect(new Set(bins.map((b) => b.label)).size).toBe(12);
+    expect(exp.warnings).toEqual([]);
+    // Its own code, and a second sorter numbered on.
+    c.sorter = { ...c.sorter!, code: 'CHUTE' };
+    addElement(l, { type: 'conveyor', id: 'c2', componentId: 'conveyor.sorter-sliding-shoe.global', points: [[5000, 40000], [35000, 40000]] }, lib);
+    const labels = deriveWms(l).bins.filter((b) => b.sortDestination).map((b) => b.label);
+    expect(labels).toContain('CHUTE-12');
+    expect(labels).toContain('SRT2-01');
+    const json = JSON.parse(JSON.stringify(deriveWms(l)));
+    expect(validateWmsExport(json)).toEqual([]);
+    expect(strictExport(json)).toBe(true);
   });
 });
 

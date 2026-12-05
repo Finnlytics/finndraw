@@ -970,9 +970,10 @@ function SorterFields({ el, set }: { el: Extract<Element, { type: 'conveyor' }>;
       <LengthField label="Chute length" value={s.chuteLengthMm} onChange={(v) => v > 0 && put({ chuteLengthMm: v })} />
       <LengthField label="Chute width" value={s.chuteWidthMm} onChange={(v) => v > 0 && put({ chuteWidthMm: v })} />
       <NumberField label="Rate an hour" value={s.ratePerHour} min={0} onChange={(v) => put({ ratePerHour: v })} hint="For reference; not checked" />
+      <TextField label="Bin code" value={s.code} placeholder="SRT" onChange={(v) => put({ code: v?.trim() || undefined })} />
       {drawn < s.destinations && <p className="text-xs text-warning">Only {drawn} of {s.destinations} fit along the line at these centres.</p>}
       <Button size="sm" variant="outline" onClick={() => set({ sorter: undefined })}><X />Not a sorter</Button>
-      <p className="text-[11px] text-muted-foreground">Looking the way goods travel. The chutes' sizes are planning values; take them from the sorter maker's layout. FinnWMS doesn't get sort destinations as bins yet.</p>
+      <p className="text-[11px] text-muted-foreground">Looking the way goods travel. The chutes' sizes are planning values; take them from the sorter maker's layout. Each destination is a staging bin in FinnWMS ({s.code ?? 'SRT'}-01, {s.code ?? 'SRT'}-02 and so on), so it can direct goods to it.</p>
     </>
   );
 }

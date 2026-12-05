@@ -85,7 +85,7 @@
         "temperatureZone", "hazmatCertified", "singleOwner", "singleLot", "singleExpiry", "position", "size", "rotationDeg", "source"
       ],
       "properties": {
-        "id": { "$ref": "#/$defs/id", "description": "Stable: run id, face, bay, level and position for racking (rk_x/F3-2-1), door id plus /dock, lane element id plus lane number, zone id plus /floor" },
+        "id": { "$ref": "#/$defs/id", "description": "Stable: run id, face, bay, level and position for racking (rk_x/F3-2-1), door id plus /dock, lane element id plus lane number, sorter id plus /sort/ and the destination number, zone id plus /floor" },
         "label": { "type": "string", "description": "The bin address from the layout's pattern, the door number, or a lane or floor label" },
         "binType": { "enum": ["pallet", "shelf", "floor", "dock_door", "staging", "pack_station"], "description": "FinnWMS bin type (WmsVocabulary.BinTypes)" },
         "zoneId": { "type": ["string", "null"] },
@@ -115,7 +115,18 @@
             "position": { "type": "integer" }
           }
         },
-        "light": { "type": "string", "description": "pick_to_light or put_to_light when the bin has a module. Added within version 1: optional, and a reader may ignore it. Open ended" }
+        "light": { "type": "string", "description": "pick_to_light or put_to_light when the bin has a module. Added within version 1: optional, and a reader may ignore it. Open ended" },
+        "sortDestination": {
+          "type": "object",
+          "description": "A sorter's chute or spur, for a staging bin made from one. Added within version 1: optional, and a reader may ignore it",
+          "required": ["sorterId", "number", "side"],
+          "properties": {
+            "sorterId": { "type": "string", "description": "The conveyor element that is the sorter" },
+            "number": { "type": "integer", "description": "The destination's number along the sorter from 1, both sides together" },
+            "side": { "enum": ["left", "right"], "description": "Looking the way goods travel" },
+            "sorterType": { "type": "string", "description": "sliding_shoe, cross_belt, tilt_tray or pop_up_wheel. Open ended" }
+          }
+        }
       }
     },
     "leveller": {

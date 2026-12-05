@@ -1,6 +1,6 @@
 import { formatAddress } from './address';
 import { BASE_BIN_RULES, rackingPreset, zoneSettings } from './defaults';
-import { doorPlace, findElement, ofType, runBase, zoneAt } from './geometry';
+import { doorPlace, findElement, ofType, runBase, sorterDestinations, zoneAt } from './geometry';
 import { type Face, faceProbe, rackCells, throughLanes } from './racking';
 import type {
   BinRules, BinType, DockShelter, Door, Layout, Leveller, PickToLight, Point, RackingRun, TemperatureRange, TemperatureZone, VehicleRestraint, WmsZoneType,
@@ -90,6 +90,8 @@ export interface WmsBin {
   source: { elementId: string; elementType: string; face?: Face; bay?: number; level?: number; position?: number };
   /** A pick-to-light or put-to-light module at the bin. Added within wms-export v1, so a reader may not know it. */
   light?: PickToLight['lightType'];
+  /** The sorter chute or spur a staging bin stands for. Added within wms-export v1, so a reader may not know it. */
+  sortDestination?: { sorterId: string; number: number; side: 'left' | 'right'; sorterType?: string };
 }
 
 export interface WmsDock {
@@ -322,6 +324,41 @@ export function deriveBins(layout: Layout, warnings: string[] = []): WmsBin[] {
       rotationDeg: eq.rotationDeg,
       source: { elementId: eq.id, elementType: eq.type },
     });
+  }
+
+  // Each chute or spur of a sorter is a staging bin, so FinnWMS can direct goods to it.
+  let sorterN = 0;
+  for (const c of ofType(layout, 'conveyor')) {
+    if (!c.sorter) continue;
+    sorterN++;
+    const code = c.sorter.code ?? (sorterN === 1 ? 'SRT' : `SRT${sorterN}`);
+    const reach = c.sorter.chuteLengthMm;
+    for (const d of sorterDestinations(c)) {
+      const centre = add(d.base, scale(d.out, reach / 2));
+      const zone = zoneAt(layout, centre) ?? zoneAt(layout, d.base);
+      bins.push({
+        id: `${c.id}/sort/${d.index}`,
+        label: `${code}-${String(d.index).padStart(2, '0')}`,
+        binType: 'staging',
+        zoneId: zone?.id ?? null,
+        aisleId: null,
+        level: 1,
+        walkSequence: 0,
+        maxPalletPositions: null,
+        maxWeightKg: null,
+        maxVolumeCbm: null,
+        temperatureZone: null,
+        hazmatCertified: false,
+        singleOwner: false,
+        singleLot: false,
+        singleExpiry: false,
+        position: [tidy(centre[0]), tidy(centre[1]), 0],
+        size: [c.sorter.chuteWidthMm, reach, 0],
+        rotationDeg: tidy(deg(Math.atan2(d.along[1], d.along[0]))),
+        source: { elementId: c.id, elementType: c.type, position: d.index },
+        sortDestination: { sorterId: c.id, number: d.index, side: d.side, sorterType: c.sorter.sorterType },
+      });
+    }
   }
 
   // A zone with nothing in it to hold stock (a quarantine cage, a floor area) gets one floor bin,
