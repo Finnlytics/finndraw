@@ -1,0 +1,412 @@
+/**
+ * The FinnDraw layout format, version 1: the contract between FinnDraw and FinnWMS.
+ *
+ * Every length is in millimetres. Plan coordinates are x (east) and y (north) with z up, so a
+ * plan drawn with north at the top reads the right way round. Angles are degrees, anticlockwise.
+ * Every element has an id that stays the same for its whole life, so a changed design re-imports
+ * as an update rather than a new set of records.
+ *
+ * The JSON Schema in schema/layout.v1.schema.json describes the same shape; the tests check that
+ * layouts built with these types pass it.
+ */
+
+export const LAYOUT_FORMAT = 'finndraw.layout';
+export const LAYOUT_VERSION = 1;
+
+/** A plan point in millimetres: [x, y]. */
+export type Point = [number, number];
+
+export interface Layout {
+  format: typeof LAYOUT_FORMAT;
+  version: typeof LAYOUT_VERSION;
+  id: string;
+  name: string;
+  units: 'mm';
+  site: Site;
+  addressing: Addressing;
+  elements: Element[];
+  meta?: LayoutMeta;
+}
+
+export interface LayoutMeta {
+  createdWith?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  notes?: string;
+}
+
+export interface Site {
+  id: string;
+  name: string;
+  /** FinnWMS facility code, if the site already has one. */
+  facilityCode?: string;
+  /** Where the plan's 0,0 is on Earth, when known. */
+  origin?: { latitude: number; longitude: number };
+  /** Direction of true north on the plan, degrees anticlockwise from +y. */
+  northDeg?: number;
+  /** The site boundary, if drawn. */
+  boundary?: Point[];
+}
+
+/**
+ * How bins derived from racking are labelled. The pattern takes {aisle}, {bay}, {level},
+ * {position}, {levelLetter}, {positionLetter} and {run}; `:n` pads a number to n digits,
+ * so `{bay:3}` gives `007`.
+ */
+export interface Addressing {
+  pattern: string;
+}
+
+export const DEFAULT_ADDRESS_PATTERN = '{aisle}-{bay:2}-{levelLetter}{position}';
+
+export type Element =
+  | Building
+  | Wall
+  | Column
+  | ColumnGrid
+  | Door
+  | Zone
+  | RackingRun
+  | Aisle
+  | Gate
+  | Parking
+  | TrailerBays
+  | MarshallingLanes
+  | Road;
+
+export type ElementType = Element['type'];
+
+interface Base {
+  id: string;
+  name?: string;
+  /** The library component this element was made from, if any (components/<family>/<id>.json). */
+  componentId?: string;
+  notes?: string;
+}
+
+export interface Building extends Base {
+  type: 'building';
+  /** Outline of the outside of the walls, anticlockwise or clockwise. Edges are numbered from 0, edge i runs from point i to point i+1. */
+  outline: Point[];
+  heightMm: number;
+  wallThicknessMm: number;
+}
+
+/** A wall inside or alongside a building, from start to end. */
+export interface Wall extends Base {
+  type: 'wall';
+  start: Point;
+  end: Point;
+  thicknessMm: number;
+  heightMm: number;
+  /** A fire wall, cold room wall or cage. Only used for the drawing. */
+  wallType?: 'partition' | 'fire' | 'insulated' | 'mesh';
+}
+
+export interface Column extends Base {
+  type: 'column';
+  position: Point;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+}
+
+/** A regular grid of columns: countX by countY, spaced from the origin along the rotated axes. */
+export interface ColumnGrid extends Base {
+  type: 'column_grid';
+  origin: Point;
+  rotationDeg: number;
+  countX: number;
+  countY: number;
+  spacingXMm: number;
+  spacingYMm: number;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+}
+
+export const DOOR_TYPES = ['dock', 'roller_shutter', 'personnel'] as const;
+export type DoorType = (typeof DOOR_TYPES)[number];
+
+export const LEVELLER_TYPES = ['hydraulic_swing_lip', 'hydraulic_telescopic', 'mechanical', 'edge'] as const;
+export type LevellerType = (typeof LEVELLER_TYPES)[number];
+
+export interface Leveller {
+  levellerType: LevellerType;
+  lengthMm: number;
+  widthMm: number;
+  capacityKg?: number;
+}
+
+/**
+ * A door in a building's outside wall, placed on edge `edge` of the outline with its centre
+ * `offsetMm` along the edge from the edge's start point.
+ */
+export interface Door extends Base {
+  type: 'door';
+  buildingId: string;
+  edge: number;
+  offsetMm: number;
+  doorType: DoorType;
+  widthMm: number;
+  heightMm: number;
+  /** FinnWMS door number, e.g. "D01". Dock doors become dock bins with this label. */
+  doorNumber?: string;
+  /** Height of the opening's sill above the yard; about 1200 for a dock door. */
+  sillHeightMm?: number;
+  /** Dock leveller inside a dock door, or null for none. */
+  leveller?: Leveller | null;
+  /** Dock shelter or seal around the opening. */
+  shelter?: boolean;
+  /** The zone the door opens onto inside the building (often a receiving, dispatch or cross dock zone). */
+  opensOntoZoneId?: string;
+  /** Whether goods come in, go out or both through this door. */
+  direction?: 'inbound' | 'outbound' | 'both';
+}
+
+export const ZONE_TYPES = [
+  'ambient',
+  'chilled',
+  'frozen',
+  'quarantine',
+  'returns',
+  'unknown_goods',
+  'restricted',
+  'staging',
+  'cross_dock',
+  'hazardous',
+  'pick',
+  'bulk',
+  'receiving',
+  'packing',
+  'dispatch',
+] as const;
+export type ZoneType = (typeof ZONE_TYPES)[number];
+
+/** FinnWMS zone types (WmsVocabulary.ZoneTypes in FinnWMS). */
+export const WMS_ZONE_TYPES = [
+  'receiving',
+  'bulk_storage',
+  'pick_face',
+  'staging',
+  'packing',
+  'shipping_dock',
+  'quarantine',
+  'inspection',
+  'returns',
+  'cross_dock',
+] as const;
+export type WmsZoneType = (typeof WMS_ZONE_TYPES)[number];
+
+/** FinnWMS storage temperatures (WmsVocabulary.StorageTemperatures). */
+export const TEMPERATURE_ZONES = ['ambient', 'refrigerated', 'frozen'] as const;
+export type TemperatureZone = (typeof TEMPERATURE_ZONES)[number];
+
+/** FinnWMS bin types (WmsVocabulary.BinTypes). */
+export const BIN_TYPES = ['pallet', 'shelf', 'floor', 'dock_door', 'staging', 'pack_station'] as const;
+export type BinType = (typeof BIN_TYPES)[number];
+
+export interface TemperatureRange {
+  minC: number;
+  maxC: number;
+}
+
+/**
+ * Rules FinnWMS keeps for a bin. Every field is optional: what's missing comes from the level,
+ * then the run, then the zone's binRules, then the defaults.
+ */
+export interface BinRules {
+  binType?: BinType;
+  maxPalletPositions?: number;
+  maxWeightKg?: number;
+  maxVolumeCbm?: number;
+  /** One owner's stock in the bin at a time. */
+  singleOwner?: boolean;
+  /** One lot in the bin at a time. */
+  singleLot?: boolean;
+  /** One expiry date in the bin at a time. */
+  singleExpiry?: boolean;
+  hazmatCertified?: boolean;
+  /** Leave unset to inherit the zone's. */
+  temperatureZone?: TemperatureZone;
+}
+
+/**
+ * An area of floor with a purpose. The optional fields are what FinnWMS needs to set the zone up;
+ * when they're missing they come from the zone type (see zoneDefaults).
+ */
+export interface Zone extends Base {
+  type: 'zone';
+  name: string;
+  /** Short code for FinnWMS, e.g. "CH1". */
+  code?: string;
+  zoneType: ZoneType;
+  polygon: Point[];
+  /** FinnWMS zone type, if it should differ from the one the zone type implies. */
+  wmsZoneType?: WmsZoneType;
+  temperatureZone?: TemperatureZone;
+  temperatureRangeC?: TemperatureRange;
+  /** Stock here can be picked. */
+  pickable?: boolean;
+  /** Stock here can be allocated to orders. */
+  allocatable?: boolean;
+  /** A physical quarantine area: stock put here is held. */
+  quarantine?: boolean;
+  /** Only named people may go in (a cage or vault). */
+  restrictedAccess?: boolean;
+  hazmatCertified?: boolean;
+  maxWeightKg?: number;
+  maxVolumeCbm?: number;
+  /** Defaults for the bins in this zone. */
+  binRules?: BinRules;
+}
+
+export const RACKING_TYPES = [
+  'selective_pallet',
+  'drive_in',
+  'push_back',
+  'pallet_flow',
+  'cantilever',
+  'shelving',
+  'very_narrow_aisle',
+] as const;
+export type RackingType = (typeof RACKING_TYPES)[number];
+
+/** A pallet footprint. The id names the footprint (eur1, gma48x40); the name is a label. */
+export interface PalletSpec {
+  id: string;
+  name?: string;
+  lengthMm: number;
+  widthMm: number;
+  deckHeightMm?: number;
+}
+
+export interface RackLevel {
+  /** Height of the load surface above the floor. The first level is usually 0, the floor. */
+  heightMm: number;
+  binRules?: BinRules;
+}
+
+export interface BinOverride {
+  /** First and last bay, counted from 1. Leave out for every bay. */
+  bays?: [number, number];
+  /** Levels, counted from 1. Leave out for every level. */
+  levels?: number[];
+  /** Which face of a back-to-back run. Leave out for both. */
+  face?: 'front' | 'back';
+  rules: BinRules;
+}
+
+/**
+ * A run of racking: `bays` bays side by side along the run, each `levels.length` levels high.
+ *
+ * `position` is the front left corner at floor level: standing in the aisle facing the racking,
+ * bay 1 is on the left. The run goes along its local +x from there and back along local +y.
+ * `rotationDeg` turns it about `position`. A back-to-back run has a second row behind the first,
+ * across a flue gap, facing the other way.
+ */
+export interface RackingRun extends Base {
+  type: 'racking_run';
+  rackingType: RackingType;
+  position: Point;
+  rotationDeg: number;
+  bays: number;
+  bayWidthMm: number;
+  depthMm: number;
+  uprightHeightMm: number;
+  levels: RackLevel[];
+  configuration: 'single' | 'back_to_back';
+  flueGapMm?: number;
+  /** Positions side by side in a bay on each level: pallets for pallet racking, locations for shelving. */
+  positionsPerLevel: number;
+  /** Pallets deep in each position: 1 for selective, more for drive-in, push-back and pallet flow lanes. */
+  palletsDeep?: number;
+  /** The pallet the run is designed for. The bay width can be fitted to it (see fitBayWidth). */
+  pallet?: PalletSpec;
+  /** Which side of the pallet faces the aisle. */
+  palletOrientation?: 'long_side_to_aisle' | 'short_side_to_aisle';
+  /** Height of a loaded pallet, pallet included. Used to draw loads and to check the level gaps. */
+  loadHeightMm?: number;
+  /** Weight of one loaded pallet. A parameter of the load, not of the pallet type. Default 1000 kg. */
+  loadWeightKg?: number;
+  /** The aisle the front faces. Its code goes into the bin addresses. */
+  aisleId?: string;
+  /** The aisle the back row faces, for back-to-back runs. */
+  backAisleId?: string;
+  /** Aisle code to use when no aisle is linked. */
+  aisleCode?: string;
+  backAisleCode?: string;
+  /** Bay numbering for the front: first number and step (2 for odd or even numbering). */
+  bayNumbering?: { start: number; step: number };
+  backBayNumbering?: { start: number; step: number };
+  /** The zone the bins belong to, if not the zone the run stands in. */
+  zoneId?: string;
+  binRules?: BinRules;
+  binOverrides?: BinOverride[];
+}
+
+/** An aisle: a strip of floor along its centreline from start to end. */
+export interface Aisle extends Base {
+  type: 'aisle';
+  /** The code in bin addresses, e.g. "01" or "A". */
+  code: string;
+  start: Point;
+  end: Point;
+  widthMm: number;
+  /** The zone the aisle belongs to in FinnWMS, if not the zone it lies in. */
+  zoneId?: string;
+}
+
+export interface Gate extends Base {
+  type: 'gate';
+  position: Point;
+  rotationDeg: number;
+  widthMm: number;
+  direction: 'in' | 'out' | 'both';
+  code?: string;
+  /** A gatehouse beside the gate. */
+  gatehouse?: boolean;
+}
+
+/** A row of parking bays from position along local +x, each bay running back along +y. */
+export interface Parking extends Base {
+  type: 'parking';
+  position: Point;
+  rotationDeg: number;
+  count: number;
+  bayWidthMm: number;
+  bayDepthMm: number;
+  vehicle: 'car' | 'van' | 'hgv';
+  code?: string;
+}
+
+/** A row of trailer bays in the yard, laid out like parking. */
+export interface TrailerBays extends Base {
+  type: 'trailer_bays';
+  position: Point;
+  rotationDeg: number;
+  count: number;
+  bayWidthMm: number;
+  bayDepthMm: number;
+  code?: string;
+}
+
+/** Marshalling lanes where loads are assembled before loading, side by side along local +x. */
+export interface MarshallingLanes extends Base {
+  type: 'marshalling_lanes';
+  position: Point;
+  rotationDeg: number;
+  count: number;
+  laneWidthMm: number;
+  laneLengthMm: number;
+  code?: string;
+  /** The dock door these lanes load through, if any. */
+  doorId?: string;
+}
+
+export interface Road extends Base {
+  type: 'road';
+  points: Point[];
+  widthMm: number;
+  oneWay?: boolean;
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "pallet.gma-48x40",
+  "family": "pallet",
+  "name": "GMA 48 x 40 in",
+  "regions": [
+    "na"
+  ],
+  "description": "Deck height 140 mm is typical, not confirmed.",
+  "defaults": {
+    "lengthMm": 1219,
+    "widthMm": 1016,
+    "deckHeightMm": 140
+  },
+  "sources": [
+    {
+      "title": "Wikipedia, Pallet",
+      "url": "https://en.wikipedia.org/wiki/Pallet",
+      "confirmed": true
+    }
+  ]
+}

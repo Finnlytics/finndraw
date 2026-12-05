@@ -1,0 +1,44 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.push-back.global",
+  "family": "racking",
+  "name": "Push-back racking",
+  "description": "Carts on inclined rails, three pallets deep, last in first out.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3200,
+  "defaults": {
+    "rackingType": "push_back",
+    "bayWidthMm": 1500,
+    "depthMm": 3800,
+    "uprightHeightMm": 7000,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1900
+      },
+      {
+        "heightMm": 3800
+      },
+      {
+        "heightMm": 5700
+      }
+    ],
+    "configuration": "single",
+    "positionsPerLevel": 1,
+    "palletsDeep": 3,
+    "loadHeightMm": 1500,
+    "loadWeightKg": 1000
+  },
+  "sources": [
+    {
+      "title": "Mecalux, push-back pallet racking",
+      "url": "https://www.mecalux.com/pallet-racks/push-back-pallet-racking",
+      "confirmed": true
+    }
+  ]
+}

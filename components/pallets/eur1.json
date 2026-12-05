@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "pallet.eur1",
+  "family": "pallet",
+  "name": "EUR 1 (1200 x 800)",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "defaults": {
+    "lengthMm": 1200,
+    "widthMm": 800,
+    "deckHeightMm": 144
+  },
+  "sources": [
+    {
+      "title": "EPAL Euro pallet",
+      "url": "https://www.epal-pallets.org/eu-en/load-carriers/epal-euro-pallet",
+      "confirmed": true
+    }
+  ]
+}

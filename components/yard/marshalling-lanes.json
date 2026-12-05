@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.marshalling-lanes.global",
+  "family": "yard",
+  "name": "Marshalling lanes",
+  "regions": [
+    "global"
+  ],
+  "elementType": "marshalling_lanes",
+  "description": "Floor lanes a pallet wide and a trailer long, where a load is put together before it goes out.",
+  "defaults": {
+    "count": 6,
+    "laneWidthMm": 1400,
+    "laneLengthMm": 13600
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

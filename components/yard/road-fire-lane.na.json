@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.road-fire-lane.na",
+  "family": "yard",
+  "name": "Fire lane (20 ft)",
+  "regions": [
+    "na"
+  ],
+  "elementType": "road",
+  "defaults": {
+    "widthMm": 6096,
+    "oneWay": false
+  },
+  "sources": [
+    {
+      "title": "Blog figure for a 20 ft fire lane, check the local fire code",
+      "confirmed": false
+    }
+  ]
+}

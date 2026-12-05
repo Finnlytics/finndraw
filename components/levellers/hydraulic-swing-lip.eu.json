@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "leveller.hydraulic-swing-lip.eu",
+  "family": "leveller",
+  "name": "Hydraulic swing lip leveller 2000 x 2500",
+  "description": "Common European size, about 60 kN. Not confirmed against a maker.",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "defaults": {
+    "levellerType": "hydraulic_swing_lip",
+    "lengthMm": 2500,
+    "widthMm": 2000,
+    "capacityKg": 6000
+  },
+  "sources": [
+    {
+      "title": "Planning size, see platform/finndraw/research/docks.md",
+      "confirmed": false
+    }
+  ]
+}

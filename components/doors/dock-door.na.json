@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "door.dock.na",
+  "family": "door",
+  "name": "Dock door with leveller (North America)",
+  "description": "9 x 10 ft dock door at a 48 in dock height, with a 6 x 8 ft hydraulic leveller and a shelter.",
+  "regions": [
+    "na"
+  ],
+  "elementType": "door",
+  "defaults": {
+    "doorType": "dock",
+    "widthMm": 2743,
+    "heightMm": 3048,
+    "sillHeightMm": 1219,
+    "levellerComponentId": "leveller.hydraulic.na",
+    "shelter": true,
+    "direction": "both"
+  },
+  "clearances": [
+    {
+      "name": "door centres, minimum",
+      "valueMm": 3658,
+      "source": "12 ft, MHI Dock Planning 101",
+      "confirmed": true
+    },
+    {
+      "name": "door centres with shelters",
+      "valueMm": 4267,
+      "source": "14 ft, MHI Dock Planning 101",
+      "confirmed": true
+    }
+  ],
+  "sources": [
+    {
+      "title": "MHI LODEM, Dock Planning 101 (2023)",
+      "url": "https://mhi.org/downloads/industrygroups/lodem/dock_planning_101.pdf",
+      "confirmed": true
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "door.roller-shutter.global",
+  "family": "door",
+  "name": "Roller shutter door",
+  "description": "Ground level roller shutter for forklifts and vehicles driving in, 4000 wide by 4500 high.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "door",
+  "defaults": {
+    "doorType": "roller_shutter",
+    "widthMm": 4000,
+    "heightMm": 4500,
+    "sillHeightMm": 0,
+    "leveller": null
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.selective-pallet.na",
+  "family": "racking",
+  "name": "Selective pallet racking (48 x 40 pallets)",
+  "description": "Selective racking for GMA 48 x 40 in pallets, two per beam level on 108 in beams and 42 in frames. Frame and beam sizes are common North American sizes, not yet checked against a maker's tables.",
+  "regions": [
+    "na"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3658,
+  "defaults": {
+    "rackingType": "selective_pallet",
+    "bayWidthMm": 2843,
+    "depthMm": 1067,
+    "uprightHeightMm": 4877,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1676
+      },
+      {
+        "heightMm": 3353
+      }
+    ],
+    "configuration": "single",
+    "flueGapMm": 152,
+    "positionsPerLevel": 2,
+    "palletsDeep": 1,
+    "palletComponentId": "pallet.gma-48x40",
+    "palletOrientation": "short_side_to_aisle",
+    "loadHeightMm": 1372,
+    "loadWeightKg": 1000
+  },
+  "clearances": [
+    {
+      "name": "gap between pallets on a beam",
+      "valueMm": 102,
+      "source": "4 in, Cisco-Eagle (reseller); check against ANSI MH16.1",
+      "confirmed": false
+    },
+    {
+      "name": "pallet to upright",
+      "valueMm": 76,
+      "source": "3 in, Cisco-Eagle (reseller); check against ANSI MH16.1",
+      "confirmed": false
+    },
+    {
+      "name": "top of load to beam above",
+      "valueMm": 152,
+      "source": "6 in recommended, Cisco-Eagle (reseller); check against ANSI MH16.1",
+      "confirmed": false
+    },
+    {
+      "name": "longitudinal flue",
+      "valueMm": 152,
+      "source": "6 in, NFPA guidance as cited by Cisco-Eagle; check with the fire authority",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Cisco-Eagle, pallet rack clearances (reseller, not the standard)",
+      "url": "https://www.cisco-eagle.com/blog/2021/05/11/pallet-rack-clearances-lateral-vertical-and-building-structures",
+      "confirmed": false
+    }
+  ]
+}

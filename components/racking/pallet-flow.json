@@ -1,0 +1,44 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.pallet-flow.global",
+  "family": "racking",
+  "name": "Pallet flow (live) racking",
+  "description": "Inclined roller lanes eight pallets deep, first in first out, loaded from one aisle and picked from the other. One SKU per lane.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3200,
+  "defaults": {
+    "rackingType": "pallet_flow",
+    "bayWidthMm": 1500,
+    "depthMm": 10000,
+    "uprightHeightMm": 6000,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1900
+      },
+      {
+        "heightMm": 3800
+      }
+    ],
+    "configuration": "single",
+    "positionsPerLevel": 1,
+    "palletsDeep": 8,
+    "loadHeightMm": 1500,
+    "loadWeightKg": 1000,
+    "binRules": {
+      "singleLot": true,
+      "singleExpiry": true
+    }
+  },
+  "sources": [
+    {
+      "title": "Mecalux, live pallet racking (slope of 3 to 5 percent is commonly quoted, not confirmed)",
+      "confirmed": false
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.road-two-way.global",
+  "family": "yard",
+  "name": "Two-way yard road",
+  "regions": [
+    "global"
+  ],
+  "elementType": "road",
+  "defaults": {
+    "widthMm": 7300,
+    "oneWay": false
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

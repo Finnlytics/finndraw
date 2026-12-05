@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.parking-car.global",
+  "family": "yard",
+  "name": "Car parking",
+  "regions": [
+    "global"
+  ],
+  "elementType": "parking",
+  "defaults": {
+    "vehicle": "car",
+    "count": 10,
+    "bayWidthMm": 2400,
+    "bayDepthMm": 4800
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

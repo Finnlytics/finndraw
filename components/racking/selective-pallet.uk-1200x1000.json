@@ -1,0 +1,79 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.selective-pallet.uk-1200x1000",
+  "family": "racking",
+  "name": "Selective pallet racking (1200 x 1000 pallets)",
+  "description": "Adjustable beam pallet racking with two 1200 x 1000 pallets per beam level, 1000 side to the aisle. Common in the UK.",
+  "regions": [
+    "uk",
+    "eu"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3200,
+  "defaults": {
+    "rackingType": "selective_pallet",
+    "bayWidthMm": 2400,
+    "depthMm": 1100,
+    "uprightHeightMm": 8000,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1800
+      },
+      {
+        "heightMm": 3600
+      },
+      {
+        "heightMm": 5400
+      }
+    ],
+    "configuration": "single",
+    "flueGapMm": 300,
+    "positionsPerLevel": 2,
+    "palletsDeep": 1,
+    "palletComponentId": "pallet.eur2",
+    "palletOrientation": "short_side_to_aisle",
+    "loadHeightMm": 1500,
+    "loadWeightKg": 1000
+  },
+  "clearances": [
+    {
+      "name": "gap between pallets on a beam",
+      "valueMm": 75,
+      "source": "Implied by Mecalux beam lengths for EUR pallets; check against EN 15620 clause 6.4.2",
+      "confirmed": false
+    },
+    {
+      "name": "pallet to upright",
+      "valueMm": 75,
+      "source": "Industry planning figure; check against EN 15620 clause 6.4.2",
+      "confirmed": false
+    },
+    {
+      "name": "top of load to beam above",
+      "valueMm": 100,
+      "source": "Industry planning figure; check against EN 15620 clause 6.4.2",
+      "confirmed": false
+    },
+    {
+      "name": "flue gap between back-to-back rows",
+      "valueMm": 300,
+      "source": "Industry planning figure; check with the fire authority and EN 12845",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Mecalux, conventional pallet racking",
+      "url": "https://www.mecalux.com/pallet-racks/conventional-pallet-racking",
+      "confirmed": true
+    },
+    {
+      "title": "Wikipedia, Pallet",
+      "url": "https://en.wikipedia.org/wiki/Pallet",
+      "confirmed": true
+    }
+  ]
+}

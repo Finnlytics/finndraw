@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "structure.column-grid.global",
+  "family": "structure",
+  "name": "Steel portal frame columns",
+  "regions": [
+    "global"
+  ],
+  "elementType": "column_grid",
+  "description": "Columns 400 mm square on a 12 by 18 m grid.",
+  "defaults": {
+    "spacingXMm": 12000,
+    "spacingYMm": 18000,
+    "widthMm": 400,
+    "depthMm": 400,
+    "heightMm": 10000,
+    "countX": 4,
+    "countY": 3
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

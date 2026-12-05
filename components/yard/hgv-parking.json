@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.parking-hgv.global",
+  "family": "yard",
+  "name": "HGV parking",
+  "regions": [
+    "global"
+  ],
+  "elementType": "parking",
+  "defaults": {
+    "vehicle": "hgv",
+    "count": 6,
+    "bayWidthMm": 3500,
+    "bayDepthMm": 18000
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

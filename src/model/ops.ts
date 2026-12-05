@@ -1,0 +1,215 @@
+/**
+ * Operations on a layout, shared by the editor and the MCP server. Each one changes the layout in
+ * place and returns what it made. None of them knows about React or three.js.
+ */
+import { type ComponentLibrary, findComponent, levellerFrom, palletFrom } from './components';
+import { RACKING_PRESETS } from './defaults';
+import { buildingEdge, clampDoorOffset, findElement, ofType } from './geometry';
+import { ID_PREFIX, newId } from './ids';
+import {
+  DEFAULT_ADDRESS_PATTERN, type Element, type ElementType, LAYOUT_FORMAT, LAYOUT_VERSION, type Layout, type Leveller,
+  type RackingRun, type RackingType,
+} from './types';
+
+/** An element as a caller describes it: the type, plus any fields. Missing fields get defaults. */
+export type ElementInput = { type: ElementType; id?: string } & Record<string, unknown>;
+
+export interface NewLayoutOptions {
+  name?: string;
+  siteName?: string;
+  facilityCode?: string;
+  addressPattern?: string;
+}
+
+export function createLayout(o: NewLayoutOptions = {}): Layout {
+  const now = new Date().toISOString();
+  return {
+    format: LAYOUT_FORMAT,
+    version: LAYOUT_VERSION,
+    id: newId(ID_PREFIX.layout),
+    name: o.name ?? 'Untitled site',
+    units: 'mm',
+    site: { id: newId(ID_PREFIX.site), name: o.siteName ?? o.name ?? 'Untitled site', ...(o.facilityCode ? { facilityCode: o.facilityCode } : {}) },
+    addressing: { pattern: o.addressPattern ?? DEFAULT_ADDRESS_PATTERN },
+    elements: [],
+    meta: { createdWith: 'FinnDraw', createdAt: now, updatedAt: now },
+  };
+}
+
+export const DEFAULT_LEVELLER: Leveller = { levellerType: 'hydraulic_swing_lip', lengthMm: 2500, widthMm: 2000, capacityKg: 6000 };
+
+/** Fields every element of a type starts with. */
+function typeDefaults(type: ElementType, input: ElementInput): Record<string, unknown> {
+  switch (type) {
+    case 'building': return { name: 'Building', heightMm: 10000, wallThicknessMm: 250, outline: [] };
+    case 'wall': return { heightMm: 6000, thicknessMm: 200, wallType: 'partition' };
+    case 'column': return { widthMm: 400, depthMm: 400, heightMm: 10000 };
+    case 'column_grid': return { rotationDeg: 0, countX: 4, countY: 3, spacingXMm: 12000, spacingYMm: 18000, widthMm: 400, depthMm: 400, heightMm: 10000 };
+    case 'door': {
+      const doorType = (input.doorType as string) ?? 'dock';
+      if (doorType === 'personnel') return { doorType, widthMm: 1000, heightMm: 2100, sillHeightMm: 0, leveller: null };
+      if (doorType === 'roller_shutter') return { doorType, widthMm: 4000, heightMm: 4500, sillHeightMm: 0, leveller: null };
+      return { doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1200, leveller: { ...DEFAULT_LEVELLER }, shelter: true, direction: 'both' };
+    }
+    case 'zone': return { name: 'Zone', zoneType: 'ambient', polygon: [] };
+    case 'racking_run': {
+      const rackingType = ((input.rackingType as RackingType) ?? 'selective_pallet');
+      const p = RACKING_PRESETS[rackingType];
+      return {
+        rackingType,
+        rotationDeg: 0,
+        bays: 10,
+        bayWidthMm: p.bayWidthMm,
+        depthMm: p.depthMm,
+        uprightHeightMm: p.uprightHeightMm,
+        levels: p.levelHeightsMm.map((heightMm) => ({ heightMm })),
+        configuration: 'single',
+        positionsPerLevel: p.positionsPerLevel,
+        palletsDeep: p.palletsDeep,
+        loadWeightKg: p.maxWeightKg,
+      };
+    }
+    case 'aisle': return { widthMm: 3200 };
+    case 'gate': return { rotationDeg: 0, widthMm: 8000, direction: 'both', gatehouse: false };
+    case 'parking': {
+      const vehicle = (input.vehicle as string) ?? 'car';
+      const size = vehicle === 'hgv' ? [3500, 18000] : vehicle === 'van' ? [3000, 6500] : [2400, 4800];
+      return { rotationDeg: 0, count: 10, vehicle, bayWidthMm: size[0], bayDepthMm: size[1] };
+    }
+    case 'trailer_bays': return { rotationDeg: 0, count: 6, bayWidthMm: 3500, bayDepthMm: 18000 };
+    case 'marshalling_lanes': return { rotationDeg: 0, count: 6, laneWidthMm: 1400, laneLengthMm: 13600 };
+    case 'road': return { widthMm: 7300, points: [], oneWay: false };
+  }
+}
+
+/** The next free door number, D01, D02 and so on. */
+export function nextDoorNumber(layout: Layout): string {
+  const used = new Set(ofType(layout, 'door').map((d) => d.doorNumber));
+  for (let i = 1; ; i++) {
+    const n = `D${String(i).padStart(2, '0')}`;
+    if (!used.has(n)) return n;
+  }
+}
+
+/** The next free aisle code, 01, 02 and so on. */
+export function nextAisleCode(layout: Layout): string {
+  const used = new Set(ofType(layout, 'aisle').map((a) => a.code));
+  for (let i = 1; ; i++) {
+    const c = String(i).padStart(2, '0');
+    if (!used.has(c)) return c;
+  }
+}
+
+function nextName(layout: Layout, type: ElementType, base: string): string {
+  const n = layout.elements.filter((e) => e.type === type).length + 1;
+  return `${base} ${n}`;
+}
+
+const BASE_NAMES: Partial<Record<ElementType, string>> = {
+  building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Columns', racking_run: 'Run', gate: 'Gate',
+  parking: 'Parking', trailer_bays: 'Trailer bays', marshalling_lanes: 'Marshalling', road: 'Road',
+};
+
+/**
+ * Build a complete element from what the caller gave: type defaults, then the library component's
+ * defaults, then the caller's own fields. Doesn't add it to the layout.
+ */
+export function buildElement(layout: Layout, input: ElementInput, library: ComponentLibrary = []): Element {
+  const comp = findComponent(library, input.componentId as string | undefined);
+  const fromComp: Record<string, unknown> = comp && comp.elementType === input.type ? { ...comp.defaults } : {};
+  // A component on a racking run can name a pallet component; resolve it to the pallet's size.
+  if (typeof fromComp.palletComponentId === 'string') {
+    const pc = findComponent(library, fromComp.palletComponentId);
+    if (pc) fromComp.pallet = palletFrom(pc);
+    delete fromComp.palletComponentId;
+  }
+  if (typeof fromComp.levellerComponentId === 'string') {
+    const lc = findComponent(library, fromComp.levellerComponentId);
+    if (lc) fromComp.leveller = levellerFrom(lc);
+    delete fromComp.levellerComponentId;
+  }
+  const typed = { ...input, ...fromComp, ...stripUndefined(input) } as ElementInput;
+  const el = {
+    ...typeDefaults(input.type, typed),
+    ...fromComp,
+    ...stripUndefined(input),
+    id: input.id ?? newId(ID_PREFIX[input.type]),
+  } as Record<string, unknown>;
+  if (!el.name && BASE_NAMES[input.type]) el.name = nextName(layout, input.type, BASE_NAMES[input.type]!);
+  if (input.type === 'door' && el.doorType === 'dock' && !el.doorNumber) el.doorNumber = nextDoorNumber(layout);
+  if (input.type === 'aisle' && !el.code) el.code = nextAisleCode(layout);
+  if (input.type === 'racking_run' && Array.isArray(el.levels)) {
+    el.levels = (el.levels as unknown[]).map((l) => (typeof l === 'number' ? { heightMm: l } : l));
+  }
+  if (input.type === 'door') {
+    const building = findElement(layout, el.buildingId as string, 'building');
+    const edge = building && buildingEdge(building, el.edge as number);
+    if (edge) el.offsetMm = clampDoorOffset(edge.length, el.widthMm as number, (el.offsetMm as number) ?? edge.length / 2);
+  }
+  return el as unknown as Element;
+}
+
+const stripUndefined = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+/** Add an element and return it. */
+export function addElement(layout: Layout, input: ElementInput, library: ComponentLibrary = []): Element {
+  if (input.id && layout.elements.some((e) => e.id === input.id)) throw new Error(`An element with id ${input.id} already exists`);
+  const el = buildElement(layout, input, library);
+  layout.elements.push(el);
+  touch(layout);
+  return el;
+}
+
+/** Change fields on an element. Its id and type can't change. */
+export function updateElement(layout: Layout, id: string, patch: Record<string, unknown>): Element {
+  const el = layout.elements.find((e) => e.id === id);
+  if (!el) throw new Error(`No element with id ${id}`);
+  const { id: _i, type: _t, ...rest } = patch;
+  for (const [k, v] of Object.entries(rest)) {
+    if (v === undefined || v === null && k !== 'leveller') delete (el as unknown as Record<string, unknown>)[k];
+    else (el as unknown as Record<string, unknown>)[k] = v;
+  }
+  touch(layout);
+  return el;
+}
+
+/**
+ * Remove an element. Doors go with their building, and links to the removed elements (a run's
+ * aisle, a door's zone) are cleared. Returns the ids removed.
+ */
+export function removeElement(layout: Layout, id: string): string[] {
+  const el = layout.elements.find((e) => e.id === id);
+  if (!el) throw new Error(`No element with id ${id}`);
+  const gone = new Set([id]);
+  if (el.type === 'building') for (const d of ofType(layout, 'door')) if (d.buildingId === id) gone.add(d.id);
+  layout.elements = layout.elements.filter((e) => !gone.has(e.id));
+  for (const e of layout.elements) {
+    const r = e as unknown as Record<string, unknown>;
+    for (const k of ['aisleId', 'backAisleId', 'zoneId', 'opensOntoZoneId', 'doorId']) {
+      if (typeof r[k] === 'string' && gone.has(r[k] as string)) delete r[k];
+    }
+  }
+  touch(layout);
+  return [...gone];
+}
+
+/** Copy an element with a new id, moved by an offset. Doors aren't duplicated this way. */
+export function duplicateElement(layout: Layout, id: string): Element {
+  const el = layout.elements.find((e) => e.id === id);
+  if (!el) throw new Error(`No element with id ${id}`);
+  const copy = JSON.parse(JSON.stringify(el)) as Element;
+  copy.id = newId(ID_PREFIX[el.type]);
+  if (copy.name) copy.name = `${copy.name} copy`;
+  if (copy.type === 'door') copy.doorNumber = copy.doorType === 'dock' ? nextDoorNumber(layout) : undefined;
+  if (copy.type === 'aisle') copy.code = nextAisleCode(layout);
+  layout.elements.push(copy);
+  touch(layout);
+  return copy;
+}
+
+export function touch(layout: Layout) {
+  layout.meta = { ...layout.meta, updatedAt: new Date().toISOString() };
+}
+
+/** Racking runs, for code that wants them typed. */
+export const rackingRuns = (layout: Layout): RackingRun[] => ofType(layout, 'racking_run');

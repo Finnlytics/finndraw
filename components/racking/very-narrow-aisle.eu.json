@@ -1,0 +1,80 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.very-narrow-aisle.eu",
+  "family": "racking",
+  "name": "Very narrow aisle racking",
+  "description": "Tall selective racking worked by turret or man-up trucks on guided floors. The aisle width comes from the truck; 1800 mm is a starting point only.",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 1800,
+  "defaults": {
+    "rackingType": "very_narrow_aisle",
+    "bayWidthMm": 2800,
+    "depthMm": 1100,
+    "uprightHeightMm": 12000,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1900
+      },
+      {
+        "heightMm": 3800
+      },
+      {
+        "heightMm": 5700
+      },
+      {
+        "heightMm": 7600
+      },
+      {
+        "heightMm": 9500
+      }
+    ],
+    "configuration": "single",
+    "flueGapMm": 300,
+    "positionsPerLevel": 3,
+    "palletsDeep": 1,
+    "palletComponentId": "pallet.eur1",
+    "palletOrientation": "short_side_to_aisle",
+    "loadHeightMm": 1500,
+    "loadWeightKg": 1000
+  },
+  "clearances": [
+    {
+      "name": "gap between pallets on a beam",
+      "valueMm": 75,
+      "source": "Implied by Mecalux beam lengths for EUR pallets; check against EN 15620 clause 6.4.2",
+      "confirmed": false
+    },
+    {
+      "name": "pallet to upright",
+      "valueMm": 75,
+      "source": "Industry planning figure; check against EN 15620 clause 6.4.2",
+      "confirmed": false
+    },
+    {
+      "name": "top of load to beam above",
+      "valueMm": 100,
+      "source": "Industry planning figure; check against EN 15620 clause 6.4.2",
+      "confirmed": false
+    },
+    {
+      "name": "flue gap between back-to-back rows",
+      "valueMm": 300,
+      "source": "Industry planning figure; check with the fire authority and EN 12845",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Mecalux, conventional pallet racking",
+      "url": "https://www.mecalux.com/pallet-racks/conventional-pallet-racking",
+      "confirmed": true
+    }
+  ]
+}

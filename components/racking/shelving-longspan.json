@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.shelving-longspan.global",
+  "family": "racking",
+  "name": "Longspan shelving",
+  "description": "Hand-loaded shelving for cartons and small parts, five levels, two locations per shelf.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 1200,
+  "defaults": {
+    "rackingType": "shelving",
+    "bayWidthMm": 1800,
+    "depthMm": 600,
+    "uprightHeightMm": 2400,
+    "levels": [
+      {
+        "heightMm": 100
+      },
+      {
+        "heightMm": 550
+      },
+      {
+        "heightMm": 1000
+      },
+      {
+        "heightMm": 1450
+      },
+      {
+        "heightMm": 1900
+      }
+    ],
+    "configuration": "back_to_back",
+    "flueGapMm": 0,
+    "positionsPerLevel": 2,
+    "palletsDeep": 1,
+    "loadHeightMm": 350,
+    "loadWeightKg": 150
+  },
+  "sources": [
+    {
+      "title": "Planning values, not from a maker (level capacity about 300 kg)",
+      "confirmed": false
+    }
+  ]
+}

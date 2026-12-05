@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "leveller.edge-of-dock.na",
+  "family": "leveller",
+  "name": "Edge-of-dock leveller",
+  "description": "Short ramp for trailer beds at or near dock height, working range about 3 in either way.",
+  "regions": [
+    "na"
+  ],
+  "defaults": {
+    "levellerType": "edge",
+    "lengthMm": 610,
+    "widthMm": 1829,
+    "capacityKg": 9072
+  },
+  "sources": [
+    {
+      "title": "MHI LODEM, Dock Planning 101 (2023)",
+      "url": "https://mhi.org/downloads/industrygroups/lodem/dock_planning_101.pdf",
+      "confirmed": true
+    }
+  ]
+}

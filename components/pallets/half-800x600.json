@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "pallet.half-800x600",
+  "family": "pallet",
+  "name": "Half pallet (800 x 600)",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "defaults": {
+    "lengthMm": 800,
+    "widthMm": 600,
+    "deckHeightMm": 144
+  },
+  "sources": [
+    {
+      "title": "Wikipedia, Pallet",
+      "url": "https://en.wikipedia.org/wiki/Pallet",
+      "confirmed": true
+    }
+  ]
+}

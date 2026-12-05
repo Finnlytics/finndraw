@@ -1,0 +1,35 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "door.dock.eu",
+  "family": "door",
+  "name": "Dock door with leveller (EU and UK)",
+  "description": "Sectional dock door 3000 wide by 3000 high, 1200 mm dock height, hydraulic swing lip leveller and a shelter. Planning sizes; EU door and dock sizes weren't confirmed against a standard.",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "elementType": "door",
+  "defaults": {
+    "doorType": "dock",
+    "widthMm": 3000,
+    "heightMm": 3000,
+    "sillHeightMm": 1200,
+    "levellerComponentId": "leveller.hydraulic-swing-lip.eu",
+    "shelter": true,
+    "direction": "both"
+  },
+  "clearances": [
+    {
+      "name": "door centres",
+      "valueMm": 4000,
+      "source": "3500 to 4500 is common in Europe (unconfirmed)",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Planning sizes, see platform/finndraw/research/docks.md",
+      "confirmed": false
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "door.personnel.global",
+  "family": "door",
+  "name": "Personnel door",
+  "description": "Single door for people, 1000 wide by 2100 high.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "door",
+  "defaults": {
+    "doorType": "personnel",
+    "widthMm": 1000,
+    "heightMm": 2100,
+    "sillHeightMm": 0,
+    "leveller": null
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

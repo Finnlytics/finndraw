@@ -1,0 +1,118 @@
+import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js';
+import componentSchema from '../../schema/component.v1.schema.json';
+import layoutSchema from '../../schema/layout.v1.schema.json';
+import { checkPattern } from './address';
+import { deriveWms } from './derive';
+import { buildingEdge, findElement, ofType } from './geometry';
+import { levelClearHeights } from './racking';
+import type { Layout } from './types';
+import { area } from './vec2';
+
+export interface Issue {
+  level: 'error' | 'warning';
+  message: string;
+  elementId?: string;
+  /** JSON pointer into the layout, for schema errors. */
+  path?: string;
+}
+
+const ajv = new Ajv2020({ allErrors: true, strict: false });
+const layoutValidator = ajv.compile(layoutSchema);
+const componentValidator = ajv.compile(componentSchema);
+
+function schemaIssues(errors: ErrorObject[] | null | undefined, data: unknown): Issue[] {
+  if (!errors) return [];
+  // if/then on the element type repeats each error with an "if" failure; keep the real ones.
+  return errors
+    .filter((e) => e.keyword !== 'if')
+    .map((e) => {
+      const m = e.instancePath.match(/^\/elements\/(\d+)/);
+      const el = m ? (data as Layout).elements?.[+m[1]] : undefined;
+      const extra = e.keyword === 'additionalProperties' ? ` (${(e.params as { additionalProperty: string }).additionalProperty})` : '';
+      return { level: 'error' as const, message: `${e.instancePath || '/'} ${e.message}${extra}`, path: e.instancePath, elementId: el?.id };
+    });
+}
+
+/** Check a layout against the JSON Schema only. */
+export function validateSchema(data: unknown): Issue[] {
+  return layoutValidator(data) ? [] : schemaIssues(layoutValidator.errors, data);
+}
+
+export function validateComponent(data: unknown): Issue[] {
+  return componentValidator(data) ? [] : schemaIssues(componentValidator.errors, data);
+}
+
+/** Check a layout: the schema first, then the things a schema can't say (links, fits, labels). */
+export function validateLayout(data: unknown): Issue[] {
+  const issues = validateSchema(data);
+  if (issues.length) return issues;
+  const layout = data as Layout;
+  const err = (message: string, elementId?: string) => issues.push({ level: 'error', message, elementId });
+  const warn = (message: string, elementId?: string) => issues.push({ level: 'warning', message, elementId });
+
+  const seen = new Set<string>();
+  for (const el of layout.elements) {
+    if (seen.has(el.id)) err(`The id ${el.id} is used more than once`, el.id);
+    seen.add(el.id);
+  }
+  for (const p of checkPattern(layout.addressing.pattern)) err(p);
+
+  const label = (el: { id: string; name?: string }) => el.name ?? el.id;
+  const linked = (id: string | undefined, type: Parameters<typeof findElement>[2], what: string, owner: { id: string; name?: string }) => {
+    if (id && !findElement(layout, id, type)) err(`${label(owner)}: its ${what} ${id} isn't in the layout`, owner.id);
+  };
+
+  for (const el of layout.elements) {
+    switch (el.type) {
+      case 'building':
+        if (area(el.outline) < 1) err(`${label(el)}: the outline has no area`, el.id);
+        break;
+      case 'zone':
+        if (area(el.polygon) < 1) err(`${label(el)}: the zone has no area`, el.id);
+        if (el.temperatureRangeC && el.temperatureRangeC.minC > el.temperatureRangeC.maxC) err(`${label(el)}: the lowest temperature is above the highest`, el.id);
+        break;
+      case 'door': {
+        const b = findElement(layout, el.buildingId, 'building');
+        if (!b) { err(`${label(el)}: its building ${el.buildingId} isn't in the layout`, el.id); break; }
+        const edge = buildingEdge(b, el.edge);
+        if (!edge) { err(`${label(el)}: ${label(b)} has no edge ${el.edge}`, el.id); break; }
+        if (el.offsetMm - el.widthMm / 2 < -1 || el.offsetMm + el.widthMm / 2 > edge.length + 1) {
+          err(`${label(el)}: the door runs off the end of its wall`, el.id);
+        }
+        if (el.heightMm + (el.sillHeightMm ?? 0) > b.heightMm) warn(`${label(el)}: the door is taller than the building`, el.id);
+        linked(el.opensOntoZoneId, 'zone', 'zone', el);
+        break;
+      }
+      case 'racking_run': {
+        linked(el.aisleId, 'aisle', 'aisle', el);
+        linked(el.backAisleId, 'aisle', 'back aisle', el);
+        linked(el.zoneId, 'zone', 'zone', el);
+        const hs = el.levels.map((l) => l.heightMm);
+        if (hs.some((h, i) => i > 0 && h <= hs[i - 1])) err(`${label(el)}: level heights must go up`, el.id);
+        if (hs[hs.length - 1] >= el.uprightHeightMm) warn(`${label(el)}: the top level is at or above the top of the uprights`, el.id);
+        if (el.loadHeightMm) {
+          const clear = levelClearHeights(el);
+          const tight = clear.findIndex((c) => c < el.loadHeightMm!);
+          if (tight >= 0) warn(`${label(el)}: level ${tight + 1} has ${Math.round(clear[tight])} mm clear, less than the ${el.loadHeightMm} mm load`, el.id);
+        }
+        if (el.configuration === 'single' && el.backAisleId) warn(`${label(el)}: a single run has no back face, so its back aisle isn't used`, el.id);
+        break;
+      }
+      case 'aisle':
+        linked(el.zoneId, 'zone', 'zone', el);
+        break;
+      case 'marshalling_lanes':
+        linked(el.doorId, 'door', 'door', el);
+        break;
+      default:
+        break;
+    }
+  }
+
+  const buildings = ofType(layout, 'building');
+  if (!buildings.length && layout.elements.length) warn('There is no building yet');
+  for (const w of deriveWms(layout).warnings) warn(w);
+  return issues;
+}
+
+export const hasErrors = (issues: Issue[]) => issues.some((i) => i.level === 'error');

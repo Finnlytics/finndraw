@@ -1,0 +1,1381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Finnlytics/finndraw/schema/layout.v1.schema.json",
+  "title": "FinnDraw layout, version 1",
+  "description": "A logistics site: buildings, doors, zones, racking, aisles and yard. Every length is in millimetres. Plan x is east, y is north, z is up. Angles are degrees anticlockwise. Fields starting x- are extensions and are kept but not read.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "id",
+    "name",
+    "units",
+    "site",
+    "addressing",
+    "elements"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "finndraw.layout"
+    },
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "units": {
+      "const": "mm"
+    },
+    "site": {
+      "$ref": "#/$defs/site"
+    },
+    "addressing": {
+      "type": "object",
+      "required": [
+        "pattern"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bin address pattern. Tokens: {aisle} {bay} {level} {position} {levelLetter} {positionLetter} {run}; {bay:3} pads to three digits."
+        }
+      }
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/element"
+      }
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "createdWith": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "patternProperties": {
+    "^x-": {}
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+    },
+    "mm": {
+      "type": "number",
+      "minimum": 0
+    },
+    "positiveMm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "polygon": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/point"
+      },
+      "minItems": 3
+    },
+    "angle": {
+      "type": "number",
+      "minimum": -360,
+      "maximum": 360
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "site": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "facilityCode": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "object",
+          "required": [
+            "latitude",
+            "longitude"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "latitude": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          }
+        },
+        "northDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "boundary": {
+          "$ref": "#/$defs/polygon"
+        }
+      }
+    },
+    "temperatureZone": {
+      "enum": [
+        "ambient",
+        "refrigerated",
+        "frozen"
+      ]
+    },
+    "temperatureRange": {
+      "type": "object",
+      "required": [
+        "minC",
+        "maxC"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "minC": {
+          "type": "number"
+        },
+        "maxC": {
+          "type": "number"
+        }
+      }
+    },
+    "binRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "binType": {
+          "enum": [
+            "pallet",
+            "shelf",
+            "floor",
+            "dock_door",
+            "staging",
+            "pack_station"
+          ]
+        },
+        "maxPalletPositions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxWeightKg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maxVolumeCbm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "singleOwner": {
+          "type": "boolean"
+        },
+        "singleLot": {
+          "type": "boolean"
+        },
+        "singleExpiry": {
+          "type": "boolean"
+        },
+        "hazmatCertified": {
+          "type": "boolean"
+        },
+        "temperatureZone": {
+          "$ref": "#/$defs/temperatureZone"
+        }
+      }
+    },
+    "leveller": {
+      "type": "object",
+      "required": [
+        "levellerType",
+        "lengthMm",
+        "widthMm"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "levellerType": {
+          "enum": [
+            "hydraulic_swing_lip",
+            "hydraulic_telescopic",
+            "mechanical",
+            "edge"
+          ]
+        },
+        "lengthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "capacityKg": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "pallet": {
+      "type": "object",
+      "required": [
+        "id",
+        "lengthMm",
+        "widthMm"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "lengthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "deckHeightMm": {
+          "$ref": "#/$defs/mm"
+        }
+      }
+    },
+    "bayNumbering": {
+      "type": "object",
+      "required": [
+        "start",
+        "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "element": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "building",
+            "wall",
+            "column",
+            "column_grid",
+            "door",
+            "zone",
+            "racking_run",
+            "aisle",
+            "gate",
+            "parking",
+            "trailer_bays",
+            "marshalling_lanes",
+            "road"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "building"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/building"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wall"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/wall"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "column"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/column"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "column_grid"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/column_grid"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "door"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/door"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "zone"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/zone"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "racking_run"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/racking_run"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "aisle"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/aisle"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "gate"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/gate"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "parking"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/parking"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "trailer_bays"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/trailer_bays"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "marshalling_lanes"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/marshalling_lanes"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "road"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/road"
+          }
+        }
+      ]
+    },
+    "building": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "outline",
+        "heightMm",
+        "wallThicknessMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "building"
+        },
+        "outline": {
+          "$ref": "#/$defs/polygon"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "wallThicknessMm": {
+          "$ref": "#/$defs/positiveMm"
+        }
+      }
+    },
+    "wall": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "start",
+        "end",
+        "thicknessMm",
+        "heightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "wall"
+        },
+        "start": {
+          "$ref": "#/$defs/point"
+        },
+        "end": {
+          "$ref": "#/$defs/point"
+        },
+        "thicknessMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "wallType": {
+          "enum": [
+            "partition",
+            "fire",
+            "insulated",
+            "mesh"
+          ]
+        }
+      }
+    },
+    "column": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "position",
+        "widthMm",
+        "depthMm",
+        "heightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "column"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "depthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/positiveMm"
+        }
+      }
+    },
+    "column_grid": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "origin",
+        "rotationDeg",
+        "countX",
+        "countY",
+        "spacingXMm",
+        "spacingYMm",
+        "widthMm",
+        "depthMm",
+        "heightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "column_grid"
+        },
+        "origin": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "countX": {
+          "$ref": "#/$defs/count"
+        },
+        "countY": {
+          "$ref": "#/$defs/count"
+        },
+        "spacingXMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "spacingYMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "depthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/positiveMm"
+        }
+      }
+    },
+    "door": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "buildingId",
+        "edge",
+        "offsetMm",
+        "doorType",
+        "widthMm",
+        "heightMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "door"
+        },
+        "buildingId": {
+          "$ref": "#/$defs/id"
+        },
+        "edge": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offsetMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "doorType": {
+          "enum": [
+            "dock",
+            "roller_shutter",
+            "personnel"
+          ]
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "heightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "doorNumber": {
+          "type": "string"
+        },
+        "sillHeightMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "leveller": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/leveller"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shelter": {
+          "type": "boolean"
+        },
+        "opensOntoZoneId": {
+          "$ref": "#/$defs/id"
+        },
+        "direction": {
+          "enum": [
+            "inbound",
+            "outbound",
+            "both"
+          ]
+        }
+      }
+    },
+    "zone": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "name",
+        "zoneType",
+        "polygon"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "zone"
+        },
+        "code": {
+          "type": "string"
+        },
+        "zoneType": {
+          "enum": [
+            "ambient",
+            "chilled",
+            "frozen",
+            "quarantine",
+            "returns",
+            "unknown_goods",
+            "restricted",
+            "staging",
+            "cross_dock",
+            "hazardous",
+            "pick",
+            "bulk",
+            "receiving",
+            "packing",
+            "dispatch"
+          ]
+        },
+        "polygon": {
+          "$ref": "#/$defs/polygon"
+        },
+        "wmsZoneType": {
+          "enum": [
+            "receiving",
+            "bulk_storage",
+            "pick_face",
+            "staging",
+            "packing",
+            "shipping_dock",
+            "quarantine",
+            "inspection",
+            "returns",
+            "cross_dock"
+          ]
+        },
+        "temperatureZone": {
+          "$ref": "#/$defs/temperatureZone"
+        },
+        "temperatureRangeC": {
+          "$ref": "#/$defs/temperatureRange"
+        },
+        "pickable": {
+          "type": "boolean"
+        },
+        "allocatable": {
+          "type": "boolean"
+        },
+        "quarantine": {
+          "type": "boolean"
+        },
+        "restrictedAccess": {
+          "type": "boolean"
+        },
+        "hazmatCertified": {
+          "type": "boolean"
+        },
+        "maxWeightKg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maxVolumeCbm": {
+          "type": "number",
+          "minimum": 0
+        },
+        "binRules": {
+          "$ref": "#/$defs/binRules"
+        }
+      }
+    },
+    "racking_run": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "rackingType",
+        "position",
+        "rotationDeg",
+        "bays",
+        "bayWidthMm",
+        "depthMm",
+        "uprightHeightMm",
+        "levels",
+        "configuration",
+        "positionsPerLevel"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "racking_run"
+        },
+        "rackingType": {
+          "enum": [
+            "selective_pallet",
+            "drive_in",
+            "push_back",
+            "pallet_flow",
+            "cantilever",
+            "shelving",
+            "very_narrow_aisle"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "bays": {
+          "$ref": "#/$defs/count"
+        },
+        "bayWidthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "depthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "uprightHeightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "heightMm"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "heightMm": {
+                "$ref": "#/$defs/mm"
+              },
+              "binRules": {
+                "$ref": "#/$defs/binRules"
+              }
+            }
+          }
+        },
+        "configuration": {
+          "enum": [
+            "single",
+            "back_to_back"
+          ]
+        },
+        "flueGapMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "positionsPerLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "palletsDeep": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "pallet": {
+          "$ref": "#/$defs/pallet"
+        },
+        "palletOrientation": {
+          "enum": [
+            "long_side_to_aisle",
+            "short_side_to_aisle"
+          ]
+        },
+        "loadHeightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "loadWeightKg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "aisleId": {
+          "$ref": "#/$defs/id"
+        },
+        "backAisleId": {
+          "$ref": "#/$defs/id"
+        },
+        "aisleCode": {
+          "type": "string"
+        },
+        "backAisleCode": {
+          "type": "string"
+        },
+        "bayNumbering": {
+          "$ref": "#/$defs/bayNumbering"
+        },
+        "backBayNumbering": {
+          "$ref": "#/$defs/bayNumbering"
+        },
+        "zoneId": {
+          "$ref": "#/$defs/id"
+        },
+        "binRules": {
+          "$ref": "#/$defs/binRules"
+        },
+        "binOverrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "rules"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "bays": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "face": {
+                "enum": [
+                  "front",
+                  "back"
+                ]
+              },
+              "rules": {
+                "$ref": "#/$defs/binRules"
+              }
+            }
+          }
+        }
+      }
+    },
+    "aisle": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "code",
+        "start",
+        "end",
+        "widthMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "aisle"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "$ref": "#/$defs/point"
+        },
+        "end": {
+          "$ref": "#/$defs/point"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "zoneId": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "position",
+        "rotationDeg",
+        "widthMm",
+        "direction"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "gate"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "direction": {
+          "enum": [
+            "in",
+            "out",
+            "both"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "gatehouse": {
+          "type": "boolean"
+        }
+      }
+    },
+    "parking": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "position",
+        "rotationDeg",
+        "count",
+        "bayWidthMm",
+        "bayDepthMm",
+        "vehicle"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "parking"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "count": {
+          "$ref": "#/$defs/count"
+        },
+        "bayWidthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "bayDepthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "vehicle": {
+          "enum": [
+            "car",
+            "van",
+            "hgv"
+          ]
+        },
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "trailer_bays": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "position",
+        "rotationDeg",
+        "count",
+        "bayWidthMm",
+        "bayDepthMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "trailer_bays"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "count": {
+          "$ref": "#/$defs/count"
+        },
+        "bayWidthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "bayDepthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "marshalling_lanes": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "position",
+        "rotationDeg",
+        "count",
+        "laneWidthMm",
+        "laneLengthMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "marshalling_lanes"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "count": {
+          "$ref": "#/$defs/count"
+        },
+        "laneWidthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "laneLengthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "code": {
+          "type": "string"
+        },
+        "doorId": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "road": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "points",
+        "widthMm"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "road"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "oneWay": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.drive-in.global",
+  "family": "racking",
+  "name": "Drive-in racking",
+  "description": "Lanes six pallets deep, one SKU per lane, last in first out. Trucks drive into the lane.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3500,
+  "defaults": {
+    "rackingType": "drive_in",
+    "bayWidthMm": 1500,
+    "depthMm": 7400,
+    "uprightHeightMm": 7000,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1800
+      },
+      {
+        "heightMm": 3600
+      },
+      {
+        "heightMm": 5400
+      }
+    ],
+    "configuration": "single",
+    "positionsPerLevel": 1,
+    "palletsDeep": 6,
+    "loadHeightMm": 1500,
+    "loadWeightKg": 1000,
+    "binRules": {
+      "singleLot": true
+    }
+  },
+  "sources": [
+    {
+      "title": "Cisco-Eagle, drive-in rack specifications (lanes typically 5 to 10 deep)",
+      "url": "https://www.cisco-eagle.com/blog/2020/12/15/tips-for-better-drive-in-rack-specifications-operations-and-safety/",
+      "confirmed": false
+    }
+  ]
+}

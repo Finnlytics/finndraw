@@ -1,0 +1,28 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "leveller.hydraulic.na",
+  "family": "leveller",
+  "name": "Hydraulic leveller 6 x 8 ft",
+  "description": "6 ft wide, 8 ft long, 30,000 lb.",
+  "regions": [
+    "na"
+  ],
+  "defaults": {
+    "levellerType": "hydraulic_swing_lip",
+    "lengthMm": 2438,
+    "widthMm": 1829,
+    "capacityKg": 13608
+  },
+  "sources": [
+    {
+      "title": "Blue Giant, leveller width and length",
+      "url": "https://www.bluegiant.com/architects/planning-and-design/leveler-width-and-length/",
+      "confirmed": true
+    },
+    {
+      "title": "MHI LODEM, Dock Planning 101 (2023)",
+      "url": "https://mhi.org/downloads/industrygroups/lodem/dock_planning_101.pdf",
+      "confirmed": true
+    }
+  ]
+}

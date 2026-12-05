@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "sample": "esbuild scripts/make-sample.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/finndraw/make-sample.mjs --log-level=warning && node node_modules/.cache/finndraw/make-sample.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

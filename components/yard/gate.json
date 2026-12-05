@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.gate.global",
+  "family": "yard",
+  "name": "Barrier gate with gatehouse",
+  "regions": [
+    "global"
+  ],
+  "elementType": "gate",
+  "defaults": {
+    "widthMm": 8000,
+    "direction": "both",
+    "gatehouse": true
+  },
+  "sources": [
+    {
+      "title": "Planning size",
+      "confirmed": false
+    }
+  ]
+}

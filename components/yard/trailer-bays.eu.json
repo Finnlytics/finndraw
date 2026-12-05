@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.trailer-bays.eu",
+  "family": "yard",
+  "name": "Trailer bays (13.6 m trailers)",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "elementType": "trailer_bays",
+  "defaults": {
+    "count": 8,
+    "bayWidthMm": 3500,
+    "bayDepthMm": 18000
+  },
+  "sources": [
+    {
+      "title": "Planning size, unconfirmed (EU 3000 x 18000 quoted)",
+      "confirmed": false
+    }
+  ]
+}

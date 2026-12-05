@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "pallet.eur2",
+  "family": "pallet",
+  "name": "EUR 2 or UK standard (1200 x 1000)",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "defaults": {
+    "lengthMm": 1200,
+    "widthMm": 1000,
+    "deckHeightMm": 144
+  },
+  "sources": [
+    {
+      "title": "Wikipedia, Pallet",
+      "url": "https://en.wikipedia.org/wiki/Pallet",
+      "confirmed": true
+    }
+  ]
+}

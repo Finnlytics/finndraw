@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.cantilever.global",
+  "family": "racking",
+  "name": "Cantilever racking",
+  "description": "Columns with arms for long loads such as timber, pipe and sheet. Figures are planning values, not from a maker.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3500,
+  "defaults": {
+    "rackingType": "cantilever",
+    "bayWidthMm": 2000,
+    "depthMm": 1000,
+    "uprightHeightMm": 4000,
+    "levels": [
+      {
+        "heightMm": 300
+      },
+      {
+        "heightMm": 1500
+      },
+      {
+        "heightMm": 2700
+      }
+    ],
+    "configuration": "back_to_back",
+    "flueGapMm": 300,
+    "positionsPerLevel": 1,
+    "palletsDeep": 1,
+    "loadHeightMm": 600,
+    "loadWeightKg": 1000
+  },
+  "sources": [
+    {
+      "title": "Planning values, to be checked against ANSI MH16.3 or EN 15620 and a maker's tables",
+      "confirmed": false
+    }
+  ]
+}

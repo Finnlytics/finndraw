@@ -1,0 +1,427 @@
+import { formatAddress } from './address';
+import { BASE_BIN_RULES, RACKING_PRESETS, zoneSettings } from './defaults';
+import { doorPlace, findElement, ofType, zoneAt } from './geometry';
+import { type Face, faceProbe, rackCells } from './racking';
+import type {
+  BinRules, BinType, Door, Layout, Leveller, Point, RackingRun, TemperatureRange, TemperatureZone, WmsZoneType,
+} from './types';
+import { add, area, centroid, deg, pointInPolygon, scale, tidy, tidyPoint } from './vec2';
+import { outlines } from './geometry';
+
+/**
+ * What FinnWMS imports from a layout: zones, aisles, bins (from racking, dock doors and
+ * marshalling lanes), docks and yard slots, all with the ids and fields FinnWMS needs to create or
+ * update its records. Field names follow FinnWMS's (warehouse_zone, warehouse_aisle,
+ * warehouse_bin), in camelCase.
+ */
+export interface WmsExport {
+  format: 'finndraw.wms-export';
+  version: 1;
+  layoutId: string;
+  layoutVersion: 1;
+  facility: { name: string; code?: string };
+  zones: WmsZone[];
+  aisles: WmsAisle[];
+  bins: WmsBin[];
+  docks: WmsDock[];
+  yardSlots: YardSlot[];
+  warnings: string[];
+}
+
+export interface WmsZone {
+  id: string;
+  code?: string;
+  name: string;
+  zoneType: WmsZoneType;
+  finnDrawZoneType: string;
+  temperatureZone: TemperatureZone | null;
+  temperatureRangeC: TemperatureRange | null;
+  pickable: boolean;
+  allocatable: boolean;
+  quarantine: boolean;
+  restrictedAccess: boolean;
+  hazmatCertified: boolean;
+  maxWeightKg: number | null;
+  maxVolumeCbm: number | null;
+  sortOrder: number;
+  polygon: Point[];
+  areaM2: number;
+}
+
+export interface WmsAisle {
+  id: string;
+  code: string;
+  name: string;
+  zoneId: string | null;
+  sortOrder: number;
+  start: Point;
+  end: Point;
+  widthMm: number;
+}
+
+export interface WmsBin {
+  /** Stable while the run keeps its id and the bin keeps its bay, level and position. */
+  id: string;
+  label: string;
+  binType: BinType;
+  zoneId: string | null;
+  aisleId: string | null;
+  /** Lower is easier to reach; 1 is the floor level. */
+  level: number | null;
+  walkSequence: number;
+  maxPalletPositions: number | null;
+  maxWeightKg: number | null;
+  maxVolumeCbm: number | null;
+  /** Null inherits the zone's. */
+  temperatureZone: TemperatureZone | null;
+  hazmatCertified: boolean;
+  singleOwner: boolean;
+  singleLot: boolean;
+  singleExpiry: boolean;
+  /** Centre of the bin's floor or load surface: plan x, y and height z, in mm. */
+  position: [number, number, number];
+  /** Width, depth and clear height in mm. */
+  size: [number, number, number];
+  rotationDeg: number;
+  source: { elementId: string; elementType: string; face?: Face; bay?: number; level?: number; position?: number };
+}
+
+export interface WmsDock {
+  id: string;
+  doorNumber: string;
+  binId: string;
+  doorType: Door['doorType'];
+  direction: 'inbound' | 'outbound' | 'both';
+  zoneId: string | null;
+  leveller: Leveller | null;
+  shelter: boolean;
+  widthMm: number;
+  heightMm: number;
+  position: Point;
+}
+
+export interface YardSlot {
+  id: string;
+  code: string;
+  kind: 'parking_car' | 'parking_van' | 'parking_hgv' | 'trailer_bay';
+  elementId: string;
+  position: Point;
+  rotationDeg: number;
+  size: [number, number];
+}
+
+/** Floor area per pallet on a floor bin, allowing for access round it. A planning figure. */
+export const FLOOR_M2_PER_PALLET = 2;
+
+const cbm = (w: number, d: number, h: number) => Math.round((w * d * h) / 1e6) / 1000;
+const natural = new Intl.Collator('en', { numeric: true });
+
+/** Merge bin rules, later ones winning field by field. */
+export function mergeRules(...layers: (BinRules | undefined)[]): BinRules {
+  const out: BinRules = {};
+  for (const l of layers) {
+    if (!l) continue;
+    for (const [k, v] of Object.entries(l)) if (v !== undefined) (out as Record<string, unknown>)[k] = v;
+  }
+  return out;
+}
+
+/** The aisle a row of racking opens onto: the linked one, else one drawn in front of it. */
+function rowAisle(layout: Layout, run: RackingRun, face: Face) {
+  const linked = findElement(layout, face === 'back' ? run.backAisleId : run.aisleId, 'aisle');
+  if (linked) return linked;
+  const probe = faceProbe(run, face);
+  return ofType(layout, 'aisle').find((a) => outlines(layout, a).some((poly) => pointInPolygon(probe, poly)));
+}
+
+function rowAisleCode(layout: Layout, run: RackingRun, face: Face, fallback: string) {
+  const linked = findElement(layout, face === 'back' ? run.backAisleId : run.aisleId, 'aisle');
+  if (linked) return { code: linked.code, aisleId: linked.id };
+  const own = face === 'back' ? run.backAisleCode ?? run.aisleCode : run.aisleCode;
+  if (own) return { code: own, aisleId: null };
+  const found = rowAisle(layout, run, face);
+  if (found) return { code: found.code, aisleId: found.id };
+  return { code: fallback, aisleId: null };
+}
+
+/** Bins from one racking run, with addresses, rules and zones resolved. */
+export function runBins(layout: Layout, run: RackingRun, runIndex: number, warnings: string[]): WmsBin[] {
+  const preset = RACKING_PRESETS[run.rackingType];
+  const runZone = findElement(layout, run.zoneId, 'zone');
+  const aisles = {
+    front: rowAisleCode(layout, run, 'front', `R${runIndex + 1}`),
+    back: rowAisleCode(layout, run, 'back', `R${runIndex + 1}B`),
+  };
+  if (!run.aisleId && !run.aisleCode && !aisles.front.aisleId) {
+    warnings.push(`${run.name ?? run.id}: no aisle in front of it, so its bins use the code ${aisles.front.code}`);
+  }
+  const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
+  const out: WmsBin[] = [];
+  for (const c of rackCells(run)) {
+    const zone = runZone ?? zoneAt(layout, c.center);
+    const zs = zone && zoneSettings(zone);
+    const overrides = (run.binOverrides ?? []).filter((o) =>
+      (!o.face || o.face === c.face)
+      && (!o.bays || (c.bay >= o.bays[0] && c.bay <= o.bays[1]))
+      && (!o.levels || o.levels.includes(c.level)));
+    const rules = mergeRules(
+      BASE_BIN_RULES,
+      {
+        binType: preset.binType,
+        maxPalletPositions: preset.binType === 'pallet' ? deep : undefined,
+        maxWeightKg: (run.loadWeightKg ?? preset.maxWeightKg) * deep,
+        maxVolumeCbm: cbm(c.size[0], c.size[1], c.size[2]),
+        hazmatCertified: zs?.hazmatCertified,
+      },
+      zone?.binRules,
+      run.binRules,
+      run.levels[c.level - 1]?.binRules,
+      ...overrides.map((o) => o.rules),
+    );
+    const aisle = aisles[c.face];
+    const label = formatAddress(layout.addressing.pattern, {
+      aisle: aisle.code, bay: c.bayNumber, level: c.level, position: c.position, run: run.name ?? String(runIndex + 1),
+    });
+    out.push({
+      id: `${run.id}/${c.face === 'front' ? 'F' : 'B'}${c.bay}-${c.level}-${c.position}`,
+      label,
+      binType: rules.binType ?? 'pallet',
+      zoneId: zone?.id ?? null,
+      aisleId: aisle.aisleId,
+      level: c.level,
+      walkSequence: 0,
+      maxPalletPositions: rules.maxPalletPositions ?? null,
+      maxWeightKg: rules.maxWeightKg ?? null,
+      maxVolumeCbm: rules.maxVolumeCbm ?? null,
+      temperatureZone: rules.temperatureZone ?? null,
+      hazmatCertified: !!rules.hazmatCertified,
+      singleOwner: !!rules.singleOwner,
+      singleLot: !!rules.singleLot,
+      singleExpiry: !!rules.singleExpiry,
+      position: [tidy(c.center[0]), tidy(c.center[1]), tidy(c.z)],
+      size: [tidy(c.size[0]), tidy(c.size[1]), tidy(c.size[2])],
+      rotationDeg: run.rotationDeg,
+      source: { elementId: run.id, elementType: run.type, face: c.face, bay: c.bay, level: c.level, position: c.position },
+    });
+  }
+  return out;
+}
+
+/** Every bin the layout gives FinnWMS, in walk order with walk sequences set. */
+export function deriveBins(layout: Layout, warnings: string[] = []): WmsBin[] {
+  const bins: WmsBin[] = [];
+  ofType(layout, 'racking_run').forEach((run, i) => bins.push(...runBins(layout, run, i, warnings)));
+
+  // Dock doors are bins in FinnWMS: receiving and loading happen "at" them.
+  let dockN = 0;
+  for (const door of ofType(layout, 'door')) {
+    if (door.doorType !== 'dock') continue;
+    dockN++;
+    const place = doorPlace(layout, door);
+    if (!place) continue;
+    const inside = add(place.center, scale(place.edge.inward, 1500));
+    const zone = findElement(layout, door.opensOntoZoneId, 'zone') ?? zoneAt(layout, inside);
+    bins.push({
+      id: `${door.id}/dock`,
+      label: door.doorNumber ?? `DOCK-${String(dockN).padStart(2, '0')}`,
+      binType: 'dock_door',
+      zoneId: zone?.id ?? null,
+      aisleId: null,
+      level: null,
+      walkSequence: 0,
+      maxPalletPositions: null,
+      maxWeightKg: null,
+      maxVolumeCbm: null,
+      temperatureZone: null,
+      hazmatCertified: false,
+      singleOwner: false,
+      singleLot: false,
+      singleExpiry: false,
+      position: [tidy(place.center[0]), tidy(place.center[1]), door.sillHeightMm ?? 0],
+      size: [door.widthMm, door.leveller?.lengthMm ?? 0, door.heightMm],
+      rotationDeg: tidy(deg(Math.atan2(place.edge.dir[1], place.edge.dir[0]))),
+      source: { elementId: door.id, elementType: 'door' },
+    });
+  }
+
+  // Marshalling lanes are staging bins, one per lane.
+  for (const m of ofType(layout, 'marshalling_lanes')) {
+    const code = m.code ?? m.name ?? 'ML';
+    for (let i = 0; i < m.count; i++) {
+      const local: Point = [(i + 0.5) * m.laneWidthMm, m.laneLengthMm / 2];
+      const r = (m.rotationDeg * Math.PI) / 180;
+      const center: Point = add(m.position, [local[0] * Math.cos(r) - local[1] * Math.sin(r), local[0] * Math.sin(r) + local[1] * Math.cos(r)]);
+      const zone = zoneAt(layout, center);
+      bins.push({
+        id: `${m.id}/${i + 1}`,
+        label: `${code}-${String(i + 1).padStart(2, '0')}`,
+        binType: 'staging',
+        zoneId: zone?.id ?? null,
+        aisleId: null,
+        level: 1,
+        walkSequence: 0,
+        maxPalletPositions: Math.max(1, Math.floor(m.laneLengthMm / 1300)),
+        maxWeightKg: null,
+        maxVolumeCbm: null,
+        temperatureZone: null,
+        hazmatCertified: false,
+        singleOwner: false,
+        singleLot: false,
+        singleExpiry: false,
+        position: [tidy(center[0]), tidy(center[1]), 0],
+        size: [m.laneWidthMm, m.laneLengthMm, 0],
+        rotationDeg: m.rotationDeg,
+        source: { elementId: m.id, elementType: m.type, position: i + 1 },
+      });
+    }
+  }
+
+  // A zone with nothing in it to hold stock (a quarantine cage, a floor area) gets one floor bin,
+  // so FinnWMS has somewhere to put stock there. Its pallet positions are a floor estimate.
+  const filled = new Set(bins.map((b) => b.zoneId));
+  for (const z of ofType(layout, 'zone')) {
+    if (filled.has(z.id)) continue;
+    const s = zoneSettings(z);
+    const c = centroid(z.polygon);
+    const m2 = area(z.polygon) / 1e6;
+    const staging = ['staging', 'shipping_dock', 'cross_dock', 'receiving'].includes(s.wmsZoneType);
+    const rules = mergeRules(BASE_BIN_RULES, z.binRules);
+    bins.push({
+      id: `${z.id}/floor`,
+      label: `${z.code ?? z.name.toUpperCase().replace(/[^A-Z0-9]+/g, '')}-FLOOR`,
+      binType: staging ? 'staging' : 'floor',
+      zoneId: z.id,
+      aisleId: null,
+      level: 1,
+      walkSequence: 0,
+      maxPalletPositions: rules.maxPalletPositions ?? Math.max(1, Math.floor(m2 / FLOOR_M2_PER_PALLET)),
+      maxWeightKg: rules.maxWeightKg ?? null,
+      maxVolumeCbm: rules.maxVolumeCbm ?? null,
+      temperatureZone: rules.temperatureZone ?? null,
+      hazmatCertified: !!(rules.hazmatCertified ?? s.hazmatCertified),
+      singleOwner: !!rules.singleOwner,
+      singleLot: !!rules.singleLot,
+      singleExpiry: !!rules.singleExpiry,
+      position: [tidy(c[0]), tidy(c[1]), 0],
+      size: [0, 0, 0],
+      rotationDeg: 0,
+      source: { elementId: z.id, elementType: 'zone' },
+    });
+  }
+
+  // Walk order: by aisle, then bay along it, then level, then position. Docks and lanes after.
+  const aisleOf = (b: WmsBin) => b.label.split('-')[0];
+  const order = [...bins].sort((a, b) => {
+    const ra = a.source.elementType === 'racking_run' ? 0 : 1, rb = b.source.elementType === 'racking_run' ? 0 : 1;
+    if (ra !== rb) return ra - rb;
+    return natural.compare(aisleOf(a), aisleOf(b))
+      || (a.source.bay ?? 0) - (b.source.bay ?? 0)
+      || (a.level ?? 0) - (b.level ?? 0)
+      || (a.source.position ?? 0) - (b.source.position ?? 0)
+      || natural.compare(a.label, b.label);
+  });
+  order.forEach((b, i) => { b.walkSequence = (i + 1) * 10; });
+  return order;
+}
+
+/** Everything FinnWMS needs from the layout, plus warnings about what it couldn't work out. */
+export function deriveWms(layout: Layout): WmsExport {
+  const warnings: string[] = [];
+  const zones: WmsZone[] = ofType(layout, 'zone').map((z, i) => {
+    const s = zoneSettings(z);
+    const area = Math.abs(z.polygon.reduce((acc, p, k) => {
+      const q = z.polygon[(k + 1) % z.polygon.length];
+      return acc + p[0] * q[1] - q[0] * p[1];
+    }, 0) / 2);
+    return {
+      id: z.id,
+      code: z.code,
+      name: z.name,
+      zoneType: s.wmsZoneType,
+      finnDrawZoneType: z.zoneType,
+      temperatureZone: s.temperatureZone ?? null,
+      temperatureRangeC: s.temperatureRangeC ?? null,
+      pickable: s.pickable,
+      allocatable: s.allocatable,
+      quarantine: s.quarantine,
+      restrictedAccess: s.restrictedAccess,
+      hazmatCertified: s.hazmatCertified,
+      maxWeightKg: z.maxWeightKg ?? null,
+      maxVolumeCbm: z.maxVolumeCbm ?? null,
+      sortOrder: (i + 1) * 10,
+      polygon: z.polygon.map(tidyPoint),
+      areaM2: Math.round(area / 1e4) / 100,
+    };
+  });
+
+  const aisles: WmsAisle[] = ofType(layout, 'aisle')
+    .sort((a, b) => natural.compare(a.code, b.code))
+    .map((a, i) => {
+      const zone = findElement(layout, a.zoneId, 'zone') ?? zoneAt(layout, centroid([a.start, a.end]));
+      if (!zone) warnings.push(`Aisle ${a.code} isn't in a zone; FinnWMS needs one`);
+      return { id: a.id, code: a.code, name: a.name ?? `Aisle ${a.code}`, zoneId: zone?.id ?? null, sortOrder: (i + 1) * 10, start: a.start, end: a.end, widthMm: a.widthMm };
+    });
+
+  const bins = deriveBins(layout, warnings);
+  const unzoned = bins.filter((b) => !b.zoneId).length;
+  if (unzoned) warnings.push(`${unzoned} bins aren't in a zone; FinnWMS needs a zone for every bin`);
+
+  const docks: WmsDock[] = [];
+  for (const b of bins) {
+    if (b.binType !== 'dock_door') continue;
+    const door = findElement(layout, b.source.elementId, 'door');
+    if (!door) continue;
+    docks.push({
+      id: door.id,
+      doorNumber: b.label,
+      binId: b.id,
+      doorType: door.doorType,
+      direction: door.direction ?? 'both',
+      zoneId: b.zoneId,
+      leveller: door.leveller ?? null,
+      shelter: !!door.shelter,
+      widthMm: door.widthMm,
+      heightMm: door.heightMm,
+      position: [b.position[0], b.position[1]],
+    });
+  }
+
+  const yardSlots: YardSlot[] = [];
+  for (const el of layout.elements) {
+    if (el.type !== 'parking' && el.type !== 'trailer_bays') continue;
+    const kind: YardSlot['kind'] = el.type === 'trailer_bays' ? 'trailer_bay' : `parking_${el.vehicle}`;
+    const code = el.code ?? (el.type === 'trailer_bays' ? 'TB' : 'P');
+    for (let i = 0; i < el.count; i++) {
+      const r = (el.rotationDeg * Math.PI) / 180;
+      const lx = (i + 0.5) * el.bayWidthMm, ly = el.bayDepthMm / 2;
+      yardSlots.push({
+        id: `${el.id}/${i + 1}`,
+        code: `${code}-${String(i + 1).padStart(2, '0')}`,
+        kind,
+        elementId: el.id,
+        position: tidyPoint(add(el.position, [lx * Math.cos(r) - ly * Math.sin(r), lx * Math.sin(r) + ly * Math.cos(r)])),
+        rotationDeg: el.rotationDeg,
+        size: [el.bayWidthMm, el.bayDepthMm],
+      });
+    }
+  }
+
+  const labels = new Map<string, number>();
+  for (const b of bins) labels.set(b.label, (labels.get(b.label) ?? 0) + 1);
+  const dupes = [...labels].filter(([, n]) => n > 1).map(([l]) => l);
+  if (dupes.length) warnings.push(`${dupes.length} bin labels are used more than once (${dupes.slice(0, 5).join(', ')}${dupes.length > 5 ? ', ...' : ''}); FinnWMS needs them unique`);
+
+  return {
+    format: 'finndraw.wms-export',
+    version: 1,
+    layoutId: layout.id,
+    layoutVersion: 1,
+    facility: { name: layout.site.name, code: layout.site.facilityCode },
+    zones,
+    aisles,
+    bins,
+    docks,
+    yardSlots,
+    warnings,
+  };
+}

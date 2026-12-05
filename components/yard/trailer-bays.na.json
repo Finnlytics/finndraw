@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "yard.trailer-bays.na",
+  "family": "yard",
+  "name": "Trailer bays (53 ft trailers)",
+  "regions": [
+    "na"
+  ],
+  "elementType": "trailer_bays",
+  "description": "12 ft wide, 75 ft long with the tractor.",
+  "defaults": {
+    "count": 8,
+    "bayWidthMm": 3658,
+    "bayDepthMm": 22860
+  },
+  "sources": [
+    {
+      "title": "Rec Nation blog (not a standard)",
+      "confirmed": false
+    }
+  ]
+}
