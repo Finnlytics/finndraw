@@ -530,7 +530,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
             <SelectField label="Pallet faces aisle" value={el.palletOrientation ?? 'short_side_to_aisle'} options={[{ value: 'short_side_to_aisle', label: 'Short side' }, { value: 'long_side_to_aisle', label: 'Long side' }]} onChange={(v) => set({ palletOrientation: v })} />
           )}
           <LengthField label="Load height" value={el.loadHeightMm} onChange={(v) => set({ loadHeightMm: v })} />
-          <NumberField label="Load weight, kg" value={el.loadWeightKg} min={0} onChange={(v) => set({ loadWeightKg: v })} hint="Per pallet. A parameter of the load, not the pallet type" />
+          <NumberField label="Load weight, kg" value={el.loadWeightKg} min={0} onChange={(v) => set({ loadWeightKg: v })} hint={el.rackingType === 'carton_flow' ? 'Per carton' : 'Per pallet. A parameter of the load, not the pallet type'} />
           <SelectField
             label="Pick-to-light"
             value={el.pickToLight?.componentId ?? (el.pickToLight ? '_own' : '_none')}
@@ -546,7 +546,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           />
           {el.pickToLight && (
             <Row label="Lit levels" hint="Levels with lights, from 1, separated by commas; empty for every level">
-              <LevelsInput label="Lit levels" text={(el.pickToLight.levels ?? []).join(', ')} onCommit={(t) => {
+              <LevelsInput label="Lit levels" placeholder="Every level" text={(el.pickToLight.levels ?? []).join(', ')} onCommit={(t) => {
                 const ls = t.split(/[,;\s]+/).filter(Boolean).map(Number);
                 if (ls.some((n) => !Number.isInteger(n) || n < 1 || n > el.levels.length)) return false;
                 set({ pickToLight: { ...el.pickToLight!, levels: ls.length ? [...new Set(ls)].sort((a, b) => a - b) : undefined } });
@@ -691,13 +691,14 @@ function NumberInline({ value, onChange, label }: { value: number; onChange: (v:
   );
 }
 
-function LevelsInput({ text, onCommit, label = 'Level heights' }: { text: string; onCommit: (t: string) => boolean | void; label?: string }) {
+function LevelsInput({ text, onCommit, label = 'Level heights', placeholder }: { text: string; onCommit: (t: string) => boolean | void; label?: string; placeholder?: string }) {
   return (
     <input
       aria-label={label}
+      placeholder={placeholder}
       defaultValue={text}
       key={text}
-      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onBlur={(e) => {
         if (e.target.value !== text && onCommit(e.target.value) === false) e.target.value = text;
       }}
@@ -1041,11 +1042,13 @@ function ReverseStats({ el }: { el: SweptPath }) {
   return (
     <>
       {r.legs.map((leg, i) => {
-        const name = r.legs.length > 1 ? `${i + 1}. ${'turn' in leg ? 'Reversing' : 'Forwards'}` : 'Reversing';
-        if (!('turn' in leg)) return <Stat key={i} label={name} value={`${ed.fmt(pathLength(leg.path))}${leg.startSwingDeg > lock + 1 ? `, sets off ${leg.startSwingDeg}° off line` : ''}`} />;
+        // The first leg, driving forwards, is leg 1.
+        const name = r.legs.length > 1 ? `Leg ${i + 2}` : 'Reversing';
+        const what = r.legs.length > 1 ? ('turn' in leg ? 'reversing ' : 'forwards ') : '';
+        if (!('turn' in leg)) return <Stat key={i} label={name} value={`${what}${ed.fmt(pathLength(leg.path))}${leg.startSwingDeg > lock + 1 ? `, sets off ${leg.startSwingDeg}° off line` : ''}`} />;
         const side = reverseSide(leg.turn, seat);
         const swing = leg.turn === 'straight' ? 'straight back' : `the back swings ${leg.turn}${side && side !== 'straight' ? ` (${side} side)` : ''}`;
-        return <Stat key={i} label={name} value={`${ed.fmt(pathLength(leg.path))}, ${swing}`} />;
+        return <Stat key={i} label={name} value={`${what}${ed.fmt(pathLength(leg.path))}, ${swing}`} />;
       })}
       {a && <Stat label="Backs onto" value={`Dock door ${a.door.doorNumber ?? a.door.name ?? ''}: ${a.skewDeg}° off square, ${ed.fmt(a.offsetMm)} off centre, ${ed.fmt(Math.max(a.gapMm, 0))} out`} />}
       {bay && <Stat label="Backs into" value={`Bay ${bay.bay} of ${bay.bays.name ?? 'the trailer bays'}: ${bay.outMm > 100 ? `${ed.fmt(bay.outMm)} outside it` : 'inside its lines'}, ${bay.skewDeg}° to it`} />}

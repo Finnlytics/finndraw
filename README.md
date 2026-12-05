@@ -600,6 +600,9 @@ Not built yet, in no particular order:
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
 - From DXF: hatches, raster images and paper space layouts aren't read. Reading wall thickness
   from hatches would help with real drawings.
+- On a screen narrower than about 770 px the tools are hidden and below about 1020 px the
+  properties are too (the plan and 3D views still work); a small-screen layout with the tools and
+  properties in drawers would help on tablets.
 - Plan labels that don't fit are dropped (a small zone's name next to a bigger one, say); placing
   them better, or showing them on hover, would help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,

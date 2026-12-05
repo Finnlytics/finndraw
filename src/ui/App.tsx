@@ -104,9 +104,9 @@ export function App() {
         <Logo size="sm" className="mr-2" />
         <DropdownMenu onOpenChange={(o) => { if (o) void ed.refreshRecent(); }}>
           <DropdownMenuTrigger asChild>
-            <button type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+            <button aria-label="File" type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground sm:px-3">
               <Menu className="h-4 w-4" />
-              File
+              <span className="hidden sm:inline">File</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64">
@@ -126,9 +126,9 @@ export function App() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+            <button aria-label="FinnWMS" type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground sm:px-3">
               <Warehouse className="h-4 w-4" />
-              FinnWMS
+              <span className="hidden sm:inline">FinnWMS</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
@@ -158,7 +158,7 @@ export function App() {
           <button type="button" className={iconButton} onClick={() => ed.undo()} disabled={!ed.canUndo} title="Undo (Ctrl or Cmd+Z)" aria-label="Undo"><Undo2 className="h-4 w-4" /></button>
           <button type="button" className={iconButton} onClick={() => ed.redo()} disabled={!ed.canRedo} title="Redo (Ctrl or Cmd+Shift+Z)" aria-label="Redo"><Redo2 className="h-4 w-4" /></button>
 
-          <div className="mx-1 hidden rounded-md border border-border p-0.5 sm:flex" role="group" aria-label="View">
+          <div className="mx-1 flex rounded-md border border-border p-0.5" role="group" aria-label="View">
             {VIEWS.map((v) => {
               const Icon = v.icon;
               return (
@@ -167,10 +167,12 @@ export function App() {
                   type="button"
                   onClick={() => ed.setView(v.value)}
                   aria-pressed={ed.view === v.value}
-                  className={cn('inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors', ed.view === v.value ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground')}
+                  aria-label={v.label}
+                  title={v.label}
+                  className={cn('inline-flex h-7 items-center gap-1.5 rounded px-2 text-xs font-medium transition-colors md:px-2.5', ed.view === v.value ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground')}
                 >
                   <Icon className="h-3.5 w-3.5" />
-                  {v.label}
+                  <span className="hidden md:inline">{v.label}</span>
                 </button>
               );
             })}

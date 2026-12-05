@@ -41,8 +41,14 @@ export class OrbitCamera {
   }
 
   /** Frame a box given by its centre and radius. */
-  frame(center: V3, radius: number) {
+  /**
+   * Look at a sphere of the radius round the centre, near enough to fill the view. The narrower of the vertical and
+   * horizontal fields of view decides, so a tall, narrow view (3D beside the plan) still shows all of it.
+   */
+  frame(center: V3, radius: number, aspect = 1) {
     this.target = center;
-    this.distance = Math.max(5000, (radius / Math.sin((this.fov * Math.PI) / 360)) * 1.1);
+    const half = (this.fov * Math.PI) / 360;
+    const narrowest = Math.min(half, Math.atan(Math.tan(half) * Math.max(aspect, 0.05)));
+    this.distance = Math.max(5000, (radius / Math.sin(narrowest)) * 1.1);
   }
 }

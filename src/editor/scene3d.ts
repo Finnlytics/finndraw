@@ -429,7 +429,7 @@ export class Scene3D {
     const b = bounds(els.flatMap((e) => elementPoints(layout, e)));
     if (!b) return;
     const r = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1]) / 2;
-    this.cam.frame([(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, 0], Math.max(r, 3000));
+    this.cam.frame([(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, 0], Math.max(r, 3000), this.width / Math.max(this.height, 1));
     this.render();
   }
 
