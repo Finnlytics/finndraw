@@ -8,6 +8,7 @@
 import { type ComponentLibrary } from '@/model/components';
 import { deriveWms } from '@/model/derive';
 import { layoutText, layoutWithoutExtras } from '@/model/serialise';
+import { finnWmsFileName, readLayoutFile } from '@/model/finnwms';
 import { cornerPoints, elementPoints, findElement, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
@@ -953,12 +954,62 @@ export class Editor {
           input.click();
         });
       }
-      if (this.load(JSON.parse(await file.text()), file.name)) {
-        this.handle = handle;
-        this.flash(`Opened ${file.name}`);
-      }
+      this.openData(JSON.parse(await file.text()), file.name, handle);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') this.flash(`Open failed: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * Open a file's contents: a layout as it is, or the answer FinnWMS gives for a facility's
+   * layout, which becomes a new file (it has no pictures or readings, so it isn't saved over yours).
+   */
+  private openData(data: unknown, fileName: string, handle: FileHandle | null): boolean {
+    const r = readLayoutFile(data);
+    if (!r.ok) {
+      this.flash(r.error);
+      return false;
+    }
+    if (r.from === 'file') {
+      if (!this.load(r.layout, fileName)) return false;
+      this.handle = handle;
+      this.flash(`Opened ${fileName}`);
+      return true;
+    }
+    const name = (r.layout as { name?: string }).name ?? r.applied.layoutName ?? 'layout';
+    if (!this.load(r.layout, finnWmsFileName(name, r.applied.version))) return false;
+    this.handle = null;
+    this.dirty = true;
+    const when = r.applied.appliedAt ? ` on ${new Date(r.applied.appliedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+    this.flash(`Opened version ${r.applied.version ?? '?'} of ${name} as FinnWMS keeps it (applied${when}). It has no pictures or readings: save it as a new file`);
+    return true;
+  }
+
+  /** The FinnWMS dialog: the steps for sending a design to FinnWMS, or for reading one back. */
+  finnWmsDialog: 'send' | 'open' | null = null;
+
+  setFinnWmsDialog(d: 'send' | 'open' | null) {
+    this.finnWmsDialog = d;
+    this.emit();
+  }
+
+  /** Pick a file saved from FinnWMS's layout answer (or any layout) and open it. Files only: FinnWMS's API isn't called. */
+  async openFromFinnWms() {
+    if (this.dirty && this.keepState.state !== 'kept' && !confirm('Discard unsaved changes?')) return;
+    const file = await new Promise<File | null>((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.onchange = () => resolve(input.files?.[0] ?? null);
+      input.oncancel = () => resolve(null);
+      input.click();
+    });
+    if (!file) return;
+    try {
+      if (this.openData(JSON.parse(await file.text()), file.name, null)) this.finnWmsDialog = null;
+      this.emit();
+    } catch (e) {
+      this.flash(`Couldn't read ${file.name}: ${(e as Error).message}`);
     }
   }
 

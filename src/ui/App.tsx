@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import {
-  Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, Map as MapIcon, Menu, Redo2, Save, TriangleAlert, Undo2, Warehouse, X,
+  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, Map as MapIcon, Menu, Redo2, Save, TriangleAlert, Undo2, Warehouse, X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import {
@@ -14,6 +14,7 @@ import { PlanView } from './PlanView';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ReadingsDialog } from './ReadingsDialog';
 import { DrawingDialog } from './DrawingDialog';
+import { FinnWmsDialog } from './FinnWmsDialog';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { useEditor } from './useEditor';
@@ -121,8 +122,21 @@ export function App() {
             <DropdownMenuItem onClick={() => ed.save(true)}><Save />Save as<DropdownMenuShortcut>⇧⌘S</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => ed.exportLayout()}><FileBraces />Download the layout JSON</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => ed.exportWms()}><Download />Export for FinnWMS (zones, aisles, bins)</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => ed.exportLayoutForWms()}><FileBraces />Layout for FinnWMS (no pictures or readings)</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+              <Warehouse className="h-4 w-4" />
+              FinnWMS
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-72">
+            <DropdownMenuItem onClick={() => ed.setFinnWmsDialog('send')}><ArrowUpFromLine />Set up a FinnWMS facility from this</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.exportWms()}><Download />Download the FinnWMS export</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.exportLayoutForWms()}><FileBraces />Download the layout for FinnWMS</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => ed.setFinnWmsDialog('open')}><ArrowDownToLine />Open a layout from FinnWMS</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -193,6 +207,7 @@ export function App() {
       <HelpDialog open={ed.helpOpen} onOpenChange={(o) => ed.setHelp(o)} />
       <ReadingsDialog />
       <DrawingDialog />
+      <FinnWmsDialog />
     </div>
   );
 }

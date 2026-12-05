@@ -23,3 +23,4 @@ export * from './dxf';
 export * from './cad';
 export * from './swept';
 export * from './yard';
+export * from './finnwms';

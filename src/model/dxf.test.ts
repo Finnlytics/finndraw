@@ -188,7 +188,7 @@ describe('importing a drawing', () => {
     ));
     const out = cadImport(d, { mmPerUnit: 1, unitsName: 'millimetres', unitsFrom: 'file', position: [0, 0] });
     expect(out.columns).toHaveLength(2);
-    const [a, b] = out.columns as { widthMm: number; depthMm: number; rotationDeg?: number; position: number[] }[];
+    const [a, b] = out.columns as unknown as { widthMm: number; depthMm: number; rotationDeg?: number; position: number[] }[];
     expect(a.widthMm).toBeCloseTo(600, 0);
     expect(a.depthMm).toBeCloseTo(400, 0);
     expect(a.rotationDeg).toBeCloseTo(30, 1);
