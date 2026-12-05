@@ -156,6 +156,9 @@ export class Scene3D {
         if (m.geometry && m.geometry !== this.unitBox && !m.userData.shared) m.geometry.dispose();
         const mat = m.material as THREE.Material | undefined;
         mat?.dispose();
+        // An instanced mesh's instance buffers stay on the GPU until it's disposed, and the scene is
+        // rebuilt on every change: a big site has around 100,000 instances.
+        if ((x as THREE.InstancedMesh).isInstancedMesh) (x as THREE.InstancedMesh).dispose();
       });
     }
     for (const t of this.heatTextures) t.dispose();

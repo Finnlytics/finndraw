@@ -146,7 +146,8 @@ export function suggestLayerUse(name: string, off = false): LayerUse {
 
 // --- the underlay -----------------------------------------------------------------
 
-const decimalsFor = (mmPerUnit: number) => Math.max(0, Math.min(6, Math.ceil(Math.log10(1 / mmPerUnit) + 1e-9)));
+/** Decimals that keep a drawing's coordinates to the millimetre: none for mm, two for inches, three for feet and metres. */
+const decimalsFor = (mmPerUnit: number) => Math.max(0, Math.min(6, Math.ceil(Math.log10(mmPerUnit) - 1e-9)));
 
 /** The most texts kept from a drawing; big drawings have tens of thousands of labels. */
 export const MAX_CAD_TEXTS = 5000;
@@ -182,6 +183,8 @@ export function cadImport(d: DxfDrawing, o: CadImportOptions): CadImport {
   const dp = decimalsFor(o.mmPerUnit);
   const f = 10 ** dp;
   const r = (v: number) => Math.round(v * f) / f;
+  // A size that rounds to nothing keeps the smallest step instead, as the schema wants it above 0.
+  const size = (v: number) => Math.max(r(v), 1 / f);
   const used = new Set(d.prims.map((p) => p.layer));
   const kept = d.layers.filter((l) => used.has(l.name) && use(l.name) !== 'skip').map((l) => l.name);
   const index = new Map(kept.map((n, i) => [n, i]));
@@ -199,10 +202,10 @@ export function cadImport(d: DxfDrawing, o: CadImportOptions): CadImport {
       }
       if (pts.length >= 4) paths.push({ layer: li, ...(p.closed ? { closed: true } : {}), points: pts });
     } else if (p.kind === 'circle') {
-      circles.push({ layer: li, center: [r(p.center[0] - origin[0]), r(p.center[1] - origin[1])], radius: r(p.radius) });
+      circles.push({ layer: li, center: [r(p.center[0] - origin[0]), r(p.center[1] - origin[1])], radius: size(p.radius) });
     } else if (texts.length < MAX_CAD_TEXTS) {
       texts.push({
-        layer: li, at: [r(p.at[0] - origin[0]), r(p.at[1] - origin[1])], text: p.text, height: r(p.height),
+        layer: li, at: [r(p.at[0] - origin[0]), r(p.at[1] - origin[1])], text: p.text, height: size(p.height),
         ...(Math.abs(p.rotationDeg) > 1e-6 ? { rotationDeg: Math.round(p.rotationDeg * 1000) / 1000 } : {}),
         ...(p.align !== 'start' ? { align: p.align } : {}),
       });

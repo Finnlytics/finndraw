@@ -5,9 +5,11 @@
 import type { Layout } from './types';
 
 const NUM = '-?\\d[\\d.eE+-]*';
-const NUMBERS = new RegExp(`\\[\\s*(${NUM}(?:\\s*,\\s*${NUM})*)\\s*\\]`, 'g');
+// Each list must open with a line break, as JSON.stringify writes a list over several lines. Text
+// in a string never has a line break in it (it's written as \n), so "Bays [1, 2]" in a name is left as it is.
+const NUMBERS = new RegExp(`\\[\\n\\s*(${NUM}(?:,\\n\\s*${NUM})*)\\n\\s*\\]`, 'g');
 /** A list of lists of numbers, once those are on one line: points, outlines. */
-const POINTS = new RegExp(`\\[\\s*(\\[${NUM}(?:,${NUM})*\\](?:\\s*,\\s*\\[${NUM}(?:,${NUM})*\\])*)\\s*\\]`, 'g');
+const POINTS = new RegExp(`\\[\\n\\s*(\\[${NUM}(?:,${NUM})*\\](?:,\\n\\s*\\[${NUM}(?:,${NUM})*\\])*)\\n\\s*\\]`, 'g');
 
 export function layoutText(layout: Layout, schemaUrl?: string): string {
   const data = schemaUrl ? { $schema: schemaUrl, ...layout } : layout;

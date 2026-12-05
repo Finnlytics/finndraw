@@ -316,4 +316,15 @@ describe('MCP server', () => {
     const list = await call('list_elements', { path: 'xd.finndraw.json' });
     expect(JSON.stringify(list)).toMatch(/marshalling_lanes/);
   });
+  it('refuses a change that would leave the layout with errors, and leaves the file as it was', async () => {
+    await call('create_site', { path: 'r.finndraw.json', name: 'Refused' });
+    const b = await call('add_building', { path: 'r.finndraw.json', rect: { x: 0, y: 0, width: 40000, depth: 30000 } });
+    const before = readFileSync(join(root, 'r.finndraw.json'), 'utf8');
+    const msg = await callError('add_racking_run', { path: 'r.finndraw.json', position: [2000, 2000], bays: 4, aisleId: 'ais_nope' });
+    expect(msg).toMatch(/Not saved, the change would leave the layout with errors/);
+    expect(readFileSync(join(root, 'r.finndraw.json'), 'utf8')).toBe(before);
+    // A door on an edge the building hasn't got.
+    expect(await callError('add_door', { path: 'r.finndraw.json', buildingId: b.added.id, edge: 7, offsetMm: 1000 })).toMatch(/Not saved/);
+    expect(validateLayout(JSON.parse(readFileSync(join(root, 'r.finndraw.json'), 'utf8'))).filter((i) => i.level === 'error')).toEqual([]);
+  });
 });

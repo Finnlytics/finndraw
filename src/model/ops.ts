@@ -50,6 +50,10 @@ function typeDefaults(type: ElementType, input: ElementInput): Record<string, un
       const doorType = (input.doorType as string) ?? 'dock';
       if (doorType === 'personnel') return { doorType, widthMm: 1000, heightMm: 2100, sillHeightMm: 0, leveller: null };
       if (doorType === 'roller_shutter') return { doorType, widthMm: 4000, heightMm: 4500, sillHeightMm: 0, leveller: null };
+      if (doorType === 'high_speed') return { doorType, widthMm: 3000, heightMm: 3500, sillHeightMm: 0, leveller: null };
+      if (doorType === 'strip_curtain') return { doorType, widthMm: 2500, heightMm: 3000, sillHeightMm: 0, leveller: null };
+      if (doorType === 'cold_room') return { doorType, widthMm: 1000, heightMm: 2100, sillHeightMm: 0, leveller: null };
+      // Only a dock door has a leveller, a shelter and a direction to start with.
       return { doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1200, leveller: { ...DEFAULT_LEVELLER }, shelter: true, direction: 'both' };
     }
     case 'zone': return { name: 'Zone', zoneType: 'ambient', polygon: [] };
@@ -252,6 +256,28 @@ export function duplicateElement(layout: Layout, id: string): Element {
   layout.elements.push(copy);
   touch(layout);
   return copy;
+}
+
+/** Fields that refer to another element by id. */
+const REFERENCES = ['forId', 'mezzanineId', 'aisleId', 'backAisleId', 'zoneId', 'opensOntoZoneId', 'doorId', 'wallId', 'buildingId'] as const;
+
+/**
+ * Duplicate several elements together. Where one refers to another in the set (a dimension to the
+ * run it measures, racking to its deck, a run to its aisle), the copy refers to the other copy,
+ * not the original. A copied automatic dimension whose element wasn't copied becomes an ordinary one.
+ */
+export function duplicateElements(layout: Layout, ids: string[]): Element[] {
+  const copies = ids.map((id) => duplicateElement(layout, id));
+  const map = new Map(ids.map((id, i) => [id, copies[i].id]));
+  for (const c of copies) {
+    const r = c as unknown as Record<string, unknown>;
+    for (const k of REFERENCES) {
+      const to = typeof r[k] === 'string' ? map.get(r[k] as string) : undefined;
+      if (to) r[k] = to;
+      else if (k === 'forId' && r[k] !== undefined) delete r[k];
+    }
+  }
+  return copies;
 }
 
 export function touch(layout: Layout) {

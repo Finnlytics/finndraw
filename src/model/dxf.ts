@@ -111,7 +111,7 @@ function readEntities(ps: Pair[], i: number, stop: string[]): { list: Raw[]; nex
   for (let k = 0; k < flat.length; k++) {
     const r = flat[k];
     if (r.type === 'SEQEND' || r.type === 'VERTEX') continue;
-    if (r.type === 'POLYLINE' || (r.type === 'INSERT' && get(r, 66) === '1')) {
+    if (r.type === 'POLYLINE' || (r.type === 'INSERT' && getNum(r, 66) === 1)) {
       while (k + 1 < flat.length && (flat[k + 1].type === 'VERTEX' || flat[k + 1].type === 'ATTRIB')) r.children.push(flat[++k]);
     }
     list.push(r);
@@ -374,7 +374,10 @@ export function readDxf(text: string): DxfDrawing {
         const t0 = getNum(r, 41, 0);
         let t1 = getNum(r, 42, Math.PI * 2);
         while (t1 <= t0) t1 += Math.PI * 2;
-        const minor: Point = [-major[1] * ratio, major[0] * ratio];
+        // The minor axis is the extrusion crossed with the major: turned the other way when the
+        // ellipse is seen from below (extrusion z of -1, as in a mirrored block).
+        const side = getNum(r, 230, 1) < 0 ? -1 : 1;
+        const minor: Point = [-major[1] * ratio * side, major[0] * ratio * side];
         const n = Math.max(8, Math.ceil((t1 - t0) / (Math.PI / 24)));
         const pts = Array.from({ length: n + 1 }, (_, k) => {
           const t = t0 + ((t1 - t0) * k) / n;
@@ -470,7 +473,7 @@ export function readDxf(text: string): DxfDrawing {
   };
 
   for (const r of entities) {
-    if (get(r, 67) === '1') continue; // paper space
+    if (getNum(r, 67) === 1) continue; // paper space (AutoCAD writes the flag padded, "     1")
     out.counts[r.type] = (out.counts[r.type] ?? 0) + 1;
     if (!emit(r, I, null, 0, undefined)) out.skipped[r.type] = (out.skipped[r.type] ?? 0) + 1;
   }

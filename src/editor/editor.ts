@@ -11,7 +11,7 @@ import { layoutText, layoutWithoutExtras } from '@/model/serialise';
 import { finnWmsFileName, readLayoutFile } from '@/model/finnwms';
 import { cornerPoints, elementPoints, findElement, movingTogether, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
-import { addAutoDimensions, addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
+import { addAutoDimensions, addElement, createLayout, duplicateElements, removeElement, touch, updateElement } from '@/model/ops';
 import type { GeneratedSite } from '@/model/generate';
 import { newId } from '@/model/ids';
 import { decodeShare } from '@/model/share';
@@ -445,9 +445,13 @@ export class Editor {
   /** True between begin() and end() or abandon(). */
   dragging = false;
 
+  /** What a drag found when it started, so abandoning it puts back the redo steps and the saved state too. */
+  private dragStart: { redo: string[]; dirty: boolean; autosaveDirty: boolean } | null = null;
+
   /** Start a change made over several moves, such as a drag. Finish with end() or cancel with abandon(). */
   begin() {
     if (this.readOnly) throw new Error('The viewer changes nothing');
+    this.dragStart = { redo: this.redoStack, dirty: this.dirty, autosaveDirty: this.autosaveDirty };
     this.pushUndo();
     this.dragging = true;
   }
@@ -459,6 +463,7 @@ export class Editor {
 
   end() {
     this.dragging = false;
+    this.dragStart = null;
     touch(this.layout);
     this.markDirty();
     this.changed();
@@ -468,6 +473,13 @@ export class Editor {
     this.dragging = false;
     const s = this.undoStack.pop();
     if (s) this.restore(s);
+    // A cancelled drag changed nothing: the redo steps and whether there's anything to save are as they were.
+    if (this.dragStart) {
+      this.redoStack = this.dragStart.redo;
+      this.dirty = this.dragStart.dirty;
+      this.autosaveDirty = this.dragStart.autosaveDirty;
+      this.dragStart = null;
+    }
   }
 
   private pushUndo() {
@@ -480,6 +492,7 @@ export class Editor {
   get canRedo() { return this.redoStack.length > 0; }
 
   undo() {
+    if (this.cancelGesture()) return;
     const s = this.undoStack.pop();
     if (!s) return;
     this.tool.cancel();
@@ -488,11 +501,31 @@ export class Editor {
   }
 
   redo() {
+    if (this.cancelGesture()) return;
     const s = this.redoStack.pop();
     if (!s) return;
     this.tool.cancel();
     this.undoStack.push(this.snapshot());
     this.restore(s);
+  }
+
+  /**
+   * Undo or redo pressed in the middle of a drag, a 3D move or a drawing cancels that, as Escape
+   * does, and goes no further: popping a step first would leave the drag's own step to be thrown
+   * away with the one before it.
+   */
+  private cancelGesture(): boolean {
+    if (this.drag3d) {
+      this.drag3d.cancel();
+      this.drag3d = null;
+    } else if (this.tool.busy() || this.dragging) {
+      this.tool.cancel();
+      if (this.dragging) this.abandon();
+    } else {
+      return false;
+    }
+    this.emit();
+    return true;
   }
 
   private markDirty() {
@@ -839,8 +872,7 @@ export class Editor {
   duplicateSelection() {
     const ids = this.selection.filter((id) => this.element(id)?.type !== 'door');
     if (!ids.length) return;
-    const copies = this.commit(() => ids.map((id) => {
-      const c = duplicateElement(this.layout, id);
+    const copies = this.commit(() => duplicateElements(this.layout, ids).map((c) => {
       translateElement(this.layout, c, [1000, -1000]);
       return c.id;
     }));
@@ -984,8 +1016,21 @@ export class Editor {
   }
 
   /** Keep the working copy in the browser, if it changed. A failure says so in the header. */
+  /** The autosave being written, so leaving a site can wait for it. */
+  private keepingNow: Promise<void> | null = null;
+
   async autosave(force = false) {
-    if ((!this.autosaveDirty && !force) || this.keeping || this.restoring || this.readOnly) return;
+    if (this.readOnly || this.restoring) return;
+    // A save already being written holds the layout as it was: wait for it, then keep the rest when
+    // leaving (force) or when there's more to keep.
+    if (this.keeping) {
+      if (!force) return;
+      await this.keepingNow;
+      if (!this.autosaveDirty) return;
+    }
+    if (!this.autosaveDirty && !force) return;
+    let done = () => {};
+    this.keepingNow = new Promise<void>((r) => { done = r; });
     this.keeping = true;
     this.autosaveDirty = false;
     const before = this.keepState.state;
@@ -996,6 +1041,7 @@ export class Editor {
       this.keepState = { state: 'failed', bytes: 0, reason: (e as Error).message };
     } finally {
       this.keeping = false;
+      done();
     }
     if (this.keepState.state !== before) {
       const problem = this.keepWarning;
@@ -1061,8 +1107,12 @@ export class Editor {
   async loadSample(which: SampleId = 'cold-chain') {
     if (!await this.mayLeave()) return;
     const sample = SAMPLES.find((x) => x.id === which) ?? SAMPLES[0];
-    const data = await sample.load();
-    if (this.load(structuredClone(data) as unknown, sample.file)) {
+    const data = structuredClone(await sample.load()) as Layout;
+    // A sample has a fixed id, so it's kept under the same key each time. If the copy kept there has
+    // been changed, this one gets an id of its own rather than replacing it.
+    const kept = await this.keeper.get(keyOf(data.id, sample.file)).catch(() => null);
+    if (kept && (kept.unsaved || kept.handle)) data.id = newId('lay');
+    if (this.load(data, sample.file)) {
       this.handle = null;
       this.flash(sample.opened);
     }
@@ -1423,6 +1473,9 @@ const CONTROLS = 'button, a[href], summary, [role="button"], [role="tab"], [role
  * outliner and properties can be worked from the keyboard.
  */
 export function leaveToControl(target: { closest?: (selector: string) => unknown } | null, key: string): boolean {
+  // A focused drop-down list (Radix's Select trigger) also takes letters, to jump to an option, and
+  // Backspace and Delete, which mustn't delete the selected element behind it.
+  if ((key.length === 1 || key === 'Backspace' || key === 'Delete') && target?.closest?.('[role="combobox"]')) return true;
   return CONTROL_KEYS.has(key) && !!target?.closest?.(CONTROLS);
 }
 

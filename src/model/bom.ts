@@ -124,7 +124,8 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
     const key = `${group}|${item}|${spec}|${o.unit ?? 'each'}`;
     const line = lines.get(key);
     if (line) {
-      line.quantity += quantity;
+      // Metres and square metres are to a tenth, so adding them up mustn't leave 0.30000000000000004.
+      line.quantity = line.unit === 'each' ? line.quantity + quantity : Math.round((line.quantity + quantity) * 10) / 10;
       if (!line.elementIds.includes(id)) line.elementIds.push(id);
     } else {
       lines.set(key, { group, item, spec, quantity, unit: o.unit ?? 'each', elementIds: [id], ...(o.note ? { note: o.note } : {}) });

@@ -270,8 +270,9 @@ function separateFlues(layout: Layout, f: Figure, c: Collector): number {
       }
       if (worst === null) continue;
       pairs++;
-      if (worst > OVERLAP_MM && worst < f.value) {
-        c.warn('sprinkler.flue', `${label(runs[i])} and ${label(runs[j])} stand back to back with ${mm(worst)} between them, under the ${f.name} of ${mm(f.value)}`, runs[j].id, f);
+      // Runs touching (within the overlap tolerance) leave no flue at all, so they're flagged too.
+      if (worst < f.value) {
+        c.warn('sprinkler.flue', `${label(runs[i])} and ${label(runs[j])} stand back to back with ${mm(Math.max(0, worst))} between them, under the ${f.name} of ${mm(f.value)}`, runs[j].id, f);
       }
     }
   }
@@ -367,7 +368,8 @@ function wallChecks(layout: Layout, c: Collector) {
       const g = polygonGap(fp, w.poly);
       if (g.d > reach + 1) continue;
       near = true;
-      if (g.d <= OVERLAP_MM || convexOverlap(fp, w.poly) > OVERLAP_MM || flagged.has(w.what)) continue;
+      // Overlaps are the overlap check's. A run touching a wall overlaps it by nothing, so it's flagged here.
+      if (convexOverlap(fp, w.poly) > OVERLAP_MM || flagged.has(w.what)) continue;
       // Which way the wall is: off the end of the run (down the aisle) or behind or in front of it.
       const v = sub(g.to, g.from);
       const isEnd = Math.abs(dot(v, along)) > Math.abs(dot(v, rotate([0, 1], run.rotationDeg)));
@@ -421,8 +423,8 @@ function columnClearanceChecks(layout: Layout, c: Collector) {
       const g = polygonGap(fp, col.poly);
       if (g.d > reach + 1) continue;
       near = true;
-      // Overlaps are the overlap check's.
-      if (g.d <= OVERLAP_MM || convexOverlap(fp, col.poly) > OVERLAP_MM) continue;
+      // Overlaps are the overlap check's. A run touching a column overlaps it by nothing, so it's flagged here.
+      if (convexOverlap(fp, col.poly) > OVERLAP_MM) continue;
       const v = sub(g.to, g.from);
       const isEnd = Math.abs(dot(v, along)) > Math.abs(dot(v, rotate([0, 1], run.rotationDeg)));
       const want = isEnd ? need.down : need.cross;

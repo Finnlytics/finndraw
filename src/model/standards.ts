@@ -255,7 +255,8 @@ export function whoLoggerHeights(ceilingMm: number): number[] {
   const top = ceilingMm - 600;
   const hs = [300];
   for (let h = 1800; h <= top; h += 1800) hs.push(h);
-  if (hs[hs.length - 1] < top - 900) hs.push(top);
+  // A logger 0.6 m below the ceiling when the last is further down than the mapping check's 1.2 m.
+  if (hs[hs.length - 1] < ceilingMm - 1200) hs.push(top);
   return hs;
 }
 

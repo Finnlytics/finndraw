@@ -284,8 +284,6 @@
       "heightMm": 3500,
       "sillHeightMm": 0,
       "leveller": null,
-      "shelter": true,
-      "direction": "both",
       "type": "door",
       "id": "dor_chill_hs",
       "name": "Chilled store high speed door",
@@ -299,8 +297,6 @@
       "heightMm": 2100,
       "sillHeightMm": 0,
       "leveller": null,
-      "shelter": true,
-      "direction": "both",
       "type": "door",
       "id": "dor_chill_staff",
       "name": "Chilled store door",
@@ -2683,7 +2679,7 @@
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T22:23:35.310Z"
+    "updatedAt": "2026-12-05T22:54:46.733Z"
   },
   "sheets": [
     {

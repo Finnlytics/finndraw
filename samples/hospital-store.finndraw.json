@@ -363,8 +363,6 @@
       "heightMm": 2100,
       "sillHeightMm": 0,
       "leveller": null,
-      "shelter": true,
-      "direction": "both",
       "type": "door",
       "id": "dor_cold",
       "name": "Cold room door",
@@ -1710,6 +1708,6 @@
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up hospital stores building for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T21:51:13.725Z"
+    "updatedAt": "2026-12-05T22:54:46.840Z"
   }
 }

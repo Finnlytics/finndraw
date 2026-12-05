@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
   CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_TYPES, SORTER_TYPES, rackingPreset,
-  type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
+  type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, validateLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
@@ -277,7 +277,13 @@ export function createServer(o: ServerOptions = {}): McpServer {
   /** Load, change, check and save a layout; return what changed with any issues about it. */
   const change = (path: string, fn: (layout: Layout) => Element | Element[] | string[]) => {
     const layout = files.read(path);
+    // Errors the file already has don't stop a change; a change that adds one (an id that isn't
+    // there, a door on an edge the building hasn't got) is refused and the file left as it was.
+    const errors = (l: Layout) => validateLayout(l).filter((i) => i.level === 'error').map((i) => i.message);
+    const before = new Set(errors(layout));
     const result = fn(layout);
+    const added = errors(layout).filter((m) => !before.has(m));
+    if (added.length) throw new Error(`Not saved, the change would leave the layout with errors:\n${added.map((m) => `- ${m}`).join('\n')}`);
     files.write(path, layout);
     const ids = new Set((Array.isArray(result) ? result : [result]).map((r) => (typeof r === 'string' ? r : r.id)));
     const issues = checkLayout(layout, library).issues.filter((i: Issue) => !i.elementId || ids.has(i.elementId));

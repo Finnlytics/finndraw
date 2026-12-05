@@ -24,3 +24,11 @@ describe('keys on a focused control', () => {
     expect(leaveToControl(el('button'), 'Escape')).toBe(false);
   });
 });
+
+describe('keys on a focused drop-down list', () => {
+  it('leaves letters, Backspace and Delete to it, so they don\'t switch tool or delete the selection', () => {
+    const select = el('button', 'combobox');
+    for (const key of ['r', 'Backspace', 'Delete', 'ArrowDown']) expect(leaveToControl(select, key), key).toBe(true);
+    expect(leaveToControl(select, 'Escape')).toBe(false);
+  });
+});
