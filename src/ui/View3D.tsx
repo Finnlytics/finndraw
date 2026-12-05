@@ -22,7 +22,8 @@ export function View3D() {
       end: () => ed.endMove3d(),
     });
     scene.current = s;
-    s.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId });
+    s.onModelLoaded = () => s.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library });
+    s.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library });
     s.frame(ed.layout);
     return () => {
       s.dispose();
@@ -39,7 +40,7 @@ export function View3D() {
   useEffect(() => {
     cancelAnimationFrame(pending.current);
     pending.current = requestAnimationFrame(() => {
-      scene.current?.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId });
+      scene.current?.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library });
     });
     // selection is a string so the effect only runs when it really changes.
   }, [ed, ed.rev, ed.showLoads, selection, ed.hoverId, theme]);

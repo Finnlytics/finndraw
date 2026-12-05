@@ -97,11 +97,12 @@
       "properties": {
         "gltf": {
           "type": "string",
-          "description": "Path in the repo or an https URL to a .gltf or .glb file"
+          "description": "A .gltf or .glb file beside the component's JSON (a path relative to it), or an https URL. glTF conventions: metres, y up, the front facing +z. FinnDraw stretches the model to the element's size."
         },
         "scale": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "description": "Not used yet: the model is stretched to the element's width, depth and height."
         }
       }
     },

@@ -22,6 +22,8 @@ npm install
 npm run dev        # the editor on http://localhost:5173
 npm test           # the model, component library, snapping and MCP server tests
 npm run build      # type-check, then build the static site into dist/ and the MCP server
+npm run sample     # rebuild the samples from scripts/
+npm run models     # rebuild the example glTF models
 ```
 
 `npm run build` makes a plain static site in `dist/` with relative paths, so it can go on Firebase
@@ -156,8 +158,13 @@ The rules that matter:
   along with default bin rules for the bins in it.
 - **Dock doors** carry a door number, dock height, leveller, shelter, direction and the zone they
   open onto. In FinnWMS a dock is a bin, so each dock door becomes a `dock_door` bin.
-- **Components** in the library can name a glTF model for a detailed 3D look. The format carries the
-  reference; the 3D view draws generated geometry for now.
+- **Components** in the library can name a glTF model for a detailed 3D look. The 3D view loads it
+  for equipment made from that component, stretched to the element's width, depth and height, and
+  draws the generated geometry until it loads or if it can't. Models follow glTF's conventions
+  (metres, y up, the front facing +z); materials named `fd:<token>` take FinnDraw's `--fd-<token>`
+  drawing colour, so they follow the theme. The packing bench model in
+  [`components/equipment/`](components/equipment/) is made from boxes by `npm run models`
+  ([`scripts/make-models.ts`](scripts/make-models.ts)), so it carries no third-party licence.
 - Fields starting `x-` are extensions: kept, not read. A breaking change to the format means a new
   version, and readers keep reading the old one beside it.
 
@@ -246,7 +253,7 @@ figures. Load tables and clearances in particular need to come from the maker or
 
 Not built yet, in no particular order:
 
-- Drawing glTF models from components in the 3D view.
+- glTF models for more than equipment (doors, levellers, racking frames), and more models.
 - Racking on a mezzanine (bins at deck level), sortation, pick-to-light and vehicle restraints from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - FinnWMS's import of the layout (that's FinnWMS's side).

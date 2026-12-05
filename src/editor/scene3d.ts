@@ -4,11 +4,14 @@
  * src/app/viewport.ts). Copyright (c) 2026 Harry Boyes. MIT licence, see THIRD_PARTY_NOTICES.md.
  */
 import * as THREE from 'three';
-import { type Material, type Solid, sceneSolids } from '@/model/scene';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { ComponentLibrary } from '@/model/components';
+import { type Material, type ModelPlacement, type Solid, sceneModels, sceneSolids } from '@/model/scene';
 import type { Layout } from '@/model/types';
 import { elementPoints } from '@/model/geometry';
 import { bounds } from '@/model/vec2';
 import { OrbitCamera, type V3 } from './camera';
+import { modelUrl } from './library';
 
 /** Read a colour token (an "h s% l%" triple) from the page's CSS. */
 export function token(name: string, fallback = '0 0% 50%'): THREE.Color {
@@ -71,6 +74,11 @@ export class Scene3D {
   height = 1;
   private drag: { mode: 'orbit' | 'pan' | 'move'; x: number; y: number; moved: boolean; id?: string; grab?: V3 } | null = null;
   private marker: THREE.Mesh;
+  /** glTF models by URL: loading, loaded (with the scene to copy) or failed (generated geometry stays). */
+  private models = new Map<string, { state: 'loading' | 'ready' | 'failed'; scene?: THREE.Object3D }>();
+  private loader = new GLTFLoader();
+  /** Called when a model finishes loading, so the view can rebuild with it. */
+  onModelLoaded: (() => void) | null = null;
   private raf = 0;
   private resizeObs: ResizeObserver;
 
@@ -133,20 +141,87 @@ export class Scene3D {
   private clear() {
     for (const o of [...this.content.children]) {
       this.content.remove(o);
-      const m = o as THREE.Mesh;
-      if (m.geometry && m.geometry !== this.unitBox) m.geometry.dispose();
-      const mat = m.material as THREE.Material | undefined;
-      mat?.dispose();
+      o.traverse((x) => {
+        const m = x as THREE.Mesh;
+        // Model copies share their geometry with the loaded model, so leave it.
+        if (m.geometry && m.geometry !== this.unitBox && !m.userData.shared) m.geometry.dispose();
+        const mat = m.material as THREE.Material | undefined;
+        mat?.dispose();
+      });
     }
     this.pickables = [];
   }
 
+  private loadModel(url: string) {
+    this.models.set(url, { state: 'loading' });
+    this.loader.load(
+      url,
+      (g) => {
+        this.models.set(url, { state: 'ready', scene: g.scene });
+        this.onModelLoaded?.();
+      },
+      undefined,
+      () => {
+        // Keep drawing the generated geometry.
+        this.models.set(url, { state: 'failed' });
+      },
+    );
+  }
+
+  /**
+   * A copy of a loaded model for an element: glTF's metres and y up turned to millimetres and z up,
+   * stretched to the element's size, stood on the floor at its centre and turned with it. Materials
+   * named fd:<token> take the --fd-<token> drawing colour.
+   */
+  private addModel(m: ModelPlacement, template: THREE.Object3D, highlight: THREE.Color | null) {
+    const root = template.clone(true);
+    root.rotation.x = Math.PI / 2;
+    root.scale.setScalar(1000);
+    const holder = new THREE.Group().add(root);
+    holder.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(holder);
+    const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
+    holder.position.set(-centre.x, -centre.y, -box.min.z);
+    const fit = new THREE.Group().add(holder);
+    fit.scale.set(m.size[0] / Math.max(size.x, 1), m.size[1] / Math.max(size.y, 1), m.size[2] / Math.max(size.z, 1));
+    const place = new THREE.Group().add(fit);
+    place.position.set(m.center[0], m.center[1], 0);
+    place.rotation.z = (m.rotationDeg * Math.PI) / 180;
+    root.traverse((x) => {
+      const mesh = x as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const src = mesh.material as THREE.MeshStandardMaterial;
+      const name = src.name ?? '';
+      const base = name.startsWith('fd:') ? token(`--fd-${name.slice(3)}`) : (src.color?.clone() ?? token('--fd-equipment'));
+      mesh.material = new THREE.MeshLambertMaterial({ color: highlight ? base.clone().lerp(highlight, 0.5) : base });
+      mesh.userData = { id: m.elementId, shared: true };
+      this.pickables.push(mesh);
+    });
+    this.content.add(place);
+  }
+
   /** Rebuild the scene from the layout. */
-  build(layout: Layout, o: { loads: boolean; selection: string[]; hover: string | null }) {
+  build(layout: Layout, o: { loads: boolean; selection: string[]; hover: string | null; library: ComponentLibrary }) {
     this.clear();
-    const solids = sceneSolids(layout, { loads: o.loads });
+    // Elements with a loaded glTF model are drawn with it; the rest, and any still loading, with generated geometry.
+    const placements: (ModelPlacement & { url: string })[] = [];
+    for (const m of sceneModels(layout, o.library)) {
+      const url = modelUrl(m.componentId) ?? (/^https:\/\//.test(m.gltf) ? m.gltf : null);
+      if (url) placements.push({ ...m, url });
+    }
+    const withModel = new Set<string>();
+    for (const m of placements) {
+      const entry = this.models.get(m.url);
+      if (!entry) this.loadModel(m.url);
+      else if (entry.state === 'ready') withModel.add(m.elementId);
+    }
+    const solids = sceneSolids(layout, { loads: o.loads }).filter((s) => !withModel.has(s.elementId));
     const selected = new Set(o.selection);
     const selColour = token('--fd-select');
+    for (const m of placements) {
+      if (!withModel.has(m.elementId)) continue;
+      this.addModel(m, this.models.get(m.url)!.scene!, selected.has(m.elementId) || m.elementId === o.hover ? selColour : null);
+    }
     const boxes = new Map<Material, Extract<Solid, { kind: 'box' }>[]>();
     for (const s of solids) {
       if (s.kind === 'box') {

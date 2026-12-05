@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { relative } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { jsonFiles, loadLibrary } from '../../mcp/src/library';
-import { addElement, createLayout, type ElementInput, type Point, validateComponent, validateSchema } from './index';
+import { addElement, createLayout, type ElementInput, type Point, sceneModels, validateComponent, validateSchema } from './index';
 
 const files = jsonFiles('components');
 const lib = loadLibrary('components');
@@ -52,5 +53,32 @@ describe('component library', () => {
       addElement(layout, input, lib);
     }
     expect(validateSchema(layout)).toEqual([]);
+  });
+
+  it('names glTF models that exist beside the component and are glTF 2.0 with their data inside', () => {
+    const withModels = files.map((f) => ({ f, c: JSON.parse(readFileSync(f, 'utf8')) })).filter(({ c }) => c.model);
+    expect(withModels.length).toBeGreaterThan(0);
+    for (const { f, c } of withModels) {
+      if (/^https:\/\//.test(c.model.gltf)) continue;
+      const path = join(dirname(f), c.model.gltf);
+      expect(existsSync(path), `${c.id}: ${path}`).toBe(true);
+      const g = JSON.parse(readFileSync(path, 'utf8'));
+      expect(g.asset.version).toBe('2.0');
+      for (const b of g.buffers) {
+        expect(b.uri.startsWith('data:application/octet-stream;base64,')).toBe(true);
+        expect(Buffer.from(b.uri.split(',')[1], 'base64').length).toBe(b.byteLength);
+      }
+      // Every position accessor carries its bounds, which loaders use to size the model.
+      for (const m of g.meshes) for (const p of m.primitives) expect(g.accessors[p.attributes.POSITION].min).toHaveLength(3);
+    }
+  });
+
+  it('places a component\'s model at the element, stretched to its size', () => {
+    const layout = createLayout();
+    addElement(layout, { type: 'equipment', id: 'pb', componentId: 'equipment.packing-bench.eu', position: [1000, 2000], rotationDeg: 90 }, lib);
+    addElement(layout, { type: 'equipment', id: 'ch', componentId: 'equipment.charger.global', position: [5000, 2000] }, lib);
+    expect(sceneModels(layout, lib)).toEqual([
+      { elementId: 'pb', componentId: 'equipment.packing-bench.eu', gltf: 'packing-bench.gltf', center: [1000, 2000], size: [1800, 800, 900], rotationDeg: 90 },
+    ]);
   });
 });

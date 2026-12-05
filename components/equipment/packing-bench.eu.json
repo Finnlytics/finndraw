@@ -16,6 +16,9 @@
     "depthMm": 800,
     "heightMm": 900
   },
+  "model": {
+    "gltf": "packing-bench.gltf"
+  },
   "sources": [
     {
       "title": "Research backlog (bench.packing 1800 x 800 x 900, unverified); FinnDraw research, platform/finndraw/research",

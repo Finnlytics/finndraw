@@ -11,7 +11,7 @@ with research on standard sizes in `../platform/finndraw/research/`.
 |---|---|
 | `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, generated 3D solids, units |
 | `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
-| `components/` | The component library, one JSON file per component, by family |
+| `components/` | The component library, one JSON file per component, by family, and glTF models beside the components that use them |
 | `samples/` | The sample cold chain warehouse, made by `scripts/make-sample.ts` |
 | `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `camera.ts` and `scene3d.ts` (three.js) |
 | `src/ui/` | React components: the app shell, plan view (SVG), 3D view, sidebar, properties, status bar |
@@ -27,7 +27,8 @@ npm test             # vitest: model, components, snapping, MCP tools
 npm run typecheck
 npm run build        # type-check, static site in dist/, then the MCP bundle
 npm run build:mcp
-npm run sample       # rebuild samples/cold-chain-warehouse.finndraw.json
+npm run sample       # rebuild the samples in samples/
+npm run models       # rebuild the example glTF models in components/
 ```
 
 Run one heavy command (install, build, test run) at a time.

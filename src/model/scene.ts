@@ -2,6 +2,7 @@
  * Generated 3D geometry for a layout: boxes and extruded polygons, in millimetres, with no
  * three.js in sight. The 3D view turns these into meshes; tests check them directly.
  */
+import { type ComponentLibrary, findComponent } from './components';
 import { RACKING_PRESETS } from './defaults';
 import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, stripQuads, uniquePoints } from './geometry';
 import { BEAM_MM, UPRIGHT_MM, deckThickness, rackCells, rackRows, runLength } from './racking';
@@ -358,6 +359,34 @@ export function sceneSolids(layout: Layout, o: SceneOptions = {}): Solid[] {
         break;
       }
     }
+  }
+  return out;
+}
+
+/**
+ * An element drawn with its component's glTF model instead of generated geometry: the model is
+ * stretched to `size` (width along the element's x, depth, height), stood on the floor at
+ * `center` and turned by rotationDeg. The 3D view falls back to the generated solids until the
+ * model loads, or if it can't.
+ */
+export interface ModelPlacement {
+  elementId: string;
+  componentId: string;
+  /** The model as the component names it: a path beside the component file, or an https URL. */
+  gltf: string;
+  center: Point;
+  size: [number, number, number];
+  rotationDeg: number;
+}
+
+/** Elements whose component names a glTF model, and where to put it. Equipment only for now. */
+export function sceneModels(layout: Layout, library: ComponentLibrary): ModelPlacement[] {
+  const out: ModelPlacement[] = [];
+  for (const el of layout.elements) {
+    if (el.type !== 'equipment' || !el.componentId) continue;
+    const c = findComponent(library, el.componentId);
+    if (!c?.model) continue;
+    out.push({ elementId: el.id, componentId: c.id, gltf: c.model.gltf, center: el.position, size: [el.widthMm, el.depthMm, el.heightMm], rotationDeg: el.rotationDeg });
   }
   return out;
 }
