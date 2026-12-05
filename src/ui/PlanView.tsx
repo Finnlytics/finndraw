@@ -545,11 +545,14 @@ function EmptyHint() {
       <div className="pointer-events-auto max-w-sm rounded-lg border border-border bg-card/95 p-5 text-sm text-card-foreground shadow-lg">
         <p className="mb-2 font-semibold">Start a site</p>
         <p className="mb-3 text-muted-foreground">
-          Press <kbd className="rounded border border-border px-1">B</kbd> and drag out a building, or open the sample cold chain warehouse to see what FinnDraw does.
+          Press <kbd className="rounded border border-border px-1">B</kbd> and drag out a building, or open a sample to see what FinnDraw does: a small cold chain warehouse, or a large grocery distribution centre laid out from aerial imagery.
         </p>
         <div className="flex gap-2">
-          <button type="button" className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90" onClick={() => ed.loadSample()}>
-            Open the sample
+          <button type="button" className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90" onClick={() => ed.loadSample('cold-chain')}>
+            Cold chain sample
+          </button>
+          <button type="button" className="rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent/10" onClick={() => ed.loadSample('sawley')}>
+            Sawley RDC sample
           </button>
           <button type="button" className="rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent/10" onClick={() => ed.setTool('building')}>
             Draw a building

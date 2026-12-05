@@ -35,13 +35,20 @@ export function View3D() {
     scene.current?.applyTheme();
   }, [theme]);
 
-  // Rebuild at most once a frame: a drag in the plan changes the layout on every pointer move.
+  // Rebuild at most once a frame, and while something is being dragged at most every 120 ms: a
+  // large site has 100,000 boxes, and a drag changes the layout on every pointer move.
   const pending = useRef(0);
+  const last = useRef(0);
   useEffect(() => {
     cancelAnimationFrame(pending.current);
-    pending.current = requestAnimationFrame(() => {
+    const build = () => {
+      last.current = performance.now();
       scene.current?.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library });
-    });
+    };
+    const wait = ed.dragging ? Math.max(0, 120 - (performance.now() - last.current)) : 0;
+    const timer = wait > 0 ? window.setTimeout(() => { pending.current = requestAnimationFrame(build); }, wait) : 0;
+    if (!timer) pending.current = requestAnimationFrame(build);
+    return () => window.clearTimeout(timer);
     // selection is a string so the effect only runs when it really changes.
   }, [ed, ed.rev, ed.showLoads, selection, ed.hoverId, theme]);
 

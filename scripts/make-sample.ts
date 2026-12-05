@@ -1,5 +1,8 @@
 /**
- * Builds samples/cold-chain-warehouse.finndraw.json: a small cold chain warehouse with dock doors,
+ * Builds the samples: samples/cold-chain-warehouse.finndraw.json, below, and
+ * samples/sawley-rdc.finndraw.json from scripts/sawley-rdc.ts.
+ *
+ * The cold chain warehouse is a small one with dock doors,
  * chilled and ambient zones, a quarantine cage, an unknown goods area, selective racking, a pick
  * area and a yard. Ids are fixed so the file only changes when this script does.
  *
@@ -7,6 +10,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { loadLibrary } from '../mcp/src/library';
+import { makeSawley } from './sawley-rdc';
 import { addElement, checkLayout, createLayout, findElement, mappingStudyInput } from '../src/model';
 import type { Point } from '../src/model';
 
@@ -124,11 +128,15 @@ const study = mappingStudyInput(layout, chilled, { spacingMm: 10000, ceilingHeig
 study.loggers = study.loggers.map((l) => ({ ...l, id: `lg_chl_${l.label.replace('-', '_').toLowerCase()}` }));
 add({ id: 'map_chilled', ...study });
 
-const { issues, checked } = checkLayout(layout, lib);
-for (const c of checked) console.log(`checked: ${c.title}: ${c.flagged} of ${c.checked} flagged`);
-const errors = issues.filter((i) => i.level === 'error');
-for (const i of issues) console.log(`${i.level}: ${i.message}`);
-if (errors.length) process.exit(1);
-const out = { $schema: '../schema/layout.v1.schema.json', ...layout };
-writeFileSync('samples/cold-chain-warehouse.finndraw.json', JSON.stringify(out, null, 2) + '\n');
-console.log(`Wrote the sample with ${layout.elements.length} elements`);
+function write(l: typeof layout, file: string) {
+  const { issues, checked } = checkLayout(l, lib);
+  console.log(`${file}:`);
+  for (const c of checked) console.log(`  checked: ${c.title}: ${c.flagged} of ${c.checked} flagged`);
+  for (const i of issues) console.log(`  ${i.level}: ${i.message}`);
+  if (issues.some((i) => i.level === 'error')) process.exit(1);
+  writeFileSync(file, `${JSON.stringify({ $schema: '../schema/layout.v1.schema.json', ...l }, null, 2)}\n`);
+  console.log(`  wrote ${l.elements.length} elements`);
+}
+
+write(layout, 'samples/cold-chain-warehouse.finndraw.json');
+write(makeSawley(lib), 'samples/sawley-rdc.finndraw.json');

@@ -65,7 +65,8 @@ export function App() {
           <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuItem onClick={() => ed.newLayout()}><FilePlus />New site</DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.open()}><FolderOpen />Open<DropdownMenuShortcut>⌘O</DropdownMenuShortcut></DropdownMenuItem>
-            <DropdownMenuItem onClick={() => ed.loadSample()}><Warehouse />Open the sample warehouse</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.loadSample('cold-chain')}><Warehouse />Open the cold chain sample</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.loadSample('sawley')}><Warehouse />Open the Sawley RDC sample</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => ed.save()}><Save />Save<DropdownMenuShortcut>⌘S</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.save(true)}><Save />Save as<DropdownMenuShortcut>⇧⌘S</DropdownMenuShortcut></DropdownMenuItem>

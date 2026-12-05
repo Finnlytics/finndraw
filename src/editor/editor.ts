@@ -181,6 +181,9 @@ export class Editor {
   }
 
   private runChecks() {
+    // While something is being dragged, keep the last results: a big site takes a few hundred
+    // milliseconds to check, too slow for every pointer move. They update when the drag ends.
+    if (this.issuesCache && this.dragging) return this.issuesCache;
     if (this.issuesCache?.rev !== this.rev) this.issuesCache = { rev: this.rev, ...checkLayout(this.layout, this.library) };
     return this.issuesCache;
   }
@@ -196,6 +199,7 @@ export class Editor {
   }
 
   get wms() {
+    if (this.wmsCache && this.dragging) return this.wmsCache.w;
     if (this.wmsCache?.rev !== this.rev) this.wmsCache = { rev: this.rev, w: deriveWms(this.layout) };
     return this.wmsCache.w;
   }
@@ -231,9 +235,13 @@ export class Editor {
     return out;
   }
 
+  /** True between begin() and end() or abandon(). */
+  dragging = false;
+
   /** Start a change made over several moves, such as a drag. Finish with end() or cancel with abandon(). */
   begin() {
     this.pushUndo();
+    this.dragging = true;
   }
 
   /** Show a change in progress without a new undo step. */
@@ -242,12 +250,14 @@ export class Editor {
   }
 
   end() {
+    this.dragging = false;
     touch(this.layout);
     this.markDirty();
     this.changed();
   }
 
   abandon() {
+    this.dragging = false;
     const s = this.undoStack.pop();
     if (s) this.restore(s);
   }
@@ -527,12 +537,16 @@ export class Editor {
     this.handle = null;
   }
 
-  async loadSample() {
+  /** Open one of the samples. Each loads on its own, so the app doesn't carry them. */
+  async loadSample(which: 'cold-chain' | 'sawley' = 'cold-chain') {
     if (this.dirty && !confirm('Discard unsaved changes?')) return;
-    const { default: sample } = await import('../../samples/cold-chain-warehouse.finndraw.json');
-    if (this.load(structuredClone(sample), 'cold-chain-warehouse.finndraw.json')) {
+    const { default: sample } = which === 'sawley'
+      ? await import('../../samples/sawley-rdc.finndraw.json')
+      : await import('../../samples/cold-chain-warehouse.finndraw.json');
+    const file = which === 'sawley' ? 'sawley-rdc.finndraw.json' : 'cold-chain-warehouse.finndraw.json';
+    if (this.load(structuredClone(sample) as unknown, file)) {
       this.handle = null;
-      this.flash('Opened the cold chain warehouse sample');
+      this.flash(which === 'sawley' ? 'Opened the Sawley RDC sample (estimated from aerial imagery)' : 'Opened the cold chain warehouse sample');
     }
   }
 

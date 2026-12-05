@@ -1,0 +1,7754 @@
+{
+  "$schema": "../schema/layout.v1.schema.json",
+  "format": "finndraw.layout",
+  "version": 1,
+  "id": "lay_sample_sawley_rdc",
+  "name": "Sawley RDC (based on a real grocery distribution centre)",
+  "units": "mm",
+  "site": {
+    "id": "site_sample_sawley",
+    "name": "Sawley regional distribution centre",
+    "facilityCode": "SAW1",
+    "region": "uk",
+    "origin": {
+      "latitude": 52.8642625,
+      "longitude": -1.318693
+    },
+    "northDeg": 20,
+    "boundary": [
+      [
+        -95000,
+        -100000
+      ],
+      [
+        335000,
+        -100000
+      ],
+      [
+        335000,
+        185000
+      ],
+      [
+        -95000,
+        185000
+      ]
+    ]
+  },
+  "addressing": {
+    "pattern": "{aisle}-{bay:2}-{levelLetter}{position}"
+  },
+  "elements": [
+    {
+      "name": "Ambient warehouse",
+      "heightMm": 14000,
+      "wallThicknessMm": 300,
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          140000,
+          0
+        ],
+        [
+          140000,
+          133500
+        ],
+        [
+          0,
+          133500
+        ]
+      ],
+      "type": "building",
+      "id": "bld_ambient",
+      "sprinklers": {
+        "deflectorHeightMm": 13500
+      }
+    },
+    {
+      "name": "Temperature controlled warehouse",
+      "heightMm": 12000,
+      "wallThicknessMm": 300,
+      "outline": [
+        [
+          140000,
+          0
+        ],
+        [
+          262000,
+          0
+        ],
+        [
+          262000,
+          101000
+        ],
+        [
+          140000,
+          101000
+        ]
+      ],
+      "type": "building",
+      "id": "bld_chilled",
+      "sprinklers": {
+        "deflectorHeightMm": 11500
+      }
+    },
+    {
+      "name": "Office block",
+      "heightMm": 9000,
+      "wallThicknessMm": 300,
+      "outline": [
+        [
+          -41000,
+          -16000
+        ],
+        [
+          50000,
+          -16000
+        ],
+        [
+          50000,
+          -2000
+        ],
+        [
+          -41000,
+          -2000
+        ]
+      ],
+      "type": "building",
+      "id": "bld_office"
+    },
+    {
+      "name": "Plant room and sprinkler pump house",
+      "heightMm": 10000,
+      "wallThicknessMm": 250,
+      "outline": [
+        [
+          140000,
+          101000
+        ],
+        [
+          155000,
+          101000
+        ],
+        [
+          155000,
+          137000
+        ],
+        [
+          140000,
+          137000
+        ]
+      ],
+      "type": "building",
+      "id": "bld_plant"
+    },
+    {
+      "name": "Gatehouse and transport office",
+      "heightMm": 6000,
+      "wallThicknessMm": 250,
+      "outline": [
+        [
+          216000,
+          -62000
+        ],
+        [
+          240000,
+          -62000
+        ],
+        [
+          240000,
+          -44000
+        ],
+        [
+          216000,
+          -44000
+        ]
+      ],
+      "type": "building",
+      "id": "bld_gatehouse"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_01",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 5500,
+      "doorNumber": "1",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_02",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 9300,
+      "doorNumber": "2",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_03",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 13100,
+      "doorNumber": "3",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_04",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 16900,
+      "doorNumber": "4",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_05",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 20700,
+      "doorNumber": "5",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_06",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 24500,
+      "doorNumber": "6",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_07",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 28300,
+      "doorNumber": "7",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_08",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 32100,
+      "doorNumber": "8",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_09",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 35900,
+      "doorNumber": "9",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_10",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 39700,
+      "doorNumber": "10",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_11",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 43500,
+      "doorNumber": "11",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_12",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 47300,
+      "doorNumber": "12",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_13",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 51100,
+      "doorNumber": "13",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_14",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 54900,
+      "doorNumber": "14",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_15",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 58700,
+      "doorNumber": "15",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_16",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 62500,
+      "doorNumber": "16",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_17",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 66300,
+      "doorNumber": "17",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_18",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 70100,
+      "doorNumber": "18",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_19",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 73900,
+      "doorNumber": "19",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_20",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 77700,
+      "doorNumber": "20",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_21",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 81500,
+      "doorNumber": "21",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_22",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 85300,
+      "doorNumber": "22",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_23",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 89100,
+      "doorNumber": "23",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_24",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 92900,
+      "doorNumber": "24",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_25",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 96700,
+      "doorNumber": "25",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_26",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 100500,
+      "doorNumber": "26",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_27",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 104300,
+      "doorNumber": "27",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_28",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 108100,
+      "doorNumber": "28",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_29",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 111900,
+      "doorNumber": "29",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_30",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 115700,
+      "doorNumber": "30",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_31",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 119500,
+      "doorNumber": "31",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "type": "door",
+      "id": "dor_32",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 3,
+      "offsetMm": 123300,
+      "doorNumber": "32",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_33",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 56500,
+      "doorNumber": "33",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_34",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 60200,
+      "doorNumber": "34",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_35",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 63900,
+      "doorNumber": "35",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_36",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 67600,
+      "doorNumber": "36",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_37",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 71300,
+      "doorNumber": "37",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_38",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 75000,
+      "doorNumber": "38",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_39",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 78700,
+      "doorNumber": "39",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_40",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 82400,
+      "doorNumber": "40",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_41",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 86100,
+      "doorNumber": "41",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_42",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 89800,
+      "doorNumber": "42",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_43",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 93500,
+      "doorNumber": "43",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_44",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 97200,
+      "doorNumber": "44",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_45",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 100900,
+      "doorNumber": "45",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_46",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 104600,
+      "doorNumber": "46",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_47",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 108300,
+      "doorNumber": "47",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_48",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 112000,
+      "doorNumber": "48",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_49",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 115700,
+      "doorNumber": "49",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_50",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 119400,
+      "doorNumber": "50",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_51",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 123100,
+      "doorNumber": "51",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_52",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 126800,
+      "doorNumber": "52",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_53",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 130500,
+      "doorNumber": "53",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_54",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 134200,
+      "doorNumber": "54",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "type": "door",
+      "id": "dor_55",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_ambient",
+      "edge": 0,
+      "offsetMm": 137900,
+      "doorNumber": "55",
+      "opensOntoZoneId": "zon_amb_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_56",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 5000,
+      "doorNumber": "56",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_57",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 8800,
+      "doorNumber": "57",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_58",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 12600,
+      "doorNumber": "58",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_59",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 16400,
+      "doorNumber": "59",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_60",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 20200,
+      "doorNumber": "60",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_61",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 24000,
+      "doorNumber": "61",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_62",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 27800,
+      "doorNumber": "62",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_63",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 31600,
+      "doorNumber": "63",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_64",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 35400,
+      "doorNumber": "64",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_65",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 39200,
+      "doorNumber": "65",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_66",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 43000,
+      "doorNumber": "66",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_67",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 46800,
+      "doorNumber": "67",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_68",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 50600,
+      "doorNumber": "68",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_69",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 54400,
+      "doorNumber": "69",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_70",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 58200,
+      "doorNumber": "70",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_71",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 62000,
+      "doorNumber": "71",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_72",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 65800,
+      "doorNumber": "72",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_73",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 69600,
+      "doorNumber": "73",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_74",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 73400,
+      "doorNumber": "74",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_75",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 77200,
+      "doorNumber": "75",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_76",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 81000,
+      "doorNumber": "76",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_77",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 84800,
+      "doorNumber": "77",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_78",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 88600,
+      "doorNumber": "78",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_79",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 92400,
+      "doorNumber": "79",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_80",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_chilled",
+      "edge": 0,
+      "offsetMm": 96200,
+      "doorNumber": "80",
+      "opensOntoZoneId": "zon_tc_dock"
+    },
+    {
+      "doorType": "personnel",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_office",
+      "componentId": "door.personnel.global",
+      "name": "Office entrance",
+      "buildingId": "bld_office",
+      "edge": 0,
+      "offsetMm": 45000
+    },
+    {
+      "doorType": "roller_shutter",
+      "widthMm": 4000,
+      "heightMm": 4500,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_service",
+      "componentId": "door.roller-shutter.global",
+      "name": "Service yard door",
+      "buildingId": "bld_chilled",
+      "edge": 2,
+      "offsetMm": 40000
+    },
+    {
+      "name": "Goods in",
+      "zoneType": "receiving",
+      "polygon": [
+        [
+          300,
+          25000
+        ],
+        [
+          25000,
+          25000
+        ],
+        [
+          25000,
+          133200
+        ],
+        [
+          300,
+          133200
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_goods_in",
+      "code": "GIN"
+    },
+    {
+      "name": "Ambient dispatch",
+      "zoneType": "dispatch",
+      "polygon": [
+        [
+          25000,
+          300
+        ],
+        [
+          139700,
+          300
+        ],
+        [
+          139700,
+          22000
+        ],
+        [
+          25000,
+          22000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_amb_dispatch",
+      "code": "ADS"
+    },
+    {
+      "name": "Ambient store",
+      "zoneType": "ambient",
+      "polygon": [
+        [
+          25000,
+          22000
+        ],
+        [
+          139700,
+          22000
+        ],
+        [
+          139700,
+          133200
+        ],
+        [
+          25000,
+          133200
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_ambient",
+      "code": "AMB"
+    },
+    {
+      "name": "Returns and empties",
+      "zoneType": "returns",
+      "polygon": [
+        [
+          300,
+          12000
+        ],
+        [
+          25000,
+          12000
+        ],
+        [
+          25000,
+          25000
+        ],
+        [
+          300,
+          25000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_returns",
+      "code": "RET"
+    },
+    {
+      "name": "Chilled dock and marshalling",
+      "zoneType": "cross_dock",
+      "polygon": [
+        [
+          140300,
+          300
+        ],
+        [
+          261700,
+          300
+        ],
+        [
+          261700,
+          22000
+        ],
+        [
+          140300,
+          22000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_tc_dock",
+      "code": "CDK",
+      "temperatureZone": "refrigerated"
+    },
+    {
+      "name": "Chilled store 2 to 5°C",
+      "zoneType": "chilled",
+      "polygon": [
+        [
+          140300,
+          22000
+        ],
+        [
+          210000,
+          22000
+        ],
+        [
+          210000,
+          100700
+        ],
+        [
+          140300,
+          100700
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_chilled",
+      "code": "CHL",
+      "temperatureRangeC": {
+        "minC": 2,
+        "maxC": 5
+      },
+      "binRules": {
+        "singleLot": true,
+        "singleExpiry": true
+      }
+    },
+    {
+      "name": "Frozen store",
+      "zoneType": "frozen",
+      "polygon": [
+        [
+          210000,
+          22000
+        ],
+        [
+          261700,
+          22000
+        ],
+        [
+          261700,
+          100700
+        ],
+        [
+          210000,
+          100700
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_frozen",
+      "code": "FRZ",
+      "binRules": {
+        "singleLot": true,
+        "singleExpiry": true
+      }
+    },
+    {
+      "areaType": "mhe_charging",
+      "polygon": [
+        [
+          300,
+          300
+        ],
+        [
+          25000,
+          300
+        ],
+        [
+          25000,
+          12000
+        ],
+        [
+          300,
+          12000
+        ]
+      ],
+      "chargers": 24,
+      "type": "area",
+      "id": "are_charging",
+      "name": "Truck charging",
+      "componentId": "area.mhe-charging.eu"
+    },
+    {
+      "areaType": "plant",
+      "polygon": [
+        [
+          160000,
+          130000
+        ],
+        [
+          205000,
+          130000
+        ],
+        [
+          205000,
+          165000
+        ],
+        [
+          160000,
+          165000
+        ]
+      ],
+      "type": "area",
+      "id": "are_plant",
+      "name": "Sprinkler tanks and plant",
+      "componentId": "area.plant.global"
+    },
+    {
+      "heightMm": 11500,
+      "thicknessMm": 200,
+      "wallType": "insulated",
+      "type": "wall",
+      "id": "wal_frozen_w",
+      "name": "Frozen store west wall",
+      "componentId": "cold-room.panel-200.global",
+      "start": [
+        210000,
+        22000
+      ],
+      "end": [
+        210000,
+        100700
+      ]
+    },
+    {
+      "heightMm": 11500,
+      "thicknessMm": 200,
+      "wallType": "insulated",
+      "type": "wall",
+      "id": "wal_frozen_s",
+      "name": "Frozen store south wall",
+      "componentId": "cold-room.panel-200.global",
+      "start": [
+        210000,
+        22000
+      ],
+      "end": [
+        261700,
+        22000
+      ]
+    },
+    {
+      "doorType": "high_speed",
+      "widthMm": 3000,
+      "heightMm": 3500,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_frozen_hs",
+      "name": "Frozen store high speed door",
+      "componentId": "cold-room.door-high-speed.global",
+      "wallId": "wal_frozen_s",
+      "offsetMm": 15000
+    },
+    {
+      "doorType": "high_speed",
+      "widthMm": 3000,
+      "heightMm": 3500,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_frozen_hs2",
+      "name": "Frozen store high speed door 2",
+      "componentId": "cold-room.door-high-speed.global",
+      "wallId": "wal_frozen_s",
+      "offsetMm": 38000
+    },
+    {
+      "doorType": "cold_room",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_frozen_staff",
+      "name": "Frozen store door",
+      "componentId": "cold-room.door-hinged.global",
+      "wallId": "wal_frozen_s",
+      "offsetMm": 26000
+    },
+    {
+      "doorType": "high_speed",
+      "widthMm": 3000,
+      "heightMm": 3500,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_frozen_link",
+      "name": "Chilled to frozen high speed door",
+      "componentId": "cold-room.door-high-speed.global",
+      "wallId": "wal_frozen_w",
+      "offsetMm": 40000
+    },
+    {
+      "rotationDeg": 0,
+      "count": 58,
+      "laneWidthMm": 1400,
+      "laneLengthMm": 13600,
+      "type": "marshalling_lanes",
+      "id": "mar_ambient",
+      "name": "Ambient marshalling",
+      "code": "AM",
+      "componentId": "yard.marshalling-lanes.global",
+      "position": [
+        55000,
+        4000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 66,
+      "laneWidthMm": 1400,
+      "laneLengthMm": 13600,
+      "type": "marshalling_lanes",
+      "id": "mar_chilled",
+      "name": "Chilled marshalling",
+      "code": "CM",
+      "componentId": "yard.marshalling-lanes.global",
+      "position": [
+        143000,
+        4000
+      ]
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_01",
+      "code": "A01",
+      "start": [
+        27400,
+        25600
+      ],
+      "end": [
+        81800,
+        25600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_01",
+      "name": "A run 1",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        27200
+      ],
+      "aisleId": "ais_a_01",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_02"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_02",
+      "code": "A02",
+      "start": [
+        27400,
+        31300
+      ],
+      "end": [
+        81800,
+        31300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_02",
+      "name": "A run 2",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        32900
+      ],
+      "aisleId": "ais_a_02",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_03"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_03",
+      "code": "A03",
+      "start": [
+        27400,
+        37000
+      ],
+      "end": [
+        81800,
+        37000
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_03",
+      "name": "A run 3",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        38600
+      ],
+      "aisleId": "ais_a_03",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_04"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_04",
+      "code": "A04",
+      "start": [
+        27400,
+        42700
+      ],
+      "end": [
+        81800,
+        42700
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_04",
+      "name": "A run 4",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        44300
+      ],
+      "aisleId": "ais_a_04",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_05"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_05",
+      "code": "A05",
+      "start": [
+        27400,
+        48400
+      ],
+      "end": [
+        81800,
+        48400
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_05",
+      "name": "A run 5",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        50000
+      ],
+      "aisleId": "ais_a_05",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_06"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_06",
+      "code": "A06",
+      "start": [
+        27400,
+        54100
+      ],
+      "end": [
+        81800,
+        54100
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_06",
+      "name": "A run 6",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        55700
+      ],
+      "aisleId": "ais_a_06",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_07"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_07",
+      "code": "A07",
+      "start": [
+        27400,
+        59800
+      ],
+      "end": [
+        81800,
+        59800
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_07",
+      "name": "A run 7",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        61400
+      ],
+      "aisleId": "ais_a_07",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_08"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_08",
+      "code": "A08",
+      "start": [
+        27400,
+        65500
+      ],
+      "end": [
+        81800,
+        65500
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_08",
+      "name": "A run 8",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        67100
+      ],
+      "aisleId": "ais_a_08",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_09"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_09",
+      "code": "A09",
+      "start": [
+        27400,
+        71200
+      ],
+      "end": [
+        81800,
+        71200
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_09",
+      "name": "A run 9",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        72800
+      ],
+      "aisleId": "ais_a_09",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_10"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_10",
+      "code": "A10",
+      "start": [
+        27400,
+        76900
+      ],
+      "end": [
+        81800,
+        76900
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_10",
+      "name": "A run 10",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        78500
+      ],
+      "aisleId": "ais_a_10",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_11"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_11",
+      "code": "A11",
+      "start": [
+        27400,
+        82600
+      ],
+      "end": [
+        81800,
+        82600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_11",
+      "name": "A run 11",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        84200
+      ],
+      "aisleId": "ais_a_11",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_12"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_12",
+      "code": "A12",
+      "start": [
+        27400,
+        88300
+      ],
+      "end": [
+        81800,
+        88300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_12",
+      "name": "A run 12",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        89900
+      ],
+      "aisleId": "ais_a_12",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_13"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_13",
+      "code": "A13",
+      "start": [
+        27400,
+        94000
+      ],
+      "end": [
+        81800,
+        94000
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_13",
+      "name": "A run 13",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        95600
+      ],
+      "aisleId": "ais_a_13",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_14"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_14",
+      "code": "A14",
+      "start": [
+        27400,
+        99700
+      ],
+      "end": [
+        81800,
+        99700
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_14",
+      "name": "A run 14",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        101300
+      ],
+      "aisleId": "ais_a_14",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_15"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_15",
+      "code": "A15",
+      "start": [
+        27400,
+        105400
+      ],
+      "end": [
+        81800,
+        105400
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_15",
+      "name": "A run 15",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        107000
+      ],
+      "aisleId": "ais_a_15",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_16"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_16",
+      "code": "A16",
+      "start": [
+        27400,
+        111100
+      ],
+      "end": [
+        81800,
+        111100
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_16",
+      "name": "A run 16",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        112700
+      ],
+      "aisleId": "ais_a_16",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_17"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_17",
+      "code": "A17",
+      "start": [
+        27400,
+        116800
+      ],
+      "end": [
+        81800,
+        116800
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_17",
+      "name": "A run 17",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        118400
+      ],
+      "aisleId": "ais_a_17",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_18"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_18",
+      "code": "A18",
+      "start": [
+        27400,
+        122500
+      ],
+      "end": [
+        81800,
+        122500
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_a_18",
+      "name": "A run 18",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        28000,
+        124100
+      ],
+      "aisleId": "ais_a_18",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_a_19"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_a_19",
+      "code": "A19",
+      "start": [
+        27400,
+        128200
+      ],
+      "end": [
+        81800,
+        128200
+      ]
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_01",
+      "code": "B01",
+      "start": [
+        83900,
+        25600
+      ],
+      "end": [
+        138300,
+        25600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_01",
+      "name": "B run 1",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        27200
+      ],
+      "aisleId": "ais_b_01",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_02"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_02",
+      "code": "B02",
+      "start": [
+        83900,
+        31300
+      ],
+      "end": [
+        138300,
+        31300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_02",
+      "name": "B run 2",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        32900
+      ],
+      "aisleId": "ais_b_02",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_03"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_03",
+      "code": "B03",
+      "start": [
+        83900,
+        37000
+      ],
+      "end": [
+        138300,
+        37000
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_03",
+      "name": "B run 3",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        38600
+      ],
+      "aisleId": "ais_b_03",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_04"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_04",
+      "code": "B04",
+      "start": [
+        83900,
+        42700
+      ],
+      "end": [
+        138300,
+        42700
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_04",
+      "name": "B run 4",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        44300
+      ],
+      "aisleId": "ais_b_04",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_05"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_05",
+      "code": "B05",
+      "start": [
+        83900,
+        48400
+      ],
+      "end": [
+        138300,
+        48400
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_05",
+      "name": "B run 5",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        50000
+      ],
+      "aisleId": "ais_b_05",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_06"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_06",
+      "code": "B06",
+      "start": [
+        83900,
+        54100
+      ],
+      "end": [
+        138300,
+        54100
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_06",
+      "name": "B run 6",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        55700
+      ],
+      "aisleId": "ais_b_06",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_07"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_07",
+      "code": "B07",
+      "start": [
+        83900,
+        59800
+      ],
+      "end": [
+        138300,
+        59800
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_07",
+      "name": "B run 7",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        61400
+      ],
+      "aisleId": "ais_b_07",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_08"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_08",
+      "code": "B08",
+      "start": [
+        83900,
+        65500
+      ],
+      "end": [
+        138300,
+        65500
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_08",
+      "name": "B run 8",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        67100
+      ],
+      "aisleId": "ais_b_08",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_09"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_09",
+      "code": "B09",
+      "start": [
+        83900,
+        71200
+      ],
+      "end": [
+        138300,
+        71200
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_09",
+      "name": "B run 9",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        72800
+      ],
+      "aisleId": "ais_b_09",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_10"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_10",
+      "code": "B10",
+      "start": [
+        83900,
+        76900
+      ],
+      "end": [
+        138300,
+        76900
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_10",
+      "name": "B run 10",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        78500
+      ],
+      "aisleId": "ais_b_10",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_11"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_11",
+      "code": "B11",
+      "start": [
+        83900,
+        82600
+      ],
+      "end": [
+        138300,
+        82600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_11",
+      "name": "B run 11",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        84200
+      ],
+      "aisleId": "ais_b_11",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_12"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_12",
+      "code": "B12",
+      "start": [
+        83900,
+        88300
+      ],
+      "end": [
+        138300,
+        88300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_12",
+      "name": "B run 12",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        89900
+      ],
+      "aisleId": "ais_b_12",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_13"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_13",
+      "code": "B13",
+      "start": [
+        83900,
+        94000
+      ],
+      "end": [
+        138300,
+        94000
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_13",
+      "name": "B run 13",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        95600
+      ],
+      "aisleId": "ais_b_13",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_14"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_14",
+      "code": "B14",
+      "start": [
+        83900,
+        99700
+      ],
+      "end": [
+        138300,
+        99700
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_14",
+      "name": "B run 14",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        101300
+      ],
+      "aisleId": "ais_b_14",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_15"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_15",
+      "code": "B15",
+      "start": [
+        83900,
+        105400
+      ],
+      "end": [
+        138300,
+        105400
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_15",
+      "name": "B run 15",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        107000
+      ],
+      "aisleId": "ais_b_15",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_16"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_16",
+      "code": "B16",
+      "start": [
+        83900,
+        111100
+      ],
+      "end": [
+        138300,
+        111100
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_16",
+      "name": "B run 16",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        112700
+      ],
+      "aisleId": "ais_b_16",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_17"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_17",
+      "code": "B17",
+      "start": [
+        83900,
+        116800
+      ],
+      "end": [
+        138300,
+        116800
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_17",
+      "name": "B run 17",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        118400
+      ],
+      "aisleId": "ais_b_17",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_18"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_18",
+      "code": "B18",
+      "start": [
+        83900,
+        122500
+      ],
+      "end": [
+        138300,
+        122500
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 19,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 10000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        },
+        {
+          "heightMm": 9000
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_b_18",
+      "name": "B run 18",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        84500,
+        124100
+      ],
+      "aisleId": "ais_b_18",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_b_19"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_b_19",
+      "code": "B19",
+      "start": [
+        83900,
+        128200
+      ],
+      "end": [
+        138300,
+        128200
+      ]
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_01",
+      "code": "C01",
+      "start": [
+        141400,
+        25600
+      ],
+      "end": [
+        209800,
+        25600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_01",
+      "name": "C run 1",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        27200
+      ],
+      "aisleId": "ais_c_01",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_02"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_02",
+      "code": "C02",
+      "start": [
+        141400,
+        31300
+      ],
+      "end": [
+        209800,
+        31300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_02",
+      "name": "C run 2",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        32900
+      ],
+      "aisleId": "ais_c_02",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_03"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_03",
+      "code": "C03",
+      "start": [
+        141400,
+        37000
+      ],
+      "end": [
+        209800,
+        37000
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_03",
+      "name": "C run 3",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        38600
+      ],
+      "aisleId": "ais_c_03",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_04"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_04",
+      "code": "C04",
+      "start": [
+        141400,
+        42700
+      ],
+      "end": [
+        209800,
+        42700
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_04",
+      "name": "C run 4",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        44300
+      ],
+      "aisleId": "ais_c_04",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_05"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_05",
+      "code": "C05",
+      "start": [
+        141400,
+        48400
+      ],
+      "end": [
+        209800,
+        48400
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_05",
+      "name": "C run 5",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        50000
+      ],
+      "aisleId": "ais_c_05",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_06"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_06",
+      "code": "C06",
+      "start": [
+        141400,
+        54100
+      ],
+      "end": [
+        209800,
+        54100
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_06",
+      "name": "C run 6",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        55700
+      ],
+      "aisleId": "ais_c_06",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_07"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_07",
+      "code": "C07",
+      "start": [
+        141400,
+        59800
+      ],
+      "end": [
+        209800,
+        59800
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_07",
+      "name": "C run 7",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        61400
+      ],
+      "aisleId": "ais_c_07",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_08"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_08",
+      "code": "C08",
+      "start": [
+        141400,
+        65500
+      ],
+      "end": [
+        209800,
+        65500
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_08",
+      "name": "C run 8",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        67100
+      ],
+      "aisleId": "ais_c_08",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_09"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_09",
+      "code": "C09",
+      "start": [
+        141400,
+        71200
+      ],
+      "end": [
+        209800,
+        71200
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_09",
+      "name": "C run 9",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        72800
+      ],
+      "aisleId": "ais_c_09",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_10"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_10",
+      "code": "C10",
+      "start": [
+        141400,
+        76900
+      ],
+      "end": [
+        209800,
+        76900
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_10",
+      "name": "C run 10",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        78500
+      ],
+      "aisleId": "ais_c_10",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_11"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_11",
+      "code": "C11",
+      "start": [
+        141400,
+        82600
+      ],
+      "end": [
+        209800,
+        82600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_11",
+      "name": "C run 11",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        84200
+      ],
+      "aisleId": "ais_c_11",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_12"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_12",
+      "code": "C12",
+      "start": [
+        141400,
+        88300
+      ],
+      "end": [
+        209800,
+        88300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 24,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_c_12",
+      "name": "C run 12",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        142000,
+        89900
+      ],
+      "aisleId": "ais_c_12",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_c_13"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_c_13",
+      "code": "C13",
+      "start": [
+        141400,
+        94000
+      ],
+      "end": [
+        209800,
+        94000
+      ]
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_01",
+      "code": "F01",
+      "start": [
+        211900,
+        25600
+      ],
+      "end": [
+        260700,
+        25600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_01",
+      "name": "F run 1",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        27200
+      ],
+      "aisleId": "ais_f_01",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_02"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_02",
+      "code": "F02",
+      "start": [
+        211900,
+        31300
+      ],
+      "end": [
+        260700,
+        31300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_02",
+      "name": "F run 2",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        32900
+      ],
+      "aisleId": "ais_f_02",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_03"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_03",
+      "code": "F03",
+      "start": [
+        211900,
+        37000
+      ],
+      "end": [
+        260700,
+        37000
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_03",
+      "name": "F run 3",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        38600
+      ],
+      "aisleId": "ais_f_03",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_04"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_04",
+      "code": "F04",
+      "start": [
+        211900,
+        42700
+      ],
+      "end": [
+        260700,
+        42700
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_04",
+      "name": "F run 4",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        44300
+      ],
+      "aisleId": "ais_f_04",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_05"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_05",
+      "code": "F05",
+      "start": [
+        211900,
+        48400
+      ],
+      "end": [
+        260700,
+        48400
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_05",
+      "name": "F run 5",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        50000
+      ],
+      "aisleId": "ais_f_05",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_06"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_06",
+      "code": "F06",
+      "start": [
+        211900,
+        54100
+      ],
+      "end": [
+        260700,
+        54100
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_06",
+      "name": "F run 6",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        55700
+      ],
+      "aisleId": "ais_f_06",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_07"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_07",
+      "code": "F07",
+      "start": [
+        211900,
+        59800
+      ],
+      "end": [
+        260700,
+        59800
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_07",
+      "name": "F run 7",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        61400
+      ],
+      "aisleId": "ais_f_07",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_08"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_08",
+      "code": "F08",
+      "start": [
+        211900,
+        65500
+      ],
+      "end": [
+        260700,
+        65500
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_08",
+      "name": "F run 8",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        67100
+      ],
+      "aisleId": "ais_f_08",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_09"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_09",
+      "code": "F09",
+      "start": [
+        211900,
+        71200
+      ],
+      "end": [
+        260700,
+        71200
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_09",
+      "name": "F run 9",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        72800
+      ],
+      "aisleId": "ais_f_09",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_10"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_10",
+      "code": "F10",
+      "start": [
+        211900,
+        76900
+      ],
+      "end": [
+        260700,
+        76900
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_10",
+      "name": "F run 10",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        78500
+      ],
+      "aisleId": "ais_f_10",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_11"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_11",
+      "code": "F11",
+      "start": [
+        211900,
+        82600
+      ],
+      "end": [
+        260700,
+        82600
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_11",
+      "name": "F run 11",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        84200
+      ],
+      "aisleId": "ais_f_11",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_12"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_12",
+      "code": "F12",
+      "start": [
+        211900,
+        88300
+      ],
+      "end": [
+        260700,
+        88300
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 17,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8500,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        },
+        {
+          "heightMm": 7200
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_f_12",
+      "name": "F run 12",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        212500,
+        89900
+      ],
+      "aisleId": "ais_f_12",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "backAisleId": "ais_f_13"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_f_13",
+      "code": "F13",
+      "start": [
+        211900,
+        94000
+      ],
+      "end": [
+        260700,
+        94000
+      ]
+    },
+    {
+      "areaType": "other",
+      "polygon": [
+        [
+          52000,
+          -75000
+        ],
+        [
+          262000,
+          -62000
+        ],
+        [
+          268000,
+          -2000
+        ],
+        [
+          52000,
+          -2000
+        ]
+      ],
+      "type": "area",
+      "id": "are_south_yard",
+      "name": "South yard"
+    },
+    {
+      "areaType": "other",
+      "polygon": [
+        [
+          -85000,
+          20000
+        ],
+        [
+          -2000,
+          20000
+        ],
+        [
+          -2000,
+          150000
+        ],
+        [
+          -85000,
+          150000
+        ]
+      ],
+      "type": "area",
+      "id": "are_west_yard",
+      "name": "West yard"
+    },
+    {
+      "areaType": "other",
+      "polygon": [
+        [
+          155000,
+          103000
+        ],
+        [
+          262000,
+          103000
+        ],
+        [
+          262000,
+          130000
+        ],
+        [
+          155000,
+          130000
+        ]
+      ],
+      "type": "area",
+      "id": "are_service_yard",
+      "name": "Service yard"
+    },
+    {
+      "rotationDeg": 0,
+      "count": 18,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 16500,
+      "type": "trailer_bays",
+      "id": "trb_south_1",
+      "name": "South trailer park 1",
+      "code": "S1",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        70000,
+        -58000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 20,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 16500,
+      "type": "trailer_bays",
+      "id": "trb_south_2",
+      "name": "South trailer park 2",
+      "code": "S2",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        140000,
+        -56000
+      ]
+    },
+    {
+      "rotationDeg": 90,
+      "count": 22,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 16500,
+      "type": "trailer_bays",
+      "id": "trb_west_1",
+      "name": "West trailer park 1",
+      "code": "W1",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        -45000,
+        38000
+      ]
+    },
+    {
+      "rotationDeg": 90,
+      "count": 22,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 16500,
+      "type": "trailer_bays",
+      "id": "trb_west_2",
+      "name": "West trailer park 2",
+      "code": "W2",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        -64000,
+        38000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 38,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_staff_1",
+      "name": "Car park row 1",
+      "code": "C1",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        -46000,
+        -72000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 38,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_staff_2",
+      "name": "Car park row 2",
+      "code": "C2",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        -46000,
+        -67200
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 38,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_staff_3",
+      "name": "Car park row 3",
+      "code": "C3",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        -46000,
+        -56000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 38,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_staff_4",
+      "name": "Car park row 4",
+      "code": "C4",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        -46000,
+        -51200
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 38,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_staff_5",
+      "name": "Car park row 5",
+      "code": "C5",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        -46000,
+        -40000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 38,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_staff_6",
+      "name": "Car park row 6",
+      "code": "C6",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        -46000,
+        -35200
+      ]
+    },
+    {
+      "equipmentType": "sprinkler_tank",
+      "rotationDeg": 0,
+      "widthMm": 9000,
+      "depthMm": 9000,
+      "heightMm": 12000,
+      "shape": "cylinder",
+      "type": "equipment",
+      "id": "eqp_tank_1",
+      "name": "Sprinkler tank 1",
+      "componentId": "equipment.sprinkler-tank.global",
+      "position": [
+        176000,
+        149000
+      ]
+    },
+    {
+      "equipmentType": "sprinkler_tank",
+      "rotationDeg": 0,
+      "widthMm": 9000,
+      "depthMm": 9000,
+      "heightMm": 12000,
+      "shape": "cylinder",
+      "type": "equipment",
+      "id": "eqp_tank_2",
+      "name": "Sprinkler tank 2",
+      "componentId": "equipment.sprinkler-tank.global",
+      "position": [
+        192000,
+        149000
+      ]
+    },
+    {
+      "widthMm": 7300,
+      "points": [
+        [
+          328000,
+          -95000
+        ],
+        [
+          270000,
+          110000
+        ],
+        [
+          232000,
+          182000
+        ]
+      ],
+      "oneWay": false,
+      "type": "road",
+      "id": "rd_lane",
+      "name": "Netherfield Lane",
+      "componentId": "yard.road-two-way.global"
+    },
+    {
+      "widthMm": 7300,
+      "points": [
+        [
+          318000,
+          -60000
+        ],
+        [
+          250000,
+          -70000
+        ]
+      ],
+      "oneWay": false,
+      "type": "road",
+      "id": "rd_entrance",
+      "name": "Entrance road",
+      "componentId": "yard.road-two-way.global"
+    },
+    {
+      "widthMm": 7300,
+      "points": [
+        [
+          250000,
+          -70000
+        ],
+        [
+          150000,
+          -82000
+        ],
+        [
+          55000,
+          -84000
+        ],
+        [
+          -55000,
+          -84000
+        ],
+        [
+          -88000,
+          -60000
+        ],
+        [
+          -88000,
+          155000
+        ],
+        [
+          -30000,
+          160000
+        ],
+        [
+          140000,
+          160000
+        ],
+        [
+          158000,
+          140000
+        ]
+      ],
+      "oneWay": false,
+      "type": "road",
+      "id": "rd_perimeter",
+      "name": "Perimeter road",
+      "componentId": "yard.road-two-way.global"
+    },
+    {
+      "rotationDeg": 95,
+      "widthMm": 8000,
+      "direction": "both",
+      "gatehouse": false,
+      "type": "gate",
+      "id": "gat_main",
+      "name": "Main gate",
+      "code": "G1",
+      "componentId": "yard.gate.global",
+      "position": [
+        246000,
+        -74000
+      ]
+    }
+  ],
+  "meta": {
+    "createdWith": "FinnDraw sample script",
+    "notes": "Based on a real grocery regional distribution centre near Sawley, Derbyshire. Dimensions are estimated from aerial imagery, from dock door centres of about 3.7 to 3.8 m and 13.6 m trailers; nothing was measured, and the origin is only roughly placed. The racking, zones and door use inside aren't visible: they are a plausible layout, not the real one.",
+    "updatedAt": "2026-12-05T17:52:26.726Z"
+  }
+}

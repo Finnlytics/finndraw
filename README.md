@@ -31,9 +31,23 @@ Hosting or any other static host as it is. Nothing else is needed to host it.
 
 ## Using the editor
 
-Open the sample (File, then "Open the sample warehouse") to see a small cold chain warehouse with
-dock doors, chilled and ambient stores, a quarantine cage, an unknown goods area, selective racking,
-a pick area with shelving and a yard.
+There are two samples on the File menu:
+
+- **The cold chain sample**, a small made-up cold chain warehouse with dock doors, chilled and
+  ambient stores behind cold room panels, a quarantine cage, an unknown goods area, selective
+  racking, a pick area with shelving, packing benches under an office mezzanine, a charging area, a
+  temperature mapping study of the chilled store and a yard.
+- **The Sawley RDC sample**, a large grocery regional distribution centre based on a real one near
+  Sawley, Derbyshire: an ambient warehouse with 55 dock doors on two faces, a temperature controlled
+  warehouse beside it with doors 56 to 80 and a frozen store inside, the office block, the trailer
+  yards, the car park, the gatehouse, the sprinkler tanks and plant area, and the roads. Its
+  dimensions are estimated from aerial imagery (dock door centres of about 3.7 to 3.8 m and 13.6 m
+  trailers), not measured. The racking, zones and door use inside aren't visible, so they're a
+  plausible layout rather than the real one. It gives FinnWMS about 39,600 bins, so it's also the
+  sample to try a large site with.
+
+`npm run sample` rebuilds both from [`scripts/make-sample.ts`](scripts/make-sample.ts) and
+[`scripts/sawley-rdc.ts`](scripts/sawley-rdc.ts).
 
 - **Plan and 3D.** Draw in the plan; look at the result in 3D beside it, or switch to one view at
   the top. In the plan, scroll or two-finger drag to pan, pinch or use the mouse wheel to zoom, and
