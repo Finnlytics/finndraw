@@ -110,6 +110,18 @@ export const FIGURES = {
     source: 'Planning figure; EN 12845 sets transverse flues and wasn\'t read', confirmed: false,
     checkAgainst: 'EN 12845 and the fire authority',
   },
+  rackWallCross: {
+    id: 'rack.wall.cross-aisle', name: 'racking to wall or structure across the aisle, minimum', value: 2, shown: '2% of the racking height',
+    source: 'RMI and ANSI guidance on seismic separation, as cited by Damotech (a racking safety company, not the standard): 2% of the racking height across the aisle and 5% along it, unless a seismic analysis gives the movement',
+    url: 'https://www.damotech.com/blog/recommended-clearances-between-pallet-racks-and-building-components', confirmed: false,
+    checkAgainst: 'ANSI MH16.1 or EN 15620 and EN 16681 (seismic), and the racking maker\'s drawings',
+  },
+  rackWallDown: {
+    id: 'rack.wall.down-aisle', name: 'racking to wall or structure along the aisle (at the end of a run), minimum', value: 5, shown: '5% of the racking height',
+    source: 'RMI and ANSI guidance on seismic separation, as cited by Damotech (a racking safety company, not the standard)',
+    url: 'https://www.damotech.com/blog/recommended-clearances-between-pallet-racks-and-building-components', confirmed: false,
+    checkAgainst: 'ANSI MH16.1 or EN 15620 and EN 16681 (seismic), and the racking maker\'s drawings',
+  },
   aisleFormula: {
     id: 'aisle.ast', name: 'right-angle stacking aisle (Ast)', value: 200, shown: 'Ast from the truck and load, plus 200 mm',
     source: 'Toyota Material Handling, aisle width guide: Ast from Wa, x, b13 and the load, plus a 200 mm safety clearance',

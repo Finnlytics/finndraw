@@ -209,7 +209,7 @@ export function removeElement(layout: Layout, id: string): string[] {
   layout.elements = layout.elements.filter((e) => !gone.has(e.id));
   for (const e of layout.elements) {
     const r = e as unknown as Record<string, unknown>;
-    for (const k of ['aisleId', 'backAisleId', 'zoneId', 'opensOntoZoneId', 'doorId']) {
+    for (const k of ['aisleId', 'backAisleId', 'zoneId', 'opensOntoZoneId', 'doorId', 'mezzanineId']) {
       if (typeof r[k] === 'string' && gone.has(r[k] as string)) delete r[k];
     }
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
-  type Layout, type MappingStudy, type Point, type TruckProfile, addElement, aisleNeeded, checkLayout, convexOverlap, createLayout,
+  type Layout, type RackingRun, deriveWms, removeElement, runBase, sceneSolids, type MappingStudy, type Point, type TruckProfile, addElement, aisleNeeded, checkLayout, convexOverlap, createLayout,
   farthestFrom, findComponent, gridPoints, loggerPositions, mappingStudyInput, planLoggers, standardsChecks, truckFrom, whoLoggerHeights,
 } from './index';
 
@@ -263,7 +263,7 @@ describe('checkLayout', () => {
     const r = checkLayout(l, lib);
     expect(r.checked.map((c) => c.id)).toEqual([
       'dock.centres', 'dock.height', 'door.width', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
-      'racking.overlap', 'mapping.grid', 'mapping.heights', 'mapping.results',
+      'racking.overlap', 'racking.wall', 'mezzanine.load', 'mapping.grid', 'mapping.heights', 'mapping.results',
     ]);
     const text = JSON.stringify(r).toLowerCase();
     expect(text).not.toContain('complian');
@@ -290,5 +290,115 @@ describe('editing a mapping study', () => {
     removeLoggerPosition(s, [2000, 2000]);
     expect(s.loggers.some((x) => x.label.startsWith('D01'))).toBe(false);
     expect(checkLayout(l, lib).issues.filter((i) => i.level === 'error')).toEqual([]);
+  });
+});
+
+describe('flues between separate runs', () => {
+  const pair = (gap: number) => {
+    const l = site('uk');
+    l.elements[0] = { ...l.elements[0], sprinklers: { deflectorHeightMm: 9500 } } as Layout['elements'][number];
+    addElement(l, { type: 'racking_run', id: 'r1', position: [10000, 10000], rotationDeg: 0, bays: 10, uprightHeightMm: 6000 });
+    // Facing north, its back towards a's back, `gap` away.
+    addElement(l, { type: 'racking_run', id: 'r2', position: [37000, 11100 + gap + 1100], rotationDeg: 180, bays: 10, uprightHeightMm: 6000 });
+    return l;
+  };
+
+  it('flags two runs standing back to back closer than the longitudinal flue', () => {
+    const issues = flagged(pair(100), 'sprinkler.flue').filter((i) => i.message.includes('stand back to back'));
+    expect(issues).toHaveLength(1);
+    expect(issues[0].message).toContain('100 mm between them');
+    expect(issues[0].ref).toMatchObject({ figureId: 'flue.longitudinal.eu', confirmed: false });
+  });
+
+  it('counts runs with a wide enough flue, and leaves runs facing each other across an aisle alone', () => {
+    const l = pair(200);
+    expect(flagged(l, 'sprinkler.flue')).toEqual([]);
+    expect(summary(l, 'sprinkler.flue').note).toContain('1 pairs of separate runs');
+    // Turn b round so its front faces a's back: not a flue.
+    const r2 = l.elements.find((e) => e.id === 'r2') as RackingRun;
+    r2.rotationDeg = 0;
+    r2.position = [10000, 11300];
+    expect(summary(l, 'sprinkler.flue').note).toContain('0 pairs of separate runs');
+  });
+});
+
+describe('racking to walls', () => {
+  it('flags the back of a run too close to a wall, from 2% of the upright height', () => {
+    const l = site('uk');
+    // The north wall's inside face is at 39750; the run's back is 100 mm short of it.
+    addElement(l, { type: 'racking_run', id: 'r', position: [10000, 38550], rotationDeg: 0, bays: 4 });
+    const [i] = flagged(l, 'racking.wall');
+    expect(i.message).toMatch(/its side is 100 mm from the wall of .*2% of the racking height of its 8000 mm uprights is 160 mm/);
+    expect(i.ref).toMatchObject({ figureId: 'rack.wall.cross-aisle', confirmed: false });
+  });
+
+  it('wants 5% at the end of a run, and nothing for runs well clear', () => {
+    const l = site('uk');
+    addElement(l, { type: 'racking_run', id: 'r', position: [550, 20000], rotationDeg: 0, bays: 4 });
+    const [i] = flagged(l, 'racking.wall');
+    expect(i.message).toContain('its end is 300 mm from');
+    expect(i.ref?.figureId).toBe('rack.wall.down-aisle');
+    const clear = site('uk');
+    addElement(clear, { type: 'racking_run', id: 'r', position: [5000, 20000], rotationDeg: 0, bays: 4 });
+    expect(flagged(clear, 'racking.wall')).toEqual([]);
+    expect(summary(clear, 'racking.wall').checked).toBe(0);
+  });
+
+  it('checks wall elements too', () => {
+    const l = site('uk');
+    addElement(l, { type: 'wall', id: 'w', start: [5000, 25000], end: [30000, 25000], thicknessMm: 100 });
+    addElement(l, { type: 'racking_run', id: 'r', position: [10000, 23800], rotationDeg: 0, bays: 4 });
+    expect(flagged(l, 'racking.wall')[0].message).toContain('from Wall 1');
+  });
+});
+
+describe('racking on a mezzanine', () => {
+  const deck = () => {
+    const l = site('uk');
+    addElement(l, { type: 'mezzanine', id: 'm', position: [20000, 20000], widthMm: 10000, depthMm: 6000, deckHeightMm: 3000, loadKgPerM2: 500 });
+    return l;
+  };
+
+  it('stands the run on the deck: bins and 3D are lifted by the deck height', () => {
+    const l = deck();
+    addElement(l, { type: 'racking_run', id: 'r', rackingType: 'shelving', position: [21000, 22000], rotationDeg: 0, bays: 3, mezzanineId: 'm', loadWeightKg: 20 });
+    expect(runBase(l, l.elements.find((e) => e.id === 'r') as RackingRun)).toBe(3000);
+    const bins = deriveWms(l).bins.filter((b) => b.source.elementId === 'r');
+    const run = l.elements.find((e) => e.id === 'r') as RackingRun;
+    expect(Math.min(...bins.map((b) => b.position[2]))).toBe(3000 + run.levels[0].heightMm);
+    const solids = sceneSolids(l).filter((s) => s.elementId === 'r' && s.kind === 'box');
+    expect(Math.min(...solids.map((s) => (s.kind === 'box' ? s.center[2] - s.size[2] / 2 : 0)))).toBeGreaterThanOrEqual(3000);
+    expect(flagged(l, 'mezzanine.load')).toEqual([]);
+    expect(summary(l, 'mezzanine.load').checked).toBe(1);
+  });
+
+  it("flags racking whose full load is over the deck's rating, or that runs off the deck", () => {
+    const l = deck();
+    addElement(l, { type: 'racking_run', id: 'r', position: [21000, 22000], rotationDeg: 0, bays: 2, mezzanineId: 'm' });
+    const [i] = flagged(l, 'mezzanine.load');
+    expect(i.message).toMatch(/about 4,040 kg\/m² on its footprint \(24,000 kg over 5\.9 m²\), over the deck's 500 kg\/m² rating/);
+    addElement(l, { type: 'racking_run', id: 'off', rackingType: 'shelving', position: [29000, 22000], rotationDeg: 0, bays: 2, mezzanineId: 'm', loadWeightKg: 10 });
+    expect(flagged(l, 'mezzanine.load').some((x) => x.elementId === 'off' && x.message.includes('runs off the edge'))).toBe(true);
+  });
+
+  it('flags floor racking that reaches into the deck above, and lets low racking stand under it', () => {
+    const l = deck();
+    addElement(l, { type: 'racking_run', id: 'tall', position: [21000, 21000], rotationDeg: 0, bays: 2 });
+    addElement(l, { type: 'racking_run', id: 'low', rackingType: 'shelving', position: [21000, 24000], rotationDeg: 0, bays: 2, uprightHeightMm: 2400 });
+    addElement(l, { type: 'racking_run', id: 'top', rackingType: 'shelving', position: [21000, 24000], rotationDeg: 0, bays: 2, mezzanineId: 'm', loadWeightKg: 10 });
+    const issues = flagged(l, 'mezzanine.load');
+    expect(issues.map((x) => x.elementId)).toEqual(['tall']);
+    expect(issues[0].message).toContain('2850 mm underside');
+    // The run on the deck and the one under it don't overlap each other.
+    expect(flagged(l, 'racking.overlap')).toEqual([]);
+  });
+
+  it('says when the deck has no rating, and clears the link when the mezzanine goes', () => {
+    const l = deck();
+    (l.elements.find((e) => e.id === 'm') as { loadKgPerM2?: number }).loadKgPerM2 = undefined;
+    addElement(l, { type: 'racking_run', id: 'r', rackingType: 'shelving', position: [21000, 22000], rotationDeg: 0, bays: 2, mezzanineId: 'm' });
+    expect(flagged(l, 'mezzanine.load')[0].message).toContain('no load rating');
+    removeElement(l, 'm');
+    expect((l.elements.find((e) => e.id === 'r') as RackingRun).mezzanineId).toBeUndefined();
   });
 });

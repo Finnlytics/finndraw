@@ -1,6 +1,6 @@
 import { formatAddress } from './address';
 import { BASE_BIN_RULES, RACKING_PRESETS, zoneSettings } from './defaults';
-import { doorPlace, findElement, ofType, zoneAt } from './geometry';
+import { doorPlace, findElement, ofType, runBase, zoneAt } from './geometry';
 import { type Face, faceProbe, rackCells } from './racking';
 import type {
   BinRules, BinType, Door, Layout, Leveller, Point, RackingRun, TemperatureRange, TemperatureZone, WmsZoneType,
@@ -160,6 +160,7 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
     warnings.push(`${run.name ?? run.id}: no aisle in front of it, so its bins use the code ${aisles.front.code}`);
   }
   const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
+  const base = runBase(layout, run);
   const out: WmsBin[] = [];
   for (const c of rackCells(run)) {
     const zone = runZone ?? zoneAt(layout, c.center);
@@ -202,7 +203,7 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
       singleOwner: !!rules.singleOwner,
       singleLot: !!rules.singleLot,
       singleExpiry: !!rules.singleExpiry,
-      position: [tidy(c.center[0]), tidy(c.center[1]), tidy(c.z)],
+      position: [tidy(c.center[0]), tidy(c.center[1]), tidy(base + c.z)],
       size: [tidy(c.size[0]), tidy(c.size[1]), tidy(c.size[2])],
       rotationDeg: run.rotationDeg,
       source: { elementId: run.id, elementType: run.type, face: c.face, bay: c.bay, level: c.level, position: c.position },

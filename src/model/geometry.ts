@@ -1,6 +1,6 @@
 import { runFootprint } from './racking';
 import { underlayCorners } from './underlay';
-import type { Building, Door, Element, Layout, Point, Side, Wall } from './types';
+import type { Building, Door, Element, Layout, Point, RackingRun, Side, Wall } from './types';
 import {
   add, closestOnSegment, dist, edges, len, norm, perp, pointInPolygon, rectCorners, scale, signedArea, sub,
 } from './vec2';
@@ -239,6 +239,19 @@ export function nearestWall(layout: Layout, p: Point, maxDist: number): { wall: 
     if (hit.d <= maxDist && (!best || hit.d < best.d)) best = { wall: w, offset: hit.t * dist(w.start, w.end), d: hit.d };
   }
   return best;
+}
+
+/** Height of the floor a racking run stands on: the top of its mezzanine's deck, or 0. */
+export function runBase(layout: Layout, run: RackingRun): number {
+  return findElement(layout, run.mezzanineId, 'mezzanine')?.deckHeightMm ?? 0;
+}
+
+/** The deck of a mezzanine on the plan, anticlockwise from its front left corner. */
+export const mezzanineDeck = (m: Extract<Element, { type: 'mezzanine' }>): Point[] => rectCorners(m.position, m.rotationDeg, 0, 0, m.widthMm, m.depthMm);
+
+/** The mezzanine whose deck a plan point is on, if any. */
+export function mezzanineAt(layout: Layout, p: Point) {
+  return ofType(layout, 'mezzanine').find((m) => pointInPolygon(p, mezzanineDeck(m)));
 }
 
 /** The smallest zone containing p, so a pick zone inside a chilled zone wins over the chilled zone. */

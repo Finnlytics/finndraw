@@ -6,15 +6,15 @@
 import { findComponent } from '@/model/components';
 import { RACKING_PRESETS, ZONE_LABELS } from '@/model/defaults';
 import {
-  buildingEdge, clampDoorOffset, doorPlace, hitElement, nearestBuildingEdge, nearestWall, ofType, outlines, translateElement, uniquePoints,
+  buildingEdge, clampDoorOffset, doorPlace, hitElement, mezzanineAt, nearestBuildingEdge, nearestWall, ofType, outlines, translateElement, uniquePoints,
   wallEdge,
 } from '@/model/geometry';
 import { addElement, buildElement, type ElementInput } from '@/model/ops';
-import { faceProbe, runDepth, runLength } from '@/model/racking';
+import { faceProbe, runDepth, runFootprint, runLength } from '@/model/racking';
 import type { Element, Layout, Point, RackingRun, Underlay } from '@/model/types';
 import { scaleUnderlay, straightenUnderlay } from '@/model/underlay';
 import { parseLength } from '@/model/units';
-import { add, area, bounds, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
+import { add, area, bounds, centroid, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
 import type { Editor } from './editor';
 import { SNAP_LABEL, type Snap, type SnapKind, infer, snapColour } from './snap';
 
@@ -80,6 +80,9 @@ export class MoveDrag {
   started = false;
 
   constructor(private ed: Editor, readonly ids: string[], readonly grab: Point) {
+    // Racking on a mezzanine moves with it.
+    const decks = new Set(ids.filter((id) => ed.element(id)?.type === 'mezzanine'));
+    if (decks.size) this.ids = [...ids, ...ofType(ed.layout, 'racking_run').filter((r) => r.mezzanineId && decks.has(r.mezzanineId) && !ids.includes(r.id)).map((r) => r.id)];
     this.orig = JSON.stringify(ids.map((id) => ed.element(id)));
   }
 
@@ -738,6 +741,9 @@ class RunTool extends Tool {
     this.start = null;
     if (this.kind === 'racking') {
       const ed = this.ed;
+      // A run drawn on a mezzanine's deck stands on it.
+      const deck = mezzanineAt(ed.layout, centroid(runFootprint(buildElement(ed.layout, input, ed.library) as RackingRun)));
+      if (deck) input.mezzanineId = deck.id;
       const run = ed.commit(() => {
         const r = addElement(ed.layout, input, ed.library) as RackingRun;
         if (ed.options.makeAisles) linkAisles(ed, r);

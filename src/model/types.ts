@@ -368,6 +368,11 @@ export interface RackingRun extends Base {
   backBayNumbering?: { start: number; step: number };
   /** The zone the bins belong to, if not the zone the run stands in. */
   zoneId?: string;
+  /**
+   * The mezzanine the run stands on. Its level heights are then measured from the top of the deck,
+   * and its bins sit that much higher.
+   */
+  mezzanineId?: string;
   binRules?: BinRules;
   binOverrides?: BinOverride[];
 }

@@ -8,13 +8,13 @@
  */
 import { type ComponentLibrary, findComponent } from './components';
 import { RACKING_PRESETS } from './defaults';
-import { buildingEdge, ofType, outlines, stripQuads } from './geometry';
-import { faceProbe, palletFaceMm, rackRows, runFootprint, UPRIGHT_MM } from './racking';
+import { buildingEdge, findElement, mezzanineDeck, ofType, outlines, runBase, stripQuads } from './geometry';
+import { faceProbe, palletFaceMm, rackRows, runDepth, runFootprint, runLength, UPRIGHT_MM } from './racking';
 import {
   type CheckRef, type Figure, FIGURES, aisleNeeded, figureFor, figureNote, refOf,
 } from './standards';
 import type { Aisle, Building, Door, Layout, Point, RackingRun, SiteRegion } from './types';
-import { add, centroid, convexOverlap, edges, pointInPolygon, scale } from './vec2';
+import { add, centroid, closestOnSegment, convexOverlap, dot, edges, pointInPolygon, rotate, scale, sub } from './vec2';
 import { mappingChecks } from './mapping';
 import { resultsChecks } from './results';
 
@@ -160,9 +160,10 @@ function sprinklerChecks(layout: Layout, c: Collector) {
     runs++;
     const deflector = b.sprinklers.deflectorHeightMm ?? b.heightMm - 300;
     if (b.sprinklers.deflectorHeightMm === undefined) assumed++;
-    const gap = deflector - topOfLoad(run);
+    const top = runBase(layout, run) + topOfLoad(run);
+    const gap = deflector - top;
     if (gap < cf.value) {
-      c.warn('sprinkler.clearance', `${label(run)}: the top of its loads at ${mm(topOfLoad(run))} is ${mm(gap)} below the sprinkler deflectors at ${mm(deflector)}, under the ${mm(cf.value)} clearance${b.sprinklers.inRack ? ' (the building has in-rack sprinklers, which may allow it)' : '; in-rack sprinklers may be needed'}`, run.id, cf);
+      c.warn('sprinkler.clearance', `${label(run)}: the top of its loads at ${mm(top)} is ${mm(gap)} below the sprinkler deflectors at ${mm(deflector)}, under the ${mm(cf.value)} clearance${b.sprinklers.inRack ? ' (the building has in-rack sprinklers, which may allow it)' : '; in-rack sprinklers may be needed'}`, run.id, cf);
     }
     if (run.configuration === 'back_to_back') {
       b2b++;
@@ -178,14 +179,173 @@ function sprinklerChecks(layout: Layout, c: Collector) {
       if (gap < tf.value) c.warn('sprinkler.flue', `${label(run)}: loads in a bay are about ${mm(gap)} apart, under the ${tf.name} of ${mm(tf.value)}`, run.id, tf);
     }
   }
+  const pairs = separateFlues(layout, lf, c);
   const none = !sprinklered.length;
   c.summary('sprinkler.clearance', 'Clearance to sprinkler deflectors', runs,
     none ? 'No building is marked as sprinklered (set it on the building)'
       : `${runs} racking runs in sprinklered buildings${assumed ? `; ${assumed} with the deflectors taken as 300 mm below the building height because it isn't set` : ''}. Top of load is the top level plus the load height`,
     none ? null : cf);
   c.summary('sprinkler.flue', 'Flue spaces', b2b + transverse,
-    none ? 'No building is marked as sprinklered' : `${b2b} back-to-back runs for the longitudinal flue, ${transverse} runs with a pallet set for the transverse flue. Flues between separate runs aren't checked`,
+    none ? 'No building is marked as sprinklered' : `${b2b} back-to-back runs and ${pairs} pairs of separate runs standing back to back (backs within ${mm(FLUE_PAIR_MM)}) for the longitudinal flue, ${transverse} runs with a pallet set for the transverse flue`,
     none ? null : lf);
+}
+
+/** Separate runs whose backs are closer than this are taken as standing back to back across a flue. */
+export const FLUE_PAIR_MM = 1000;
+
+/** The back edge of each row of a run on the plan, with the direction its back faces. */
+export function rowBacks(run: RackingRun): { a: Point; b: Point; out: Point }[] {
+  const toW = (x: number, y: number): Point => add(run.position, rotate([x, y], run.rotationDeg));
+  const L = runLength(run);
+  return rackRows(run).map((r) => {
+    const y = r.face === 'front' ? r.y1 : r.y0;
+    return { a: toW(0, y), b: toW(L, y), out: rotate([0, r.face === 'front' ? 1 : -1], run.rotationDeg) };
+  });
+}
+
+/**
+ * Longitudinal flues between separate runs: two rows facing away from each other with their backs
+ * less than FLUE_PAIR_MM apart and overlapping along their length, in a sprinklered building.
+ * Returns how many pairs it looked at.
+ */
+function separateFlues(layout: Layout, f: Figure, c: Collector): number {
+  const runs = ofType(layout, 'racking_run').filter((r) => buildingOf(layout, centroid(runFootprint(r)))?.sprinklers);
+  let pairs = 0;
+  for (let i = 0; i < runs.length; i++) {
+    for (let j = i + 1; j < runs.length; j++) {
+      if (runBase(layout, runs[i]) !== runBase(layout, runs[j])) continue;
+      let worst: number | null = null;
+      for (const p of rowBacks(runs[i])) {
+        for (const q of rowBacks(runs[j])) {
+          if (dot(p.out, q.out) > -0.999) continue;
+          const gap = dot(sub(q.a, p.a), p.out);
+          if (gap < -OVERLAP_MM || gap > FLUE_PAIR_MM) continue;
+          // Overlap along the rows.
+          const dir = rotate([1, 0], runs[i].rotationDeg);
+          const [p0, p1] = [dot(p.a, dir), dot(p.b, dir)].sort((x, y) => x - y);
+          const [q0, q1] = [dot(q.a, dir), dot(q.b, dir)].sort((x, y) => x - y);
+          if (Math.min(p1, q1) - Math.max(p0, q0) <= 0) continue;
+          worst = worst === null ? gap : Math.min(worst, gap);
+        }
+      }
+      if (worst === null) continue;
+      pairs++;
+      if (worst > OVERLAP_MM && worst < f.value) {
+        c.warn('sprinkler.flue', `${label(runs[i])} and ${label(runs[j])} stand back to back with ${mm(worst)} between them, under the ${f.name} of ${mm(f.value)}`, runs[j].id, f);
+      }
+    }
+  }
+  return pairs;
+}
+
+// --- racking to walls --------------------------------------------------------------------
+
+/** The closest two convex polygons that don't overlap come, and the points where they do. */
+export function polygonGap(a: Point[], b: Point[]): { d: number; from: Point; to: Point } {
+  let best = { d: Infinity, from: a[0], to: b[0] };
+  for (const [P, Q, flip] of [[a, b, false], [b, a, true]] as const) {
+    for (const v of P) {
+      for (const [s, e] of edges(Q)) {
+        const hit = closestOnSegment(v, s, e);
+        if (hit.d < best.d) best = flip ? { d: hit.d, from: hit.point, to: v } : { d: hit.d, from: v, to: hit.point };
+      }
+    }
+  }
+  return best;
+}
+
+function wallChecks(layout: Layout, c: Collector) {
+  const runs = ofType(layout, 'racking_run');
+  const cross = FIGURES.rackWallCross, down = FIGURES.rackWallDown;
+  const walls: { id: string; what: string; poly: Point[] }[] = [];
+  for (const el of layout.elements) {
+    if (el.type === 'building') {
+      edges(el.outline).forEach(([a, b], i) => {
+        const inward = buildingEdge(el, i)?.inward;
+        if (inward) walls.push({ id: el.id, what: `the wall of ${label(el)}`, poly: [a, b, add(b, scale(inward, el.wallThicknessMm)), add(a, scale(inward, el.wallThicknessMm))] });
+      });
+    } else if (el.type === 'wall') {
+      for (const q of stripQuads([el.start, el.end], el.thicknessMm)) walls.push({ id: el.id, what: label(el), poly: q });
+    }
+  }
+  let looked = 0;
+  for (const run of runs) {
+    const height = run.uprightHeightMm;
+    const need = { cross: (height * cross.value) / 100, down: (height * down.value) / 100 };
+    const reach = Math.max(need.cross, need.down);
+    const along = rotate([1, 0], run.rotationDeg);
+    const fp = runFootprint(run);
+    const flagged = new Set<string>();
+    let near = false;
+    for (const w of walls) {
+      const g = polygonGap(fp, w.poly);
+      if (g.d > reach + 1) continue;
+      near = true;
+      if (g.d <= OVERLAP_MM || convexOverlap(fp, w.poly) > OVERLAP_MM || flagged.has(w.what)) continue;
+      // Which way the wall is: off the end of the run (down the aisle) or behind or in front of it.
+      const v = sub(g.to, g.from);
+      const isEnd = Math.abs(dot(v, along)) > Math.abs(dot(v, rotate([0, 1], run.rotationDeg)));
+      const f = isEnd ? down : cross;
+      const want = isEnd ? need.down : need.cross;
+      if (g.d < want) {
+        flagged.add(w.what);
+        c.warn('racking.wall', `${label(run)}: its ${isEnd ? 'end' : 'side'} is ${mm(g.d)} from ${w.what}; ${f.shown} of its ${mm(height)} uprights is ${mm(want)}`, run.id, f);
+      }
+    }
+    if (near) looked++;
+  }
+  c.summary('racking.wall', 'Racking clear of walls', looked,
+    runs.length ? `${looked} of ${runs.length} racking runs are within reach of a building wall or wall: ${cross.shown} across the aisle and ${down.shown} at the end of a run, from the upright height. Columns and other structure aren't included` : 'No racking',
+    looked ? cross : null);
+}
+
+// --- racking on mezzanines -------------------------------------------------------------
+
+/** Weight of the loads a run carries when full, in kg: every position at its load weight. */
+export function runLoadKg(run: RackingRun): number {
+  const preset = RACKING_PRESETS[run.rackingType];
+  const rows = run.configuration === 'back_to_back' ? 2 : 1;
+  const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
+  return rows * run.bays * run.levels.length * Math.max(1, Math.floor(run.positionsPerLevel)) * deep * (run.loadWeightKg ?? preset.maxWeightKg);
+}
+
+function mezzanineChecks(layout: Layout, c: Collector) {
+  const on = ofType(layout, 'racking_run').filter((r) => r.mezzanineId);
+  let rated = 0;
+  for (const run of on) {
+    const m = findElement(layout, run.mezzanineId, 'mezzanine');
+    if (!m) continue;
+    const deck = mezzanineDeck(m);
+    const fp = runFootprint(run);
+    const off = fp.some((p) => !pointInPolygon(p, deck) && Math.min(...edges(deck).map(([s, e]) => closestOnSegment(p, s, e).d)) > OVERLAP_MM);
+    if (off) c.warn('mezzanine.load', `${label(run)} stands on ${label(m)} but runs off the edge of its deck`, run.id);
+    const footprintM2 = (runLength(run) * runDepth(run)) / 1e6;
+    const kgPerM2 = runLoadKg(run) / footprintM2;
+    if (m.loadKgPerM2 === undefined) {
+      c.warn('mezzanine.load', `${label(run)} stands on ${label(m)}, which has no load rating, so its load can't be checked`, run.id);
+    } else {
+      rated++;
+      if (kgPerM2 > m.loadKgPerM2) {
+        c.warn('mezzanine.load', `${label(run)} on ${label(m)}: full, it puts about ${Math.round(kgPerM2).toLocaleString('en-GB')} kg/m² on its footprint (${Math.round(runLoadKg(run)).toLocaleString('en-GB')} kg over ${Math.round(footprintM2 * 10) / 10} m²), over the deck's ${m.loadKgPerM2.toLocaleString('en-GB')} kg/m² rating`, run.id);
+      }
+    }
+    const b = buildingOf(layout, centroid(fp));
+    const top = m.deckHeightMm + run.uprightHeightMm;
+    if (b && top > b.heightMm) c.warn('mezzanine.load', `${label(run)} on ${label(m)}: its uprights reach ${mm(top)}, above the ${mm(b.heightMm)} building`, run.id);
+  }
+  // Racking on the floor under a deck must stay below it.
+  for (const run of ofType(layout, 'racking_run').filter((r) => !r.mezzanineId)) {
+    for (const m of ofType(layout, 'mezzanine')) {
+      const under = m.deckHeightMm - (m.deckThicknessMm ?? 150);
+      if (convexOverlap(runFootprint(run), mezzanineDeck(m)) > OVERLAP_MM && run.uprightHeightMm > under) {
+        c.warn('mezzanine.load', `${label(run)} is under ${label(m)} but its ${mm(run.uprightHeightMm)} uprights go above the ${mm(under)} underside of the deck. Set it to stand on the mezzanine if it's meant to be on top`, run.id);
+      }
+    }
+  }
+  c.summary('mezzanine.load', 'Racking on mezzanines', on.length,
+    on.length
+      ? `${on.length} racking runs on mezzanines, ${rated} on decks with a load rating. The load is every position full at the run's load weight, spread over the run's footprint and set against the deck's uniformly distributed rating; the point loads under the uprights' base plates need the structural engineer`
+      : 'No racking stands on a mezzanine');
 }
 
 // --- aisles and trucks -------------------------------------------------------------------
@@ -235,7 +395,7 @@ function aisleChecks(layout: Layout, c: Collector) {
     if (t.maxLiftMm) {
       for (const { run } of runsFacing(layout, a)) {
         lift++;
-        const top = run.levels[run.levels.length - 1]?.heightMm ?? 0;
+        const top = runBase(layout, run) + (run.levels[run.levels.length - 1]?.heightMm ?? 0);
         if (top > t.maxLiftMm) c.warn('aisle.lift', `${label(run)}: its top level at ${mm(top)} is above the ${mm(t.maxLiftMm)} lift height of ${tname} in aisle ${a.code}`, run.id);
       }
     }
@@ -327,6 +487,8 @@ function overlapChecks(layout: Layout, c: Collector) {
       }
     }
     for (let j = i + 1; j < runs.length; j++) {
+      // A run on a deck and one on the floor below are checked against the deck instead.
+      if ((run.mezzanineId ?? '') !== (runs[j].mezzanineId ?? '')) continue;
       if (convexOverlap(runFootprint(run), runFootprint(runs[j])) > OVERLAP_MM) {
         c.warn('racking.overlap', `${label(run)} overlaps ${label(runs[j])}`, run.id);
       }
@@ -343,6 +505,8 @@ export function standardsChecks(layout: Layout, library: ComponentLibrary = []):
   sprinklerChecks(layout, c);
   aisleChecks(layout, c);
   overlapChecks(layout, c);
+  wallChecks(layout, c);
+  mezzanineChecks(layout, c);
   mappingChecks(layout, c);
   resultsChecks(layout, c);
   return { issues: c.issues, checked: c.checked };

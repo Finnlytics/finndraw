@@ -1187,6 +1187,10 @@
               }
             }
           }
+        },
+        "mezzanineId": {
+          "$ref": "#/$defs/id",
+          "description": "The mezzanine the run stands on: its levels are measured from the top of the deck"
         }
       }
     },

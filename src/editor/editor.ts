@@ -593,7 +593,10 @@ export class Editor {
   }
 
   nudge(d: Point) {
-    const ids = this.selection.filter((id) => !this.pinned(this.element(id)));
+    const picked = this.selection.filter((id) => !this.pinned(this.element(id)));
+    // Racking on a mezzanine moves with it.
+    const decks = new Set(picked.filter((id) => this.element(id)?.type === 'mezzanine'));
+    const ids = [...picked, ...this.layout.elements.filter((e) => e.type === 'racking_run' && e.mezzanineId && decks.has(e.mezzanineId) && !picked.includes(e.id)).map((e) => e.id)];
     if (!ids.length) return;
     this.commit(() => {
       for (const id of ids) {

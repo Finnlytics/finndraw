@@ -115,11 +115,14 @@ a racking, fire or dock specialist should still check the design.
 | Dock height | 1168 to 1321 mm (46 to 52 in) in North America; 1100 to 1300 mm in Europe and the UK | MHI Dock Planning 101 | NA yes, EU no |
 | Door clear widths | Dock doors 2743 mm (9 ft) NA, 2400 mm EU; personnel doors 815 mm (32 in) NA, 800 mm UK and EU | MMH; ADA 2010 404.2.3; Approved Document M | NA yes, UK and EU no |
 | Top of load to sprinkler deflectors | 457 mm (18 in), where the building has sprinklers | NFPA 13 (2007) 8.5.6.4 via an OSHA interpretation; a placeholder outside North America until EN 12845 is read | NA yes, elsewhere no |
-| Flue spaces | Longitudinal 152 mm NA, 150 mm elsewhere; transverse 76 mm NA, 75 mm elsewhere | Reseller and code citations of NFPA 13 and EN 12845 | No |
+| Flue spaces | Longitudinal 152 mm NA, 150 mm elsewhere, between the rows of a back-to-back run and between separate runs standing back to back (backs within 1 m); transverse 76 mm NA, 75 mm elsewhere | Reseller and code citations of NFPA 13 and EN 12845 | No |
 | Aisle width for a truck | Toyota's right-angle stacking aisle (Ast) from the truck's Wa, x and b13 and the pallet of the racking facing the aisle | Toyota aisle width guide | Formula yes; the stock truck profiles are typical figures, not a maker's |
 | Lift height | The top level of racking facing an aisle against the truck's lift | The truck profile | |
 | Racking overlaps | Racking runs into building walls, walls, columns, doors, other racking or placed equipment | Geometry | |
+| Racking to walls | 2% of the upright height from a wall behind or in front of a run, 5% at the end of a run | RMI and ANSI seismic separation guidance, as cited by Damotech | No |
+| Racking on a mezzanine | The run's full load over its footprint against the deck's rated load; runs off the edge of the deck; floor racking reaching into a deck above; uprights above the building | The deck's rating as entered | |
 | Temperature mapping grid and heights | A logger every 5 to 10 m; at floor, 1.2 m and 3.0 m up to a 3.6 m ceiling, a vertical array above | WHO TRS 992 Annex 5, Supplement 8 | Yes |
+| Temperature mapping results | Readings outside the zone's range, loggers with no readings, readings shorter than the planned study | The zone's range | |
 
 The figures live in [`src/model/standards.ts`](src/model/standards.ts) and the checks in
 [`src/model/checks.ts`](src/model/checks.ts), each with a test. The site's region (Site panel)
@@ -218,6 +221,9 @@ The rules that matter:
   figures, a building's `sprinklers` (with `deflectorHeightMm` and `inRack`) turns on the sprinkler
   checks, and an aisle's `truck` (a truck profile: type, `turningRadiusMm`, `loadDistanceMm`,
   `innerTurningRadiusMm`, `truckWidthMm`, `maxLiftMm`, `workingAisleMm`) turns on the aisle width check.
+- **Racking on a mezzanine.** A run with `mezzanineId` stands on that mezzanine's deck: its level
+  heights are measured from the top of the deck, and its bins in the FinnWMS export sit that much
+  higher. A run drawn on a deck is put on it, and moving the mezzanine moves the racking on it.
 - **Racking.** A run's `position` is its front left corner, standing in the aisle facing the
   racking. At rotation 0 the bays run east and the front faces south. Racking types are selective
   pallet, drive-in, push-back, pallet flow, cantilever, shelving and very narrow aisle. A run carries
@@ -327,15 +333,16 @@ figures. Load tables and clearances in particular need to come from the maker or
 Not built yet, in no particular order:
 
 - glTF models for more than equipment (doors, levellers, racking frames), and more models.
-- Racking on a mezzanine (bins at deck level), sortation, pick-to-light and vehicle restraints
-  from the research backlog.
+- Sortation, pick-to-light and vehicle restraints from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - FinnWMS's import of the export (that's FinnWMS's side).
 - Mapping studies for Quality (a study's results as a record with sign-off), and more logger
   export formats once real files are to hand.
 - Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the
   makers' tables, and truck profiles from real data sheets.
-- Flue spaces between separate racking runs, rack to wall clearances, and swept paths in the yard.
+- Clearances from racking to columns and other structure (only walls are checked), transverse flues
+  between runs end to end, the point loads of racking on a mezzanine deck, and swept paths in the
+  yard.
 
 ## Licence
 

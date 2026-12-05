@@ -119,6 +119,7 @@ export function validateLayout(data: unknown): Issue[] {
         linked(el.aisleId, 'aisle', 'aisle', el);
         linked(el.backAisleId, 'aisle', 'back aisle', el);
         linked(el.zoneId, 'zone', 'zone', el);
+        linked(el.mezzanineId, 'mezzanine', 'mezzanine', el);
         const hs = el.levels.map((l) => l.heightMm);
         if (hs.some((h, i) => i > 0 && h <= hs[i - 1])) err(`${label(el)}: level heights must go up`, el.id);
         if (hs[hs.length - 1] >= el.uprightHeightMm) warn(`${label(el)}: the top level is at or above the top of the uprights`, el.id);

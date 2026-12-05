@@ -2,7 +2,7 @@ import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePl
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { findComponent, palletFrom, truckFrom } from '@/model/components';
-import { aisleLoad } from '@/model/checks';
+import { aisleLoad, runLoadKg } from '@/model/checks';
 import { addLoggerPosition, loggerPositions, removeLoggerPosition, setPositionHeights, setPositionPurpose, studyCeiling } from '@/model/mapping';
 import { type CheckRef, aisleNeeded, whoLoggerHeights } from '@/model/standards';
 import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/model/defaults';
@@ -398,6 +398,11 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           <NumberField label="Load, kg/m²" value={el.loadKgPerM2} min={0} onChange={(v) => set({ loadKgPerM2: v })} hint="Uniformly distributed load the deck is rated for; take it from the structural engineer" />
           <LengthField label="Column spacing" value={el.columnSpacingMm} onChange={(v) => set({ columnSpacingMm: v || undefined })} />
           <Stat label="Deck area" value={formatArea(el.widthMm * el.depthMm, ed.units)} />
+          {ofType(ed.layout, 'racking_run').filter((r) => r.mezzanineId === el.id).map((r) => {
+            const kg = runLoadKg(r), m2 = (runLength(r) * runDepth(r)) / 1e6;
+            const over = el.loadKgPerM2 !== undefined && kg / m2 > el.loadKgPerM2;
+            return <Stat key={r.id} label={r.name ?? 'Racking'} value={<span className={over ? 'text-destructive' : undefined}>{Math.round(kg / m2).toLocaleString('en-GB')} kg/m² full</span>} />;
+          })}
           <p className="pt-1 text-xs font-medium text-muted-foreground">Stairs</p>
           {stairs.map((st, i) => (
             <div key={i} className="space-y-1.5 rounded-md border border-border p-2">
@@ -472,6 +477,14 @@ function Body({ el, set }: { el: Element; set: Setter }) {
         <>
           <SelectField label="Type" value={el.rackingType} options={opts(RACKING_TYPES, (v) => RACKING_LABELS[v])} onChange={(v) => set({ rackingType: v })} />
           <SelectField label="Layout" value={el.configuration} options={[{ value: 'single', label: 'Single' }, { value: 'back_to_back', label: 'Back to back' }]} onChange={(v) => set({ configuration: v })} />
+          {(el.mezzanineId || ofType(l, 'mezzanine').length > 0) && (
+            <SelectField
+              label="Stands on"
+              value={el.mezzanineId ?? '_floor'}
+              options={[{ value: '_floor', label: 'The floor' }, ...ofType(l, 'mezzanine').map((m) => ({ value: m.id, label: `${m.name ?? 'Mezzanine'} (deck at ${ed.fmt(m.deckHeightMm)})` }))]}
+              onChange={(v) => set({ mezzanineId: v === '_floor' ? undefined : v })}
+            />
+          )}
           <NumberField label="Bays" value={el.bays} integer min={1} onChange={(v) => v && set({ bays: v })} />
           <LengthField label="Bay width" value={el.bayWidthMm} onChange={(v) => set({ bayWidthMm: v })} hint="Upright centre to upright centre" />
           {fit && fit !== el.bayWidthMm && (

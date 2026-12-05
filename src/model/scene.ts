@@ -4,7 +4,7 @@
  */
 import { type ComponentLibrary, findComponent } from './components';
 import { RACKING_PRESETS } from './defaults';
-import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, stripQuads, uniquePoints } from './geometry';
+import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, runBase, stripQuads, uniquePoints } from './geometry';
 import { BEAM_MM, UPRIGHT_MM, deckThickness, rackCells, rackRows, runLength } from './racking';
 import type { Door, Element, Layout, Point, Side, ZoneType } from './types';
 import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
@@ -300,6 +300,11 @@ function markingsBetween(elementId: string, origin: Point, rot: number, count: n
   }
 }
 
+function lift(s: Solid, dz: number) {
+  if (s.kind === 'box') s.center = [s.center[0], s.center[1], s.center[2] + dz];
+  else { s.z0 += dz; s.z1 += dz; }
+}
+
 /** Every solid in the layout. */
 export function sceneSolids(layout: Layout, o: SceneOptions = {}): Solid[] {
   const out: Solid[] = [];
@@ -325,7 +330,14 @@ export function sceneSolids(layout: Layout, o: SceneOptions = {}): Solid[] {
         }
         break;
       case 'zone': out.push({ kind: 'slab', elementId: el.id, material: `zone_${el.zoneType}`, polygon: el.polygon, z0: 2, z1: 10 }); break;
-      case 'racking_run': rackSolids(el, out, o); break;
+      case 'racking_run': {
+        // A run on a mezzanine stands on its deck.
+        const from = out.length;
+        rackSolids(el, out, o);
+        const base = runBase(layout, el);
+        if (base) for (const s of out.slice(from)) lift(s, base);
+        break;
+      }
       case 'aisle':
         for (const q of stripQuads([el.start, el.end], el.widthMm)) out.push({ kind: 'slab', elementId: el.id, material: 'aisle', polygon: q, z0: 10, z1: 14 });
         break;
