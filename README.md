@@ -32,7 +32,7 @@ Hosting or any other static host as it is. Nothing else is needed to host it.
 
 ## Using the editor
 
-There are two samples on the File menu:
+There are four samples on the File menu, under "Open a sample":
 
 - **The cold chain sample**, a small made-up cold chain warehouse with dock doors (with shelters
   and wheel restraints), chilled and ambient stores behind cold room panels, a quarantine cage, an unknown goods area, selective
@@ -46,9 +46,18 @@ There are two samples on the File menu:
   trailers), not measured. The racking, zones and door use inside aren't visible, so they're a
   plausible layout rather than the real one. It gives FinnWMS about 39,600 bins, so it's also the
   sample to try a large site with.
+- **The cross dock sample**, laid out by the site generator from its "Cross dock" preset (see
+  below): 24 dock doors on two faces, in on the south and out on the north, two staging lanes
+  behind each door, a little pallet racking in the middle, and a yard with trailer parks.
+- **The hospital store sample**, a small made-up hospital stores building: shelving worked on
+  foot, a pharmacy cold room behind cold room panels with a temperature mapping study, a
+  controlled drugs cage of mesh walls with its own door, quarantine and returns, one dock door,
+  and packing benches and trolley bays for the wards.
 
-`npm run sample` rebuilds both from [`scripts/make-sample.ts`](scripts/make-sample.ts) and
-[`scripts/sawley-rdc.ts`](scripts/sawley-rdc.ts).
+Every sample passes its own checks. `npm run sample` rebuilds them from
+[`scripts/make-sample.ts`](scripts/make-sample.ts), [`scripts/sawley-rdc.ts`](scripts/sawley-rdc.ts),
+[`scripts/cross-dock.ts`](scripts/cross-dock.ts) and [`scripts/hospital-store.ts`](scripts/hospital-store.ts),
+and stops if a sample has a problem.
 
 - **Plan and 3D.** Draw in the plan; look at the result in 3D beside it, or switch to one view at
   the top. In the plan, scroll or two-finger drag to pan, pinch or use the mouse wheel to zoom, and
@@ -57,7 +66,14 @@ There are two samples on the File menu:
   (the grabbed corner goes to corners, edges, axes and aisle guides; Alt stops it; Esc cancels), and
   the plan beside it shows the guides. Reshaping outlines and placing new things stay in the plan.
   Switching between Plan, Split and 3D keeps the plan on the same part of the site, fitted to its
-  new size.
+  new size. The Frame button over each view frames the selection in both views, allowing for its
+  height in 3D, or the whole site with nothing selected (F and Shift+F do the same).
+- **Tablets and touch.** Below 1280 px wide the tools are a column of icons on the left, the
+  active tool's options sit over the plan, and the button at the top of the column opens the
+  tools, options and the site's elements as a drawer. Below 1024 px the properties and checks
+  open as a drawer from the header, and below 768 px so do the tools. One finger draws, selects
+  and moves as the mouse does, pans the plan when it starts on empty floor with the Select tool,
+  and orbits in 3D; two fingers pinch to zoom and move to pan in both views.
 - **Racking on a mezzanine.** Draw a run on a mezzanine's deck and it stands on it; "Stands on" in
   its properties changes that. Moving the mezzanine moves the racking on it.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
@@ -90,7 +106,63 @@ There are two samples on the File menu:
   opens.
 
 The keyboard button at the top, or ?, lists every key. With nothing drawn, the plan offers a blank
-site, a picture to trace over and the two samples.
+site, a picture to trace over, a site from a brief and the four samples.
+
+## Starting a site from a brief
+
+File, then "New site from a brief" (or "A site from a brief" on an empty plan), lays out a whole
+site from a few numbers, so a design starts close to right and you change it from there:
+
+- **Kind**: a warehouse, a cross dock (doors on two faces, staging lanes, little storage) or a
+  store (shelving worked on foot).
+- **Size**: the footprint in m², or the storage positions wanted (pallet positions, or shelf
+  locations for shelving), or both. With only positions, the building is made big enough for
+  them; with a footprint, a shortfall is reported.
+- **Clear height**, **dock doors** and **which faces** they're on (goods in on the first),
+  **temperature zones** and their share of the storage floor, **racking type**, **aisle truck**,
+  **yard size**, sprinklers and region.
+
+The dialog shows what the brief gives as you type (the building, positions, levels, aisles, doors
+and bins, anything it couldn't fit, and whether the checks flag anything), with four presets to
+start from:
+
+| Preset | Brief |
+|---|---|
+| Small cold chain DC | 4,000 pallet positions, 11 m clear, 8 dock doors on one face, chilled 60%, frozen 20% and ambient 20%, selective racking, reach trucks, a small yard |
+| Cross dock | 24 dock doors on two faces, 400 pallet positions, 9 m clear, a large yard |
+| Large ambient RDC | 40,000 pallet positions, 14 m clear, 40 dock doors on two faces, reach trucks, a medium yard |
+| Store backroom | 500 m², 4.5 m clear, shelving, a cold room (20%), a roller shutter for deliveries, no yard |
+
+How it lays a site out ([`src/model/generate.ts`](src/model/generate.ts)):
+
+- **Racking** from the library component for the type and region. Levels go at the component's
+  pitch up to whichever is lower: the truck's lift height, or the clear height less 300 mm to the
+  sprinkler deflectors, the regional sprinkler clearance and the load. Aisles are the component's
+  width, or wider when the truck needs more by the aisle width check's formula. Runs stand with
+  their aisles running away from the goods in face (along the faces in a cross dock): a single run
+  against each side, back-to-back runs between, with odd bays on one side of each aisle and even
+  on the other, so every bin label is unique.
+- **Dock doors** at 4,000 mm centres (4,267 mm, 14 ft, in North America), with the region's dock
+  door, shelter and restraint. With one dock face, goods in takes the first half of the doors and
+  dispatch the rest; with more, goods in is on the first face. A floor 15 m deep inside each dock
+  face (6 m in a store) holds the receiving and dispatch zones, with truck charging at the start of
+  the goods in face. A cross dock has two staging lanes behind each door instead.
+- **Temperature zones** side by side across the aisles at their shares, with 150 mm cold room
+  panels (200 mm next to frozen) wherever a cold zone meets another zone or open floor, and a high
+  speed door in (a hinged cold room door where there's no truck).
+- **The yard**: an apron in front of each dock face as deep as the apron check asks for the
+  region's design vehicle, trailer bays beyond the goods in apron (half, one or one and a half per
+  dock door), a car park on a face without doors, a road along the goods in apron and a gate.
+- **Checks.** It runs every check on the result. The presets pass with nothing flagged, and a
+  brief that can't be met says what it couldn't fit (doors that would stretch the building past
+  about four times as long as it's deep, positions that don't fit a footprint, a clear height too
+  low for the dock doors) rather than failing.
+- **The same brief gives the same site**: ids come from what each element is, and the layout's id
+  from the brief, which the layout keeps in `meta.generatedFrom`. The editor gives an opened site an
+  id of its own, so laying out the same brief again never replaces a copy kept in the browser.
+- **Not laid out**: columns (add the building's grid and the checks say where it meets racking),
+  offices and welfare, mezzanines, conveyors and sorters, and mapping studies (plan one from a cold
+  zone's properties). Figures are planning figures for a first layout, not a design.
 
 ## Tracing over a picture
 
@@ -395,6 +467,8 @@ The rules that matter:
   drawing colour, so they follow the theme. The packing bench model in
   [`components/equipment/`](components/equipment/) is made from boxes by `npm run models`
   ([`scripts/make-models.ts`](scripts/make-models.ts)), so it carries no third-party licence.
+- `meta.generatedFrom` holds the brief a generated site was laid out from. Optional; readers can
+  ignore it.
 - Fields starting `x-` are extensions: kept, not read. A breaking change to the format means a new
   version, and readers keep reading the old one beside it.
 
@@ -407,7 +481,11 @@ A conveyor with `sorter` is a sorter: `sorterType` (`sliding_shoe`, `cross_belt`
 reference, not checked). The destinations are set out along the line from the first, and any that
 don't fit are left out (the properties say how many fit). Draw a loop sorter (cross-belt, tilt-tray)
 with its last point on its first. The plan draws the chutes beside the sorter and the 3D view draws
-them falling away from it. The chutes count as part of the conveyor in the checks.
+them falling away from it. The chutes count as part of the conveyor in the checks. Each destination
+is a `staging` bin in the FinnWMS export, so FinnWMS can direct goods to it: labelled from the
+sorter's optional `code` (`SRT-01`, `SRT-02` and so on; the second sorter without a code is `SRT2`),
+with an id of the conveyor's id, `/sort/` and the destination's number, and `sortDestination`
+(`sorterId`, `number`, `side`, `sorterType`) on the bin.
 
 A racking run's `pickToLight` (`lightType` `pick_to_light` or `put_to_light`, `display` `none`,
 `digits` or `alphanumeric`, and `levels`, the lit levels from 1, all when left out) puts a module on
@@ -472,7 +550,10 @@ with FinnWMS's tables:
   level, then overrides for chosen bays and levels. Dock doors and marshalling lanes give bins too,
   and a zone with nothing in it (a quarantine cage) gets one floor bin. Each packing bench is a
   `pack_station` bin. A bin with a pick-to-light or put-to-light module carries `light`
-  (`pick_to_light` or `put_to_light`), an optional field added within version 1.
+  (`pick_to_light` or `put_to_light`), an optional field added within version 1. Each chute or
+  spur of a sorter is a `staging` bin with `sortDestination`, also optional and added within
+  version 1: FinnWMS already takes staging bins, and refuses bin types it doesn't know, so sort
+  destinations didn't get a type of their own.
 - **docks** and **yard slots** (parking and trailer bays, for FinnYMS later). A dock carries its
   door number, leveller and `shelter`, and, when the door says what they are, `dockShelter`
   (`shelterType`, `projectionMm`, `widthMm`, `componentId`) and `restraint` (`restraintType`,
@@ -515,6 +596,7 @@ The tools:
 |---|---|
 | `describe_format` | The layout format: units, coordinates, every element type and how racking faces its aisle. Read it first |
 | `create_site` | A new, empty layout file |
+| `generate_site` | A whole site laid out from a brief or a preset (see "Starting a site from a brief"), checked, with what it couldn't fit |
 | `add_building`, `add_wall`, `add_columns`, `add_door` | Structure: outlines, partitions, fire walls, cold room panels and cages, columns (turned or square) and column grids, doors in outside walls or in walls, with dock shelters, seals and vehicle restraints |
 | `add_zone`, `add_racking_run`, `add_aisle` | Storage: zones with FinnWMS's rules, racking (on the floor or a mezzanine) and aisles with their truck |
 | `add_mezzanine`, `add_conveyor`, `add_equipment`, `add_area` | Decks with their load rating and stairs, conveyors and spirals, packing benches, chargers and tanks, and floor that isn't stock |
@@ -535,6 +617,16 @@ server was started in. A change that would break the schema is refused and the f
 was.
 
 Things to ask Claude, then open the file in FinnDraw:
+
+- "Lay out a cold chain DC in `dc.finndraw.json` for about 6,000 pallet positions, 12 m clear,
+  ten dock doors on the south face, 70% chilled and 30% frozen, with reach trucks. What couldn't
+  it fit, and does it pass its checks?"
+- "Start from the cross dock preset with 36 doors and no storage, in North America, then add a
+  sliding shoe sorter down the middle and export what FinnWMS would get."
+- "We need a 900 m² hospital store with shelving, a cold room for a fifth of it and one dock door.
+  Generate it, then add a controlled drugs cage of mesh walls in the corner nearest dispatch."
+- "Compare a 30,000 pallet RDC with selective racking and reach trucks against very narrow aisle
+  racking at 14 m clear: how big is each building?"
 
 - "Make a 60 by 40 metre chilled warehouse with eight dock doors on the south wall and back-to-back
   selective racking, and show me the bins."
@@ -590,8 +682,8 @@ Not built yet, in no particular order:
 - Makers' figures for the planning values (shelters in Europe, restraints, carton flow, shuttle and
   mobile racking, sorters' chutes and spurs), and reading the shoe sorter and pick-to-light sheets
   themselves rather than search summaries.
-- A sorter's destinations as FinnWMS bins (staging bins for sort to order or route), once FinnWMS
-  has a use for them, and induction points.
+- A sorter's induction points, and FinnWMS directing to its destinations (they're staging bins
+  in the export since this round).
 - Reversing with the tractor's steering worked out over time (a controller driving the model
   backwards), so the steering can be checked.
 - FinnWMS showing dock shelters and restraints (they're in the export since this round; FinnWMS
@@ -600,9 +692,11 @@ Not built yet, in no particular order:
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
 - From DXF: hatches, raster images and paper space layouts aren't read. Reading wall thickness
   from hatches would help with real drawings.
-- On a screen narrower than about 770 px the tools are hidden and below about 1020 px the
-  properties are too (the plan and 3D views still work); a small-screen layout with the tools and
-  properties in drawers would help on tablets.
+- The site generator: columns on a grid that misses the racking, offices and welfare, more yard
+  roads (only the goods in apron has one), mezzanines and sorters, and a brief that names the
+  building's own width and depth.
+- On touch, vertex handles and snapping tolerances are the mouse's size; bigger targets for fingers
+  would help, and drawing on a phone-sized screen is cramped.
 - Plan labels that don't fit are dropped (a small zone's name next to a bigger one, say); placing
   them better, or showing them on hover, would help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,

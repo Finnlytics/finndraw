@@ -814,7 +814,7 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
     return mainAlongX ? [a, c] : [c, a];
   };
   // With a footprint given, doors that would stretch the building past about four times as long as it is deep are
-  // left off.
+  // left off (1.6 times the usual 1.6 proportion along the face).
   const capDoors = (areaMm2: number) => {
     const limit = Math.sqrt(areaMm2 * ASPECT) * 1.6;
     const cap = new Map<BuildingFace, number>();
@@ -872,7 +872,7 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
 
   const layout = built.layout;
   const placed = built.dockDoors;
-  if (placed < b.dockDoors) unmet.push(`${b.dockDoors - placed} of the ${b.dockDoors} dock doors didn't fit on a ${b.footprintM2?.toLocaleString('en-GB')} m² footprint without making the building more than about twice as long as it is wide`);
+  if (placed < b.dockDoors) unmet.push(`${b.dockDoors - placed} of the ${b.dockDoors} dock doors didn't fit on a ${b.footprintM2?.toLocaleString('en-GB')} m² footprint without making the building more than about four times as long as it is deep`);
   if (target && built.positions < target) unmet.push(`${target.toLocaleString('en-GB')} positions were asked for; ${built.positions.toLocaleString('en-GB')} fit`);
   if (layout.meta?.notes) unmet.push(layout.meta.notes);
   if (b.footprintM2 && plan.L * plan.W > b.footprintM2 * 1e6 * 1.1) {

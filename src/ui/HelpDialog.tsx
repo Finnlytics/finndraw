@@ -46,13 +46,21 @@ const GROUPS: { title: string; keys: [string, string][] }[] = [
   {
     title: 'View and files',
     keys: [
-      ['F, Shift+F', 'Frame everything, or the selection'],
+      ['F, Shift+F, Frame', 'Frame everything, or the selection; the Frame button over each view frames the selection, or everything with nothing selected'],
       ['L', 'Show or hide loads in the 3D view'],
       ['Scroll, pinch, right or middle drag', 'Pan and zoom the plan'],
       ['Drag in 3D', 'Orbit; Shift or right drag pans; drag a selected element to move it'],
       ['Ctrl or Cmd+Z, Shift+Z', 'Undo, redo'],
       ['Ctrl or Cmd+S, Shift+S, O', 'Save, save as, open'],
       ['?', 'This list'],
+    ],
+  },
+  {
+    title: 'Touch',
+    keys: [
+      ['Tap, one finger', 'Select, draw and move as with the mouse; on empty floor with Select, pans the plan; in 3D, orbits'],
+      ['Two fingers', 'Pinch to zoom and move to pan, in the plan and in 3D'],
+      ['Header buttons', 'On a narrow screen, open the tools and the properties as drawers'],
     ],
   },
 ];
