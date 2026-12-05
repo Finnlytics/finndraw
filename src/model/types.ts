@@ -26,6 +26,49 @@ export interface Layout {
   addressing: Addressing;
   elements: Element[];
   meta?: LayoutMeta;
+  /** The drawing's revisions, oldest first. The title block of a printed sheet shows the latest. Added within v1. */
+  revisions?: Revision[];
+  /** Printable sheets of the plan, each with its paper, scale, title block and what it leaves out. Added within v1. */
+  sheets?: Sheet[];
+}
+
+/** One revision of the drawing, as a revision list on a drawing has it. */
+export interface Revision {
+  /** As the drawing office numbers them: A, B, C or P01, P02, say. */
+  number: string;
+  /** ISO 8601 date, YYYY-MM-DD. */
+  date: string;
+  /** Who made the change, often initials. */
+  by?: string;
+  description: string;
+}
+
+export const PAPER_SIZES = ['A4', 'A3', 'A2', 'A1', 'A0', 'ANSI_A', 'ANSI_B', 'ANSI_C', 'ANSI_D', 'ANSI_E'] as const;
+export type PaperSize = (typeof PAPER_SIZES)[number];
+
+/**
+ * A printable sheet of the plan: the paper, its scale (1:scale, or 0 to fit the largest standard scale that does),
+ * the title block's fields and the element types left off it.
+ */
+export interface Sheet {
+  id: string;
+  /** The drawing's title in the title block, e.g. "Racking layout". */
+  title: string;
+  paper: PaperSize;
+  orientation: 'landscape' | 'portrait';
+  /** The scale's denominator: 100 for 1:100. 0 fits the plan to the sheet at a standard scale. */
+  scale: number;
+  /** Colour, or black and white. */
+  colour: boolean;
+  /** The drawing number in the title block. */
+  drawingNumber?: string;
+  drawnBy?: string;
+  /** Element types not drawn on this sheet (racking only, yard only). */
+  hiddenTypes?: ElementType[];
+  /** The plan point at the middle of the drawing area. Default the middle of what's drawn. */
+  center?: Point;
+  /** Show the legend. Default true. */
+  legend?: boolean;
 }
 
 export interface LayoutMeta {
@@ -97,7 +140,8 @@ export type Element =
   | Underlay
   | CadUnderlay
   | Kerb
-  | SweptPath;
+  | SweptPath
+  | Dimension;
 
 export type ElementType = Element['type'];
 
@@ -425,6 +469,28 @@ export interface RackingRun extends Base {
   binOverrides?: BinOverride[];
   /** Lights on the pick face (or put face), one for each position on the levels that have them. */
   pickToLight?: PickToLight;
+  /** What's fitted to the run besides frames and beams, for the bill of materials. Each has a default; see rackAccessories. */
+  accessories?: RackAccessories;
+}
+
+export const DECKING_TYPES = ['none', 'mesh', 'timber', 'steel'] as const;
+export type DeckingType = (typeof DECKING_TYPES)[number];
+
+/**
+ * Parts fitted to a racking run besides its frames and beams, for the bill of materials. Leave a field out for its
+ * default (rackAccessories in bom.ts says what that is for each racking type).
+ */
+export interface RackAccessories {
+  /** Decking panels on the beam levels, one for each position. Default none. */
+  decking?: DeckingType;
+  /** Two pallet supports (cross bars) on each position of each beam level. Default when the pallet doesn't reach from beam to beam. */
+  palletSupports?: boolean;
+  /** Row spacers joining the two rows of a back-to-back run. Default on for back-to-back runs. */
+  rowSpacers?: boolean;
+  /** A barrier at each end of the run that's open to the floor. Default on for racking worked by trucks. */
+  endProtection?: boolean;
+  /** A guard on each upright along a face worked by trucks. Default on for racking worked by trucks, except very narrow aisle racking, which has guide rails. */
+  uprightGuards?: boolean;
 }
 
 export const PICK_LIGHT_TYPES = ['pick_to_light', 'put_to_light'] as const;
@@ -893,4 +959,29 @@ export interface SweptPath extends Base {
 export interface SweptLeg {
   direction: 'forward' | 'reverse';
   points: Point[];
+}
+
+export const DIMENSION_TYPES = ['aligned', 'linear', 'running'] as const;
+export type DimensionType = (typeof DIMENSION_TYPES)[number];
+
+/**
+ * A dimension on the plan, for drawings handed to contractors and suppliers. It measures between `points` along one
+ * direction: `aligned` along the line from the first point to the last, `linear` along plan x or y (`axis`), and
+ * `running` from the first point to each of the others, as running (ordinate) dimensions do. Aligned and linear
+ * dimensions with more than two points are a chain, one figure between each pair. The dimension line stands
+ * `offsetMm` from the first point, square to the direction it measures along, to the left looking along it (negative
+ * to the right). The points are plan points; moving what was measured doesn't move them. Drawing only: the checks,
+ * the 3D view and FinnWMS leave dimensions out.
+ */
+export interface Dimension extends Base {
+  type: 'dimension';
+  dimensionType: DimensionType;
+  points: Point[];
+  offsetMm: number;
+  /** For linear dimensions: x measures across the plan (east), y up it (north). */
+  axis?: 'x' | 'y';
+  /** Shown in place of the measured figure, for a single dimension. */
+  text?: string;
+  /** The element the dimension was made for, when made automatically. */
+  forId?: string;
 }

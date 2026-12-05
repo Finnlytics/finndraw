@@ -1,0 +1,226 @@
+/**
+ * Dimensions on the plan: where a dimension's line, extension lines and figures go, and dimensions made automatically
+ * for a racking run, an aisle or a building. No UI code: the plan and a printed sheet draw from dimensionGeometry, at
+ * their own text and tick sizes.
+ */
+import { buildingEdge, doorPlace, findElement, ofType } from './geometry';
+import type { ElementInput } from './ops';
+import { rackRows, runFootprint, runLength } from './racking';
+import type { Dimension, Layout, Point } from './types';
+import { type Units, formatLength } from './units';
+import { add, bounds, dist, dot, edges, lineCrossing, norm, perp, scale, sub, toWorld } from './vec2';
+
+/** One figure of a dimension: from a to b on the dimension line, with its value and where its text sits. */
+export interface DimensionSegment {
+  a: Point;
+  b: Point;
+  valueMm: number;
+  /** The middle of the segment, or for a running dimension the end it measures to. */
+  at: Point;
+}
+
+export interface DimensionGeometry {
+  /** Along the dimension, a unit vector. */
+  dir: Point;
+  /** Square to it, to the left: the side a positive offset puts the line on. */
+  normal: Point;
+  /** Each measured point, and its foot on the dimension line. */
+  points: Point[];
+  feet: Point[];
+  /** The whole dimension line. */
+  line: [Point, Point];
+  segments: DimensionSegment[];
+  /** The figures' angle on the plan, degrees anticlockwise, turned so they read from below or the right. */
+  textDeg: number;
+}
+
+/** The direction a dimension measures along. */
+export function dimensionDirection(d: Pick<Dimension, 'dimensionType' | 'points' | 'axis'>): Point {
+  const first = d.points[0], last = d.points[d.points.length - 1];
+  const span = first && last ? sub(last, first) : [1, 0] as Point;
+  const axis = d.axis ?? (d.dimensionType === 'linear' ? (Math.abs(span[0]) >= Math.abs(span[1]) ? 'x' : 'y') : undefined);
+  if (axis === 'x') return [1, 0];
+  if (axis === 'y') return [0, 1];
+  const l = Math.hypot(span[0], span[1]);
+  return l > 1e-6 ? [span[0] / l, span[1] / l] : [1, 0];
+}
+
+/** Where a dimension's parts go on the plan, or null when it has fewer than two points. */
+export function dimensionGeometry(d: Pick<Dimension, 'dimensionType' | 'points' | 'axis' | 'offsetMm'>): DimensionGeometry | null {
+  if (d.points.length < 2) return null;
+  const dir = dimensionDirection(d);
+  const normal = perp(dir);
+  const first = d.points[0];
+  const origin = add(first, scale(normal, d.offsetMm));
+  const ts = d.points.map((p) => dot(sub(p, first), dir));
+  const feet = ts.map((t) => add(origin, scale(dir, t)));
+  const lo = Math.min(...ts), hi = Math.max(...ts);
+  const segments: DimensionSegment[] = [];
+  if (d.dimensionType === 'running') {
+    for (let i = 1; i < feet.length; i++) segments.push({ a: feet[0], b: feet[i], valueMm: Math.abs(ts[i] - ts[0]), at: feet[i] });
+  } else {
+    for (let i = 1; i < feet.length; i++) {
+      segments.push({ a: feet[i - 1], b: feet[i], valueMm: Math.abs(ts[i] - ts[i - 1]), at: scale(add(feet[i - 1], feet[i]), 0.5) });
+    }
+  }
+  let textDeg = (Math.atan2(dir[1], dir[0]) * 180) / Math.PI;
+  if (textDeg > 90.5) textDeg -= 180;
+  if (textDeg <= -89.5) textDeg += 180;
+  return { dir, normal, points: d.points, feet, line: [add(origin, scale(dir, lo)), add(origin, scale(dir, hi))], segments, textDeg };
+}
+
+/**
+ * Each extension line: from a gap off the measured point to a little past the dimension line. Both in plan
+ * millimetres, so the caller turns its screen or paper sizes into them.
+ */
+export function extensionLines(g: DimensionGeometry, gapMm: number, pastMm: number): [Point, Point][] {
+  return g.points.map((p, i) => {
+    const foot = g.feet[i];
+    const v = sub(foot, p);
+    const l = Math.hypot(v[0], v[1]);
+    if (l < 1e-6) return [foot, foot] as [Point, Point];
+    const u = scale(v, 1 / l);
+    return [l > gapMm ? add(p, scale(u, gapMm)) : foot, add(foot, scale(u, pastMm))] as [Point, Point];
+  });
+}
+
+/** A dimension's figure as drawings show it: whole millimetres with no unit in metric, feet and inches in imperial. */
+export function dimensionText(mm: number, units: Units): string {
+  if (units === 'metric') return String(Math.round(mm));
+  return formatLength(mm, 'imperial').replace(/^~ /, '');
+}
+
+/** What a dimension measures, for the properties and the MCP server: each figure in millimetres. */
+export function dimensionValues(d: Dimension): number[] {
+  return dimensionGeometry(d)?.segments.map((s) => s.valueMm) ?? [];
+}
+
+// --- Automatic dimensions --------------------------------------------------------
+
+/** How far automatic dimensions stand off what they measure, and between one line of them and the next. */
+export const AUTO_OFFSET_MM = 1500;
+export const AUTO_STEP_MM = 1500;
+
+/** The most bays a racking run's automatic dimensions chain bay by bay; longer runs get the overall length only. */
+export const AUTO_MAX_BAYS = 30;
+
+type DimInput = ElementInput & { type: 'dimension'; dimensionType: Dimension['dimensionType']; points: Point[]; offsetMm: number };
+
+const dim = (forId: string, name: string, dimensionType: Dimension['dimensionType'], points: Point[], offsetMm: number, axis?: 'x' | 'y'): DimInput =>
+  ({ type: 'dimension', name, dimensionType, points, offsetMm, ...(axis ? { axis } : {}), forId });
+
+/**
+ * Dimensions for a racking run: its bays chained along the front (the overall length only past AUTO_MAX_BAYS bays),
+ * the overall length beyond that, and its depth across the left end (each row and the flue for back-to-back), all
+ * on the aisle side and the left.
+ */
+export function runDimensions(layout: Layout, id: string): DimInput[] {
+  const run = findElement(layout, id, 'racking_run');
+  if (!run) return [];
+  const L = runLength(run);
+  const w = (x: number, y: number) => toWorld(run.position, run.rotationDeg, [x, y]);
+  const out: DimInput[] = [];
+  // Along the front, which faces local -y: the right of the direction of the run, so negative offsets.
+  let off = -AUTO_OFFSET_MM;
+  if (run.bays > 1 && run.bays <= AUTO_MAX_BAYS) {
+    out.push(dim(run.id, `${run.name ?? 'Run'} bays`, 'aligned', Array.from({ length: run.bays + 1 }, (_, b) => w(b * run.bayWidthMm, 0)), off));
+    off -= AUTO_STEP_MM;
+  }
+  out.push(dim(run.id, `${run.name ?? 'Run'} length`, 'aligned', [w(0, 0), w(L, 0)], off));
+  // Across the left end, from the front to the back: the left of that line is outside the run.
+  const ys = [0, ...rackRows(run).flatMap((r) => [r.y0, r.y1])].filter((y, i, a) => a.indexOf(y) === i).sort((a, b) => a - b);
+  out.push(dim(run.id, `${run.name ?? 'Run'} depth`, 'aligned', ys.map((y) => w(0, y)), AUTO_OFFSET_MM));
+  return out;
+}
+
+/**
+ * Dimensions for an aisle: its clear width across the middle, between the racking faces either side when there's
+ * racking within half its width again of its edges, otherwise its own edges, and its length along its centreline.
+ */
+export function aisleDimensions(layout: Layout, id: string): DimInput[] {
+  const aisle = findElement(layout, id, 'aisle');
+  if (!aisle) return [];
+  const dir = norm(sub(aisle.end, aisle.start));
+  const n = perp(dir);
+  const mid = scale(add(aisle.start, aisle.end), 0.5);
+  const reach = aisle.widthMm;
+  /** The nearest racking face from the middle along a side, or the aisle's own edge. */
+  const face = (side: 1 | -1): Point => {
+    const ray = scale(n, side);
+    let best = Infinity;
+    for (const run of ofType(layout, 'racking_run')) {
+      if (run.mezzanineId) continue;
+      for (const [a, b] of edges(runFootprint(run))) {
+        const x = lineCrossing(mid, ray, a, sub(b, a));
+        if (x && x.s > 1 && x.s <= reach && x.t >= -1e-6 && x.t <= 1 + 1e-6) best = Math.min(best, x.s);
+      }
+    }
+    return add(mid, scale(ray, Number.isFinite(best) ? best : aisle.widthMm / 2));
+  };
+  const a = face(-1), b = face(1);
+  const len = dist(aisle.start, aisle.end);
+  return [
+    dim(aisle.id, `Aisle ${aisle.code} width`, 'aligned', [a, b], 0),
+    // Along the centreline; to its left by a quarter of the width, so it clears the width's figure.
+    dim(aisle.id, `Aisle ${aisle.code} length`, 'aligned', [aisle.start, aisle.end], len > 0 ? aisle.widthMm / 4 : 0),
+  ];
+}
+
+/**
+ * Dimensions for a building: its overall width and depth below and to the left of it, each edge of an outline that
+ * isn't a plain rectangle, and the dock doors' centres along each face with two or more doors, running from the
+ * face's start, outside the building.
+ */
+export function buildingDimensions(layout: Layout, id: string): DimInput[] {
+  const bld = findElement(layout, id, 'building');
+  if (!bld || bld.outline.length < 3) return [];
+  const b = bounds(bld.outline);
+  if (!b) return [];
+  const out: DimInput[] = [];
+  const name = bld.name ?? 'Building';
+  // Door centres first, nearest the walls.
+  const doors = ofType(layout, 'door').filter((d) => d.buildingId === bld.id && d.edge !== undefined);
+  const faces = new Set<number>();
+  for (let i = 0; i < bld.outline.length; i++) {
+    const e = buildingEdge(bld, i);
+    if (!e) continue;
+    const on = doors.filter((d) => d.edge === i).map((d) => doorPlace(layout, d)?.center).filter((p): p is Point => !!p);
+    if (on.length < 2) continue;
+    on.sort((p, q) => dot(sub(p, e.a), e.dir) - dot(sub(q, e.a), e.dir));
+    // Outside is against the inward normal; the left of the edge's direction is perp(dir).
+    const outside = dot(perp(e.dir), e.inward) < 0 ? 1 : -1;
+    out.push(dim(bld.id, `${name} doors, face ${i + 1}`, 'running', [e.a, ...on], outside * AUTO_OFFSET_MM));
+    faces.add(i);
+  }
+  const rect = bld.outline.length === 4 && bld.outline.every((p) => (Math.abs(p[0] - b.min[0]) < 1 || Math.abs(p[0] - b.max[0]) < 1) && (Math.abs(p[1] - b.min[1]) < 1 || Math.abs(p[1] - b.max[1]) < 1));
+  if (!rect) {
+    for (let i = 0; i < bld.outline.length; i++) {
+      const e = buildingEdge(bld, i);
+      if (!e || e.length < 1) continue;
+      const outside = dot(perp(e.dir), e.inward) < 0 ? 1 : -1;
+      out.push(dim(bld.id, `${name} edge ${i + 1}`, 'aligned', [e.a, e.b], outside * (faces.has(i) ? AUTO_OFFSET_MM + AUTO_STEP_MM : AUTO_OFFSET_MM)));
+    }
+  }
+  // The overall sizes, beyond the rest.
+  const far = AUTO_OFFSET_MM + AUTO_STEP_MM * (rect ? 1 : 2);
+  out.push(dim(bld.id, `${name} width`, 'linear', [b.min, [b.max[0], b.min[1]]], -far, 'x'));
+  out.push(dim(bld.id, `${name} depth`, 'linear', [b.min, [b.min[0], b.max[1]]], far, 'y'));
+  return out;
+}
+
+/** The element types automatic dimensions can be made for. */
+export const AUTO_DIMENSION_TYPES = ['racking_run', 'aisle', 'building'] as const;
+
+/** Automatic dimensions for an element, or none for a type that doesn't have them. Each carries the element's id in forId. */
+export function autoDimensions(layout: Layout, id: string): DimInput[] {
+  const el = layout.elements.find((e) => e.id === id);
+  if (!el) return [];
+  if (el.type === 'racking_run') return runDimensions(layout, id);
+  if (el.type === 'aisle') return aisleDimensions(layout, id);
+  if (el.type === 'building') return buildingDimensions(layout, id);
+  return [];
+}
+
+/** Dimensions made automatically for an element, which a fresh set replaces. */
+export const dimensionsFor = (layout: Layout, id: string): Dimension[] =>
+  ofType(layout, 'dimension').filter((d) => d.forId === id);

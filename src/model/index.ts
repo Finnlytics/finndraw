@@ -26,3 +26,7 @@ export * from './yard';
 export * from './finnwms';
 export * from './generate';
 export * from './share';
+export * from './dimensions';
+export * from './bom';
+export * from './compare';
+export * from './sheet';

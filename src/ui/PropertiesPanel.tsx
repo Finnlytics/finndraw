@@ -9,7 +9,7 @@ import { startReverse } from '@/editor/tools';
 import { aisleLoad, runLoadKg } from '@/model/checks';
 import { addLoggerPosition, loggerPositions, removeLoggerPosition, setPositionHeights, setPositionPurpose, studyCeiling } from '@/model/mapping';
 import { type CheckRef, aisleNeeded, whoLoggerHeights } from '@/model/standards';
-import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/model/defaults';
+import { ELEMENT_LABELS, RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/model/defaults';
 import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType, sorterDestinations } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
@@ -26,13 +26,7 @@ import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectF
 import { StudyResults } from './StudyResults';
 import { useEditor } from './useEditor';
 
-const TYPE_LABEL: Record<Element['type'], string> = {
-  building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Column grid', door: 'Door', zone: 'Zone',
-  racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
-  marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study', mezzanine: 'Mezzanine',
-  conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', underlay: 'Picture to trace over', cad_underlay: 'Drawing to trace over',
-  kerb: 'Kerb', swept_path: 'Swept path',
-};
+const TYPE_LABEL = ELEMENT_LABELS;
 
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = (v) => v.replace(/_/g, ' ')) =>
   values.map((v) => ({ value: v, label: label(v) }));

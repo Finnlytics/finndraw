@@ -37,5 +37,7 @@ export const ID_PREFIX = {
   cad_underlay: 'cad',
   kerb: 'krb',
   swept_path: 'swp',
+  dimension: 'dim',
+  sheet: 'sht',
   logger: 'lg',
 } as const;

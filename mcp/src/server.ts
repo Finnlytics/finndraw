@@ -8,6 +8,7 @@ import {
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
+  dimensionValues, addAutoDimensions,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -234,6 +235,7 @@ export function summarise(el: Element): Record<string, unknown> {
     case 'underlay': return { ...base, fileName: el.image.fileName, position: el.position, mmPerPx: el.mmPerPx, rotationDeg: el.rotationDeg, pictureInFile: !!el.image.dataUrl };
     case 'kerb': return { ...base, points: el.points, closed: el.closed };
     case 'swept_path': return { ...base, points: el.points, vehicle: el.vehicle.id };
+    case 'dimension': return { ...base, dimensionType: el.dimensionType, points: el.points, offsetMm: el.offsetMm, valuesMm: dimensionValues(el).map((v) => Math.round(v)), ...(el.forId ? { forId: el.forId } : {}) };
     default: return { ...base, position: el.position, rotationDeg: el.rotationDeg };
   }
 }

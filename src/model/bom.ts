@@ -1,0 +1,286 @@
+/**
+ * The bill of materials: a take-off of racking and equipment from the layout, counted from the model (racking runs
+ * know their bays, levels, rows and positions), for a supplier or contractor to price. No prices. Counts follow the
+ * way FinnDraw draws each racking type in 3D (scene.ts), so what's counted is what's shown; the few planning figures
+ * (row spacers per frame line, when pallets need supports) say so in their notes.
+ */
+import { DOOR_TYPE_LABELS, RACKING_LABELS, rackingPreset } from './defaults';
+import { buildingEdge, mezzanineStairs, ofType, sorterDestinations } from './geometry';
+import { MOBILE_BASE_MM, UPRIGHT_MM, hasLanes, palletFaceMm, rackCells, rackRows, runDepth, runFootprint, runLength, throughLanes } from './racking';
+import type { Conveyor, DeckingType, Layout, Point, RackAccessories, RackingRun, RackingType } from './types';
+import { closestOnSegment, dist, pointInPolygon, toWorld } from './vec2';
+
+export const BOM_GROUPS = ['Racking', 'Shelving', 'Protection', 'Doors and docks', 'Conveyors and sortation', 'Mezzanines', 'Equipment', 'Picking'] as const;
+export type BomGroup = (typeof BOM_GROUPS)[number];
+
+/** One line of the bill of materials: an item of one specification and how many. */
+export interface BomLine {
+  group: BomGroup;
+  item: string;
+  /** Sizes and ratings, in millimetres and kilograms. */
+  spec: string;
+  quantity: number;
+  unit: 'each' | 'm' | 'm²';
+  /** The elements it was counted from. */
+  elementIds: string[];
+  /** How it was counted, where that isn't plain. */
+  note?: string;
+}
+
+export interface BillOfMaterials {
+  lines: BomLine[];
+  /** What isn't counted, so nobody takes the list for complete. */
+  notes: string[];
+}
+
+/** Racking worked by trucks, which gets end-of-aisle protection and upright guards by default. */
+const TRUCK_WORKED = (t: RackingType) => t !== 'shelving' && t !== 'carton_flow';
+
+/** Row spacers per frame line of a back-to-back run: a planning figure, one for every 3 m of height and at least two. */
+export const ROW_SPACER_PITCH_MM = 3000;
+export const rowSpacersPerFrame = (heightMm: number) => Math.max(2, Math.ceil(heightMm / ROW_SPACER_PITCH_MM));
+
+/** How far past a run's end to look for what stands there (another run, a wall) before calling the end open. */
+const END_PROBE_MM = 500;
+
+/** A run's accessories with each default filled in. */
+export function rackAccessories(run: RackingRun): Required<RackAccessories> {
+  const a = run.accessories ?? {};
+  const beams = beamRacking(run.rackingType);
+  return {
+    decking: a.decking ?? 'none',
+    palletSupports: a.palletSupports ?? (beams && run.rackingType !== 'push_back' && run.rackingType !== 'pallet_flow' && needsPalletSupports(run)),
+    rowSpacers: a.rowSpacers ?? (run.configuration === 'back_to_back' && run.rackingType !== 'shelving' && run.rackingType !== 'carton_flow'),
+    endProtection: a.endProtection ?? TRUCK_WORKED(run.rackingType),
+    uprightGuards: a.uprightGuards ?? (TRUCK_WORKED(run.rackingType) && run.rackingType !== 'very_narrow_aisle'),
+  };
+}
+
+/**
+ * A pallet needs supports (cross bars) when its depth into the rack is less than the frame's depth, so it can't sit on
+ * the front and back beams. A planning rule: check it against the racking maker's tables.
+ */
+export function needsPalletSupports(run: RackingRun): boolean {
+  const face = palletFaceMm(run);
+  if (face === null || !run.pallet) return false;
+  const into = run.pallet.lengthMm + run.pallet.widthMm - face;
+  return into < run.depthMm;
+}
+
+/** Racking whose levels are pairs of beams across the front and back of each bay. */
+const beamRacking = (t: RackingType) =>
+  t === 'selective_pallet' || t === 'very_narrow_aisle' || t === 'mobile' || t === 'push_back' || t === 'pallet_flow';
+
+/** The levels with beams, rails or decks: above the floor, or above a mobile base. */
+function raisedLevels(run: RackingRun): number {
+  const foot = run.rackingType === 'mobile' ? Math.min(MOBILE_BASE_MM, Math.max(0, run.levels[0]?.heightMm ?? MOBILE_BASE_MM)) : 0;
+  return run.levels.filter((l) => l.heightMm > foot).length;
+}
+
+const mm = (v: number) => `${Math.round(v)} mm`;
+const kg = (v: number) => `${Math.round(v).toLocaleString('en-GB')} kg`;
+
+/** The load on one level of one bay: every position on it, every pallet deep. */
+export function bayLevelLoadKg(run: RackingRun): number {
+  const per = Math.max(1, Math.floor(run.positionsPerLevel));
+  const deep = Math.max(1, run.palletsDeep ?? rackingPreset(run.rackingType).palletsDeep);
+  return per * deep * (run.loadWeightKg ?? rackingPreset(run.rackingType).maxWeightKg);
+}
+
+/** Which of a run's two ends are open to the floor, not against another run, a wall or the building's outside wall. */
+export function openEnds(layout: Layout, run: RackingRun): { left: boolean; right: boolean } {
+  const L = runLength(run), mid = runDepth(run) / 2;
+  const others = ofType(layout, 'racking_run').filter((r) => r.id !== run.id && (r.mezzanineId ?? '') === (run.mezzanineId ?? '')).map(runFootprint);
+  const walls = ofType(layout, 'wall');
+  const centre = toWorld(run.position, run.rotationDeg, [L / 2, mid]);
+  const home = ofType(layout, 'building').find((b) => pointInPolygon(centre, b.outline));
+  /** Whether anything stands at a point just past an end. */
+  const blocked = (x: number) => {
+    const p = toWorld(run.position, run.rotationDeg, [x, mid]);
+    if (others.some((f) => pointInPolygon(p, f))) return true;
+    if (walls.some((w) => closestOnSegment(p, w.start, w.end).d <= w.thicknessMm / 2 + 1)) return true;
+    if (home) {
+      if (!pointInPolygon(p, home.outline)) return true;
+      // Within the wall's thickness of the outline.
+      for (let i = 0; i < home.outline.length; i++) {
+        const e = buildingEdge(home, i);
+        if (e && closestOnSegment(p, e.a, e.b).d <= home.wallThicknessMm) return true;
+      }
+    }
+    return false;
+  };
+  // A few points out to END_PROBE_MM, so a thin wall a little way off still counts.
+  const open = (x0: number, sign: number) => ![100, 250, END_PROBE_MM].some((d) => blocked(x0 + sign * d));
+  return { left: open(0, -1), right: open(L, 1) };
+}
+
+const DECKING_LABELS: Record<Exclude<DeckingType, 'none'>, string> = { mesh: 'Mesh decking panel', timber: 'Timber decking panel', steel: 'Steel decking panel' };
+
+/** The bill of materials for a layout. */
+export function billOfMaterials(layout: Layout): BillOfMaterials {
+  const lines = new Map<string, BomLine>();
+  const add = (group: BomGroup, item: string, spec: string, quantity: number, id: string, o: { unit?: BomLine['unit']; note?: string } = {}) => {
+    if (!(quantity > 0)) return;
+    const key = `${group}|${item}|${spec}|${o.unit ?? 'each'}`;
+    const line = lines.get(key);
+    if (line) {
+      line.quantity += quantity;
+      if (!line.elementIds.includes(id)) line.elementIds.push(id);
+    } else {
+      lines.set(key, { group, item, spec, quantity, unit: o.unit ?? 'each', elementIds: [id], ...(o.note ? { note: o.note } : {}) });
+    }
+  };
+  const notes: string[] = [];
+
+  for (const run of ofType(layout, 'racking_run')) rackingLines(layout, run, add);
+
+  // Doors, levellers, shelters and restraints.
+  for (const d of ofType(layout, 'door')) {
+    add('Doors and docks', DOOR_TYPE_LABELS[d.doorType] ?? 'Door', `${mm(d.widthMm)} wide, ${mm(d.heightMm)} high`, 1, d.id);
+    if (d.leveller) {
+      const lv = d.leveller;
+      add('Doors and docks', 'Dock leveller', `${lv.levellerType.replace(/_/g, ' ')}, ${mm(lv.lengthMm)} long, ${mm(lv.widthMm)} wide${lv.capacityKg ? `, ${kg(lv.capacityKg)}` : ''}`, 1, d.id);
+    }
+    if (d.dockShelter) {
+      const s = d.dockShelter;
+      add('Doors and docks', s.shelterType === 'seal' ? 'Dock seal' : s.shelterType === 'inflatable' ? 'Inflatable dock shelter' : 'Dock shelter', `${mm(s.widthMm)} wide, ${mm(s.projectionMm)} deep`, 1, d.id);
+    } else if (d.shelter) {
+      add('Doors and docks', 'Dock shelter or seal', 'type not given', 1, d.id);
+    }
+    if (d.restraint) add('Doors and docks', 'Vehicle restraint', d.restraint.restraintType.replace(/_/g, ' '), 1, d.id);
+  }
+
+  // Conveyors by type and width, by length; spirals and sorters each.
+  for (const c of ofType(layout, 'conveyor')) conveyorLines(c, add);
+
+  // Mezzanines: each deck, its area, and its stairs.
+  for (const m of ofType(layout, 'mezzanine')) {
+    add('Mezzanines', 'Mezzanine deck', `${mm(m.widthMm)} by ${mm(m.depthMm)}, deck at ${mm(m.deckHeightMm)}${m.loadKgPerM2 ? `, ${m.loadKgPerM2} kg/m²` : ''}`, 1, m.id);
+    add('Mezzanines', 'Mezzanine floor area', m.loadKgPerM2 ? `${m.loadKgPerM2} kg/m²` : 'rating not given', Math.round((m.widthMm * m.depthMm) / 1e5) / 10, m.id, { unit: 'm²' });
+    for (const st of mezzanineStairs(m)) add('Mezzanines', 'Stair flight', `${mm(st.widthMm)} wide, ${st.steps} risers`, 1, m.id);
+  }
+
+  // Equipment by type and size.
+  for (const e of ofType(layout, 'equipment')) {
+    const size = e.shape === 'cylinder' ? `${mm(e.widthMm)} across, ${mm(e.heightMm)} high` : `${mm(e.widthMm)} by ${mm(e.depthMm)}, ${mm(e.heightMm)} high`;
+    add('Equipment', EQUIPMENT_ITEMS[e.equipmentType] ?? 'Equipment', size, 1, e.id);
+  }
+  for (const a of ofType(layout, 'area')) if (a.chargers) add('Equipment', 'Battery charger', 'in a charging area', a.chargers, a.id);
+
+  notes.push(
+    'Counted from the layout: frames, beams and parts follow each run\'s bays, levels, rows and positions. Sizes are planning figures; the racking maker sizes the real parts and checks the loads against EN 15512 or ANSI MH16.1.',
+    'Not counted: base plates and anchors, bracing, beam locks, shims, floor fixings, signage and load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
+    'Beam lengths are the clear length between frames: the bay width less one upright.',
+  );
+  const order = (l: BomLine) => BOM_GROUPS.indexOf(l.group);
+  return { lines: [...lines.values()].sort((a, b) => order(a) - order(b)), notes };
+}
+
+type Add = (group: BomGroup, item: string, spec: string, quantity: number, id: string, o?: { unit?: BomLine['unit']; note?: string }) => void;
+
+const EQUIPMENT_ITEMS: Record<string, string> = {
+  packing_bench: 'Packing bench', charger: 'Battery charger', sprinkler_tank: 'Sprinkler tank', plant: 'Plant', workstation: 'Workstation',
+  bollard: 'Bollard', barrier: 'Barrier', other: 'Equipment',
+};
+
+function rackingLines(layout: Layout, run: RackingRun, add: Add) {
+  const t = run.rackingType;
+  const rows = rackRows(run).length;
+  const frameLines = run.bays + 1;
+  const per = Math.max(1, Math.floor(run.positionsPerLevel));
+  const raised = raisedLevels(run);
+  const clear = run.bayWidthMm - UPRIGHT_MM;
+  const H = run.uprightHeightMm, D = run.depthMm;
+  const acc = rackAccessories(run);
+  const label = RACKING_LABELS[t] ?? 'Racking';
+  const id = run.id;
+
+  if (t === 'shelving') {
+    add('Shelving', 'Shelving starter bay', `${mm(H)} high, ${mm(run.bayWidthMm)} wide, ${mm(D)} deep`, rows, id, { note: 'A starter bay has two frames; each add-on bay one more.' });
+    add('Shelving', 'Shelving add-on bay', `${mm(H)} high, ${mm(run.bayWidthMm)} wide, ${mm(D)} deep`, (run.bays - 1) * rows, id);
+    add('Shelving', 'Shelf', `${mm(clear)} by ${mm(D)}`, run.bays * run.levels.length * rows, id);
+  } else if (t === 'carton_flow') {
+    add('Racking', 'Carton flow frame', `${mm(H)} high, ${mm(D)} deep`, frameLines * rows, id);
+    add('Racking', 'Carton flow bed', `${mm(clear)} wide, ${mm(D)} deep, ${per} lanes`, run.bays * raised * rows, id);
+  } else if (t === 'cantilever') {
+    add('Racking', 'Cantilever column', `${mm(H)} high`, frameLines * rows, id);
+    add('Racking', 'Cantilever arm', `${mm(D)} long, ${kg(bayLevelLoadKg(run) / 2)} an arm`, frameLines * run.levels.length * rows, id, { note: 'One arm on each column at each level; each arm takes half a bay\'s level.' });
+    add('Racking', 'Cantilever bracing set', `${mm(run.bayWidthMm)} centres`, run.bays * rows, id);
+  } else if (hasLanes(run)) {
+    // As drawn in 3D: uprights at each lane line, at the front and back and about every 2.5 m between.
+    const posts = Math.max(1, Math.ceil(D / 2500)) + 1;
+    add('Racking', `Upright for ${label.toLowerCase()}`, `${mm(H)} high`, frameLines * posts * rows, id, { note: 'One at the front and back of each lane line and about every 2.5 m between.' });
+    add('Racking', 'Pallet rail', `${mm(D)} long, ${kg((run.loadWeightKg ?? rackingPreset(t).maxWeightKg) * (run.palletsDeep ?? rackingPreset(t).palletsDeep) / 2)} a rail`, 2 * per * run.bays * raised * rows, id, { note: 'A rail each side of every lane on every level above the floor.' });
+    add('Racking', 'Top tie beam', `${mm(clear)} long`, 2 * run.bays * rows, id, { note: 'Front and back of every bay.' });
+    if (t === 'drive_in') add('Racking', 'Back beam', `${mm(clear)} long`, run.bays * raised * rows, id, { note: 'Closes the back of each lane on each level above the floor.' });
+  } else if (beamRacking(t)) {
+    add('Racking', 'Upright frame', `${mm(H)} high, ${mm(D)} deep`, frameLines * rows, id);
+    add('Racking', 'Beam pair', `${mm(clear)} clear, for ${kg(bayLevelLoadKg(run))} a level`, run.bays * raised * rows, id);
+    if (t === 'mobile') add('Racking', 'Mobile base', `${mm(runLength(run))} long, ${mm(runDepth(run))} wide`, 1, id);
+    if (t === 'push_back') {
+      const deep = run.palletsDeep ?? rackingPreset(t).palletsDeep;
+      add('Racking', 'Push-back cart set', `${deep - 1} carts, ${mm(D)} deep lane`, per * run.bays * run.levels.length * rows, id, { note: 'One set for each lane on each level: a cart for each pallet but the last.' });
+    }
+    if (t === 'pallet_flow') add('Racking', 'Pallet flow roller lane', `${mm(D)} long`, per * run.bays * run.levels.length * rows, id, { note: 'One for each lane on each level.' });
+    if (t === 'very_narrow_aisle') {
+      const faces = rows;
+      add('Protection', 'Guide rail', 'along a very narrow aisle face', Math.round((runLength(run) * faces) / 100) / 10, id, { unit: 'm', note: 'Along each face worked from a very narrow aisle.' });
+    }
+    if (acc.decking !== 'none') add('Racking', DECKING_LABELS[acc.decking], `${mm(clear / per)} wide, for a ${mm(D)} deep frame`, per * run.bays * raised * rows, id, { note: 'One panel for each position on each beam level.' });
+    if (acc.palletSupports) add('Racking', 'Pallet support', `${mm(D)} deep frame`, 2 * per * run.bays * raised * rows, id, { note: 'Two on each position of each beam level.' });
+  }
+
+  // Protection.
+  if (acc.rowSpacers && run.configuration === 'back_to_back') {
+    const flue = runDepth(run) - 2 * D;
+    add('Protection', 'Row spacer', `${mm(flue)} long`, frameLines * rowSpacersPerFrame(H), id, { note: `Planning figure: one for every ${ROW_SPACER_PITCH_MM / 1000} m of frame height, at least two, on each frame line.` });
+  }
+  if (acc.endProtection) {
+    const ends = openEnds(layout, run);
+    add('Protection', 'End-of-aisle barrier', `${mm(runDepth(run))} long`, (ends.left ? 1 : 0) + (ends.right ? 1 : 0), id, { note: 'At each end of a run open to the floor, not against another run or a wall.' });
+  }
+  if (acc.uprightGuards) {
+    // Each face worked by trucks: the front of each row, and the back of a drive-through lane.
+    const faces = rows + (throughLanes(run) && rows === 1 ? 1 : 0);
+    add('Protection', 'Upright guard', 'on an upright at an aisle', frameLines * faces, id, { note: 'One on each upright along a face worked by trucks.' });
+  }
+
+  // Pick-to-light modules, one for each lit position.
+  if (run.pickToLight) {
+    const lit = new Set(run.pickToLight.levels ?? run.levels.map((_, i) => i + 1));
+    const n = rackCells(run).filter((c) => lit.has(c.level)).length;
+    add('Picking', run.pickToLight.lightType === 'put_to_light' ? 'Put-to-light module' : 'Pick-to-light module', run.pickToLight.display === 'none' ? 'light and button' : `light, button and ${run.pickToLight.display} display`, n, id);
+  }
+}
+
+function conveyorLines(c: Conveyor, add: Add) {
+  if (c.conveyorType === 'spiral') {
+    add('Conveyors and sortation', 'Spiral conveyor', `${mm(c.diameterMm ?? 2000)} across, ${mm(c.heightMm)} to ${mm(c.endHeightMm ?? c.heightMm)}`, 1, c.id);
+    return;
+  }
+  let length = 0;
+  for (let i = 1; i < c.points.length; i++) length += dist(c.points[i - 1] as Point, c.points[i] as Point);
+  const m = Math.round(length / 100) / 10;
+  if (c.sorter) {
+    const s = c.sorter;
+    const fitted = sorterDestinations(c).length;
+    add('Conveyors and sortation', `${s.sorterType.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase())} sorter`, `${mm(c.widthMm)} wide, ${m} m long, ${fitted} destinations`, 1, c.id);
+    add('Conveyors and sortation', 'Sort chute or spur', `${mm(s.chuteLengthMm)} long, ${mm(s.chuteWidthMm)} wide`, fitted, c.id);
+    return;
+  }
+  add('Conveyors and sortation', c.conveyorType === 'belt' ? 'Belt conveyor' : 'Roller conveyor', `${mm(c.widthMm)} wide`, m, c.id, { unit: 'm' });
+}
+
+/** Fields that need quoting in CSV: commas, quotes, line breaks. */
+const csvField = (v: string | number) => {
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** The bill of materials as CSV, one line per item, with the names of the elements each came from. */
+export function bomCsv(layout: Layout, bom = billOfMaterials(layout)): string {
+  const name = (id: string) => layout.elements.find((e) => e.id === id)?.name ?? id;
+  const rows: (string | number)[][] = [['Group', 'Item', 'Specification', 'Quantity', 'Unit', 'From', 'Note']];
+  for (const l of bom.lines) rows.push([l.group, l.item, l.spec, l.quantity, l.unit, l.elementIds.map(name).join('; '), l.note ?? '']);
+  return rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
+}

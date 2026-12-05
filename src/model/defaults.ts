@@ -1,4 +1,4 @@
-import type { BinRules, BinType, RackingType, TemperatureRange, TemperatureZone, WmsZoneType, Zone, ZoneType } from './types';
+import type { BinRules, BinType, DoorType, ElementType, RackingType, TemperatureRange, TemperatureZone, WmsZoneType, Zone, ZoneType } from './types';
 
 /** What a zone type means for FinnWMS when the zone doesn't say otherwise. */
 export interface ZoneSettings {
@@ -94,6 +94,20 @@ export function zoneSettings(zone: Zone): ZoneSettings {
     hazmatCertified: zone.hazmatCertified ?? d.hazmatCertified,
   };
 }
+
+/** What each element type is called, for the properties, a sheet's legend and lists of changes. */
+export const ELEMENT_LABELS: Record<ElementType, string> = {
+  building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Column grid', door: 'Door', zone: 'Zone',
+  racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
+  marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study', mezzanine: 'Mezzanine',
+  conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', underlay: 'Picture to trace over', cad_underlay: 'Drawing to trace over',
+  kerb: 'Kerb', swept_path: 'Swept path', dimension: 'Dimension',
+};
+
+export const DOOR_TYPE_LABELS: Record<DoorType, string> = {
+  dock: 'Dock door', roller_shutter: 'Roller shutter door', personnel: 'Personnel door', high_speed: 'High speed door',
+  strip_curtain: 'Strip curtain', cold_room: 'Cold room door',
+};
 
 export const RACKING_LABELS: Record<RackingType, string> = {
   selective_pallet: 'Selective pallet racking',

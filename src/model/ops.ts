@@ -4,6 +4,7 @@
  */
 import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, pickLightFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from './components';
 import { rackingPreset } from './defaults';
+import { autoDimensions } from './dimensions';
 import { clampDoorOffset, doorEdge, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
 import {
@@ -96,6 +97,7 @@ function typeDefaults(type: ElementType, input: ElementInput): Record<string, un
     case 'kerb': return { points: [], widthMm: 150, heightMm: 125 };
     case 'swept_path': return { points: [] };
     case 'cad_underlay': return { name: 'Drawing', rotationDeg: 0, mmPerUnit: 1, opacity: 0.7, layers: [], paths: [] };
+    case 'dimension': return { dimensionType: 'aligned', points: [], offsetMm: 1000 };
   }
 }
 
@@ -125,7 +127,7 @@ function nextName(layout: Layout, type: ElementType, base: string): string {
 const BASE_NAMES: Partial<Record<ElementType, string>> = {
   building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Columns', racking_run: 'Run', gate: 'Gate',
   parking: 'Parking', trailer_bays: 'Trailer bays', marshalling_lanes: 'Marshalling', road: 'Road',
-  mezzanine: 'Mezzanine', conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', kerb: 'Kerb', swept_path: 'Swept path',
+  mezzanine: 'Mezzanine', conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', kerb: 'Kerb', swept_path: 'Swept path', dimension: 'Dimension',
 };
 
 /**
@@ -225,6 +227,8 @@ export function removeElement(layout: Layout, id: string): string[] {
   const gone = new Set([id]);
   if (el.type === 'building') for (const d of ofType(layout, 'door')) if (d.buildingId === id) gone.add(d.id);
   if (el.type === 'wall') for (const d of ofType(layout, 'door')) if (d.wallId === id) gone.add(d.id);
+  // Dimensions made for what's going go with it.
+  for (const d of ofType(layout, 'dimension')) if (d.forId && gone.has(d.forId)) gone.add(d.id);
   layout.elements = layout.elements.filter((e) => !gone.has(e.id));
   for (const e of layout.elements) {
     const r = e as unknown as Record<string, unknown>;
@@ -252,6 +256,17 @@ export function duplicateElement(layout: Layout, id: string): Element {
 
 export function touch(layout: Layout) {
   layout.meta = { ...layout.meta, updatedAt: new Date().toISOString() };
+}
+
+/**
+ * Replace an element's automatic dimensions with a fresh set (see autoDimensions) and return them. Dimensions drawn by
+ * hand are left alone.
+ */
+export function addAutoDimensions(layout: Layout, id: string): Element[] {
+  const fresh = autoDimensions(layout, id);
+  if (!fresh.length) return [];
+  layout.elements = layout.elements.filter((e) => !(e.type === 'dimension' && e.forId === id));
+  return fresh.map((d) => addElement(layout, d));
 }
 
 /** Racking runs, for code that wants them typed. */

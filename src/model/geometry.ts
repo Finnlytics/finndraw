@@ -1,6 +1,7 @@
 import { runFootprint } from './racking';
 import { underlayCorners } from './underlay';
 import { cadCorners } from './cad';
+import { dimensionGeometry } from './dimensions';
 import { sweptLegs } from './swept';
 import type { Building, Column, ColumnGrid, Door, Element, Layout, Point, RackingRun, Side, Wall } from './types';
 import {
@@ -152,6 +153,10 @@ export function outlines(layout: Layout, el: Element): Point[][] {
       return [rectCorners(el.position, el.rotationDeg, 0, 0, el.count * el.bayWidthMm, el.bayDepthMm)];
     case 'marshalling_lanes':
       return [rectCorners(el.position, el.rotationDeg, 0, 0, el.count * el.laneWidthMm, el.laneLengthMm)];
+    case 'dimension': {
+      const g = dimensionGeometry(el);
+      return g ? stripQuads(g.line, 400) : [];
+    }
   }
 }
 
@@ -186,6 +191,7 @@ export function cornerPoints(layout: Layout, el: Element): Point[] {
     case 'mapping_study': return uniquePoints(el.loggers.map((l) => l.position));
     case 'underlay': return [];
     case 'cad_underlay': return [];
+    case 'dimension': return [];
     case 'conveyor': return el.points;
     case 'equipment': return [el.position, ...outlines(layout, el).flat()];
     case 'column': return [el.position];
@@ -210,6 +216,7 @@ export function snapSegments(layout: Layout, el: Element): [Point, Point][] {
     case 'mapping_study': return [];
     case 'underlay': return [];
     case 'cad_underlay': return [];
+    case 'dimension': return [];
     case 'conveyor': return el.conveyorType === 'spiral' ? [] : el.points.slice(1).map((p, i) => [el.points[i], p] as [Point, Point]);
     default: return outlines(layout, el).flatMap((poly) => edges(poly));
   }
@@ -234,6 +241,7 @@ export function translateElement(layout: Layout, el: Element, d: Point): void {
     case 'mapping_study': el.loggers = el.loggers.map((l) => ({ ...l, position: mv(l.position) })); break;
     case 'area': el.polygon = el.polygon.map(mv); break;
     case 'conveyor': el.points = el.points.map(mv); break;
+    case 'dimension': el.points = el.points.map(mv); break;
     case 'wall':
     case 'aisle': el.start = mv(el.start); el.end = mv(el.end); break;
     case 'column_grid': el.origin = mv(el.origin); break;
