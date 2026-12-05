@@ -7,6 +7,7 @@
  */
 import { type ComponentLibrary } from '@/model/components';
 import { deriveWms } from '@/model/derive';
+import { layoutText, layoutWithoutExtras } from '@/model/serialise';
 import { cornerPoints, elementPoints, findElement, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
@@ -662,8 +663,8 @@ export class Editor {
 
   // --- files ---------------------------------------------------------------
 
-  private text() {
-    return `${JSON.stringify({ $schema: 'https://raw.githubusercontent.com/Finnlytics/finndraw/main/schema/layout.v1.schema.json', ...this.layout }, null, 2)}\n`;
+  private text(layout: Layout = this.layout) {
+    return layoutText(layout, 'https://raw.githubusercontent.com/Finnlytics/finndraw/main/schema/layout.v1.schema.json');
   }
 
   /** Replace the layout with one from a file or the sample. Returns false and says why if it isn't a layout. */
@@ -768,6 +769,13 @@ export class Editor {
 
   exportLayout() {
     download(this.fileName.endsWith('.json') ? this.fileName : `${this.fileName}.json`, this.text());
+  }
+
+  /** The layout without pictures and mapping readings, small enough for FinnWMS to keep beside the export. */
+  exportLayoutForWms() {
+    const base = this.fileName.replace(/(\.finndraw)?\.json$/, '');
+    download(`${base}.for-finnwms.finndraw.json`, this.text(layoutWithoutExtras(this.layout)));
+    this.flash('Downloaded the layout without pictures or mapping readings');
   }
 
   exportWms() {

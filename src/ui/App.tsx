@@ -76,6 +76,7 @@ export function App() {
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => ed.exportLayout()}><FileBraces />Download the layout JSON</DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.exportWms()}><Download />Export for FinnWMS (zones, aisles, bins)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.exportLayoutForWms()}><FileBraces />Layout for FinnWMS (no pictures or readings)</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

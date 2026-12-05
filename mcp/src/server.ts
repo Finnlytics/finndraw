@@ -5,7 +5,7 @@ import { z } from 'zod';
 import {
   type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
   ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput, removeElement,
-  updateElement, validateSchema,
+  layoutText, updateElement, validateSchema,
 } from '../../src/model';
 import { loadLibrary } from './library';
 
@@ -68,7 +68,7 @@ class Files {
     if (problems.length) throw new Error(`Not saved, the layout would break the schema:\n${problems.map((i) => `- ${i.message}`).join('\n')}`);
     mkdirSync(dirname(file), { recursive: true });
     const tmp = `${file}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify(layout, null, 2)}\n`);
+    writeFileSync(tmp, layoutText(layout));
     renameSync(tmp, file);
   }
 }

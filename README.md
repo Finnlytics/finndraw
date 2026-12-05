@@ -168,7 +168,9 @@ readings' own.
 
 The readings are kept on the study in the layout file (`results`: a start time, then each logger's
 readings as seconds after it and °C), so a week of readings every five minutes from 70 loggers adds
-about 2 MB. Nothing leaves the browser.
+about 2 MB. Nothing leaves the browser. Lists of numbers are written on one line, so readings don't
+take a line each. FinnWMS keeps the layout beside the export (up to 5 MB), so File, then "Layout for
+FinnWMS", downloads it without pictures or readings.
 
 ## The layout format
 
