@@ -2,7 +2,7 @@
  * Operations on a layout, shared by the editor and the MCP server. Each one changes the layout in
  * place and returns what it made. None of them knows about React or three.js.
  */
-import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, truckFrom, vehicleFrom } from './components';
+import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from './components';
 import { RACKING_PRESETS } from './defaults';
 import { clampDoorOffset, doorEdge, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
@@ -153,13 +153,23 @@ export function buildElement(layout: Layout, input: ElementInput, library: Compo
     const vc = findComponent(library, (input.vehicleComponentId as string | undefined) ?? 'vehicle.artic-16.5m.eu');
     if (vc) fromComp.vehicle = vehicleFrom(vc);
   }
+  // A door can name its shelter and restraint by component, from the library or the caller.
+  for (const [key, field, from] of [['shelterComponentId', 'dockShelter', shelterFrom], ['restraintComponentId', 'restraint', restraintFrom]] as const) {
+    const cid = (input[key] ?? fromComp[key]) as string | undefined;
+    if (typeof cid === 'string') {
+      const c = findComponent(library, cid);
+      if (c) fromComp[field] = from(c);
+      if (c && field === 'dockShelter') fromComp.shelter = true;
+    }
+    delete fromComp[key];
+  }
   if (typeof fromComp.levellerComponentId === 'string') {
     const lc = findComponent(library, fromComp.levellerComponentId);
     if (lc) fromComp.leveller = levellerFrom(lc);
     delete fromComp.levellerComponentId;
   }
   const typed = { ...input, ...fromComp, ...stripUndefined(input) } as ElementInput;
-  const { truckComponentId: _t, vehicleComponentId: _v, ...given } = stripUndefined(input);
+  const { truckComponentId: _t, vehicleComponentId: _v, shelterComponentId: _s, restraintComponentId: _r, ...given } = stripUndefined(input);
   const el = {
     ...typeDefaults(input.type, typed),
     ...fromComp,

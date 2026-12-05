@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "restraint.wheel.eu",
+  "family": "restraint",
+  "name": "Wheel-based vehicle restraint",
+  "description": "A restraint that holds a trailer by a rear wheel, set in the yard in front of the door, for trailers whose rear guard a hook can't hold. Takes up yard in front of the door; its size depends on the maker.",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "defaults": {
+    "restraintType": "wheel_restraint"
+  },
+  "sources": [
+    {
+      "title": "No figures found; check the maker's drawings (Stertil, Hörmann, Crawford)",
+      "confirmed": false
+    }
+  ]
+}

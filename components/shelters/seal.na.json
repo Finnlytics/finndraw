@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "shelter.seal.na",
+  "family": "shelter",
+  "name": "Dock seal, 10 in deep",
+  "description": "Compression seal: foam pads on the jambs and head that the trailer presses against. 10 in from the wall (a 4 in bumper and a 6 in pad); pads also come 12, 14, 16 and 20 in deep. The width is a planning value for a 9 ft door.",
+  "regions": [
+    "na"
+  ],
+  "defaults": {
+    "shelterType": "seal",
+    "projectionMm": 254,
+    "widthMm": 3250
+  },
+  "clearances": [
+    {
+      "name": "projection from the wall",
+      "valueMm": 254,
+      "source": "MHI LODEM, Dock Seals and Shelters 101: 10 in with a 4 in bumper and a 6 in pad, read in a search summary; McMaster-Carr lists 10, 12, 14, 16 and 20 in",
+      "confirmed": false
+    },
+    {
+      "name": "overall width",
+      "valueMm": 3250,
+      "source": "Planning value: a 9 ft opening and a pad about 10 in wide each side",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "MHI LODEM, Dock Seals and Shelters 101",
+      "url": "https://og.mhi.org/downloads/industrygroups/lodem/dock_seals_and_shelters_101.pdf",
+      "confirmed": false
+    },
+    {
+      "title": "McMaster-Carr, dock door shelters and seals",
+      "url": "https://www.mcmaster.com/products/dock-door-shelters",
+      "confirmed": false
+    }
+  ]
+}

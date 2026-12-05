@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "restraint.wheel-chock.global",
+  "family": "restraint",
+  "name": "Wheel chocks",
+  "description": "Chocks placed by hand at a trailer's wheels, often with a sensor or a lock-out. About 150 to 250 mm tall.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "restraintType": "wheel_chock"
+  },
+  "clearances": [
+    {
+      "name": "chock height",
+      "valueMm": 200,
+      "source": "About 150 to 250 mm, from platform/finndraw/research/docks.md, not confirmed",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "platform/finndraw/research/docks.md",
+      "confirmed": false
+    }
+  ]
+}

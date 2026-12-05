@@ -3,7 +3,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
-  CHECKS, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
+  CHECKS, COMPONENT_FAMILIES, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
@@ -43,7 +43,10 @@ Structure
 - door: on a building edge (buildingId, edge, centre offsetMm along it from the edge's start) or in a wall element
   (wallId, offsetMm from the wall's start). doorType dock (leveller, dock height sillHeightMm about 1200, doorNumber
   D01..., opensOntoZoneId, direction), roller_shutter, personnel, high_speed, strip_curtain or cold_room. Dock doors
-  become dock_door bins in FinnWMS.
+  become dock_door bins in FinnWMS. A dock door's shelter is true when it has a shelter or seal; dockShelter says
+  which ({ shelterType shelter, seal or inflatable, projectionMm out from the wall, widthMm }) and restraint what
+  holds the vehicle ({ restraintType rotating_hook, wheel_restraint or wheel_chock }). add_door takes them as
+  shelterComponentId and restraintComponentId from the library.
 
 Storage
 - zone: a polygon with a zoneType (${ZONE_TYPES.join(', ')}). The type sets FinnWMS defaults (chilled is
@@ -69,7 +72,8 @@ Equipment and areas
 - conveyor: roller or belt along points (two or more) with widthMm, heightMm and endHeightMm for an incline, or a
   spiral at points[0] with diameterMm, rising from heightMm to endHeightMm.
 - equipment: position is its centre, widthMm by depthMm by heightMm, shape box or cylinder, equipmentType
-  packing_bench (becomes a pack_station bin, with code), charger, sprinkler_tank, plant, workstation or other.
+  packing_bench (becomes a pack_station bin, with code), charger, sprinkler_tank, plant, workstation, bollard,
+  barrier or other. Bollards and barriers are obstacles in the yard checks like any equipment.
 - area: a polygon of floor that isn't stock: areaType mhe_charging (chargers), ante_room (temperatureRangeC,
   heightMm), office, plant, welfare or other. FinnWMS doesn't get areas.
 
@@ -272,9 +276,15 @@ export function createServer(o: ServerOptions = {}): McpServer {
       sillHeightMm: z.number().min(0).optional().describe('Dock height above the yard'),
       opensOntoZoneId: z.string().optional(),
       direction: z.enum(['inbound', 'outbound', 'both']).optional(),
+      shelterComponentId: z.string().optional().describe('A dock shelter or seal: shelter.fixed.na, shelter.seal.na, shelter.seal-edge-of-dock.na, shelter.fixed.eu or shelter.inflatable.global; see list_components family shelter'),
+      restraintComponentId: z.string().optional().describe('A vehicle restraint: restraint.rotating-hook.na, restraint.wheel.eu or restraint.wheel-chock.global; see list_components family restraint'),
       name: z.string().optional(),
     },
   }, wrap(({ path, ...rest }) => {
+    for (const [k, fam] of [['shelterComponentId', 'shelter'], ['restraintComponentId', 'restraint']] as const) {
+      const id = rest[k];
+      if (id && findComponent(library, id)?.family !== fam) throw new Error(`No ${fam} component ${id}. Use list_components with family ${fam}.`);
+    }
     if (!rest.wallId && (rest.buildingId === undefined || rest.edge === undefined)) throw new Error('Give a buildingId and edge, or a wallId');
     const comp = findComponent(library, rest.componentId);
     const doorType = rest.doorType ?? (comp?.defaults.doorType as string | undefined) ?? 'dock';
@@ -772,9 +782,9 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('list_components', {
-    description: 'List library components with their defaults: racking, doors, levellers, pallets, trucks, yard, structure and walls, mezzanines, conveyors, cold room panels and doors, equipment and areas. Pass a componentId when adding elements.',
+    description: 'List library components with their defaults: racking (selective, drive-in and drive-through, push-back on carts and rollers, pallet flow, carton flow, shuttle, mobile, cantilever, shelving, VNA), doors, levellers, dock shelters and seals, vehicle restraints, pallets, trucks, vehicles, yard, structure and walls, mezzanines, conveyors, cold room panels and doors, equipment (benches, chargers, tanks, bollards, barriers) and areas. Pass a componentId when adding elements.',
     inputSchema: {
-      family: z.enum(['racking', 'door', 'leveller', 'pallet', 'yard', 'structure', 'truck', 'mezzanine', 'conveyor', 'cold_room', 'equipment', 'area', 'vehicle']).optional(),
+      family: z.enum(COMPONENT_FAMILIES).optional(),
       region: z.string().optional().describe('global, na, eu, uk...'),
     },
   }, wrap(({ family, region }) => {

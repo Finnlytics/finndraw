@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "restraint.rotating-hook.na",
+  "family": "restraint",
+  "name": "Vehicle restraint, rotating hook",
+  "description": "Mounted on the dock face below the leveller; a hook rises to hold the trailer's rear impact guard (the ICC bar) while it's loaded. No dimensions: it sits within the door's width on the dock face.",
+  "regions": [
+    "na"
+  ],
+  "defaults": {
+    "restraintType": "rotating_hook"
+  },
+  "sources": [
+    {
+      "title": "platform/finndraw/research/docks.md: a rotating hook engages the ICC bar; no dimensions found",
+      "confirmed": false
+    },
+    {
+      "title": "MHI LODEM, Dock Planning 101 (2023)",
+      "url": "https://mhi.org/downloads/industrygroups/lodem/dock_planning_101.pdf",
+      "confirmed": false
+    }
+  ]
+}

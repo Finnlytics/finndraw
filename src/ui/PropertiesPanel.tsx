@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePlus, Plus, RefreshCw, RotateCw, Ruler, Thermometer, Trash, Undo2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { findComponent, palletFrom, truckFrom, vehicleFrom } from '@/model/components';
+import { findComponent, palletFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from '@/model/components';
 import { pathLength, sweptPath } from '@/model/swept';
 import { designVehicle, dockArrival, driverSeat, reverseSide, sweptHits } from '@/model/yard';
 import { startReverse } from '@/editor/tools';
@@ -327,7 +327,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           />
           {el.doorType === 'dock' && (
             <>
-              <CheckField label="Dock shelter" value={el.shelter} fallback={false} onChange={(v) => set({ shelter: v })} />
+              <ShelterFields el={el} set={set} />
               <SelectField
                 label="Leveller"
                 value={el.leveller?.levellerType ?? 'none'}
@@ -920,6 +920,53 @@ function SweptBody({ el, set }: { el: SweptPath; set: Setter }) {
       <p className="text-[11px] text-muted-foreground">
         The middle of the steering axle follows the path, driving forwards; the rest of the vehicle follows it at low speed. Reversing, the back of the vehicle follows the dash-dot line and the trailer follows it; the tractor's line reversing is an approximation. The shaded area is where its body goes. Check important manoeuvres with swept path software.
       </p>
+    </>
+  );
+}
+
+/** A dock door's shelter or seal, and what holds the vehicle, from the library or as entered. */
+function ShelterFields({ el, set }: { el: Extract<Element, { type: 'door' }>; set: Setter }) {
+  const ed = useEditor();
+  const shelters = ed.library.filter((c) => c.family === 'shelter');
+  const restraints = ed.library.filter((c) => c.family === 'restraint');
+  const s = el.dockShelter;
+  const shelterValue = s?.componentId && shelters.some((c) => c.id === s.componentId) ? s.componentId : s ? '_own' : el.shelter ? '_yes' : 'none';
+  return (
+    <>
+      <SelectField
+        label="Shelter or seal"
+        value={shelterValue}
+        options={[
+          { value: 'none', label: 'None' },
+          ...(el.shelter && !s ? [{ value: '_yes', label: 'A shelter (not chosen)' }] : []),
+          ...shelters.map((c) => ({ value: c.id, label: c.name })),
+          ...(s && shelterValue === '_own' ? [{ value: '_own', label: 'Your own' }] : []),
+        ]}
+        onChange={(v) => {
+          if (v === 'none') set({ shelter: false, dockShelter: undefined });
+          else if (v === '_yes' || v === '_own') return;
+          else { const c = shelters.find((x) => x.id === v); if (c) set({ shelter: true, dockShelter: shelterFrom(c) }); }
+        }}
+      />
+      {s && (
+        <>
+          <LengthField label="Shelter projection" value={s.projectionMm} onChange={(v) => v && set({ dockShelter: { ...s, projectionMm: v, componentId: undefined } })} hint="How far it stands out from the wall" />
+          <LengthField label="Shelter width" value={s.widthMm} onChange={(v) => v && set({ dockShelter: { ...s, widthMm: v, componentId: undefined } })} />
+        </>
+      )}
+      <SelectField
+        label="Vehicle restraint"
+        value={el.restraint?.componentId ?? (el.restraint ? '_own' : 'none')}
+        options={[
+          { value: 'none', label: 'None' },
+          ...restraints.map((c) => ({ value: c.id, label: c.name })),
+          ...(el.restraint && !el.restraint.componentId ? [{ value: '_own', label: cap(el.restraint.restraintType.replace(/_/g, ' ')) }] : []),
+        ]}
+        onChange={(v) => {
+          if (v === 'none') set({ restraint: undefined });
+          else { const c = restraints.find((x) => x.id === v); if (c) set({ restraint: restraintFrom(c) }); }
+        }}
+      />
     </>
   );
 }

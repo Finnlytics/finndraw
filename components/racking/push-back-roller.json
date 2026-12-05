@@ -1,0 +1,56 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.push-back-roller.global",
+  "family": "racking",
+  "name": "Push-back racking on rollers",
+  "description": "Pallets on inclined rollers, five deep, last in first out. Roller push-back goes deeper than cart push-back (2 to 4 deep).",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3200,
+  "defaults": {
+    "rackingType": "push_back",
+    "bayWidthMm": 1500,
+    "depthMm": 6300,
+    "uprightHeightMm": 7000,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1900
+      },
+      {
+        "heightMm": 3800
+      },
+      {
+        "heightMm": 5700
+      }
+    ],
+    "configuration": "single",
+    "positionsPerLevel": 1,
+    "palletsDeep": 5,
+    "loadHeightMm": 1500,
+    "loadWeightKg": 1000,
+    "binRules": {
+      "singleLot": true
+    }
+  },
+  "clearances": [
+    {
+      "name": "slope of the rollers, per metre",
+      "valueMm": 31,
+      "source": "One maker's cart system: 3/8 in per foot (Mallard, via Cisco-Eagle); roller slopes not found",
+      "confirmed": false,
+      "note": "Planning only: the run is drawn level"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Mecalux, push-back pallet racking: 2 to 4 deep on carts, 4 or more on rollers",
+      "url": "https://www.mecalux.com/pallet-racks/push-back-pallet-racking",
+      "confirmed": true
+    }
+  ]
+}

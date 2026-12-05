@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "shelter.seal-edge-of-dock.na",
+  "family": "shelter",
+  "name": "Dock seal for an edge-of-dock leveller, 20 in deep",
+  "description": "A deeper seal for doors with an edge-of-dock leveller, which sits on the dock face and needs the trailer further out. 20 in from the wall.",
+  "regions": [
+    "na"
+  ],
+  "defaults": {
+    "shelterType": "seal",
+    "projectionMm": 508,
+    "widthMm": 3250
+  },
+  "clearances": [
+    {
+      "name": "projection from the wall for an edge-of-dock leveller",
+      "valueMm": 508,
+      "source": "MHI LODEM, Dock Seals and Shelters 101: edge-of-dock levellers need 20 in, read in a search summary",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "MHI LODEM, Dock Seals and Shelters 101",
+      "url": "https://og.mhi.org/downloads/industrygroups/lodem/dock_seals_and_shelters_101.pdf",
+      "confirmed": false
+    }
+  ]
+}

@@ -118,9 +118,11 @@ function doorSolids(layout: Layout, d: Door, out: Solid[]) {
     const c1 = add(c0, scale(p.edge.inward, l.lengthMm));
     out.push({ kind: 'slab', elementId: d.id, material: 'leveller', polygon: [sub(c0, half), add(c0, half), add(c1, half), sub(c1, half)], z0: -20, z1: 15 });
   }
-  if (d.shelter) {
-    const out0 = sub(p.a, scale(p.edge.dir, 300)), out1 = add(p.b, scale(p.edge.dir, 300));
-    const proj = scale(p.edge.inward, -600);
+  if (d.shelter || d.dockShelter) {
+    // The shelter's width and projection when it's known; otherwise 300 mm each side and 600 out.
+    const half = d.dockShelter ? Math.max(d.dockShelter.widthMm / 2 - 150, d.widthMm / 2) : d.widthMm / 2 + 300;
+    const out0 = sub(p.center, scale(p.edge.dir, half)), out1 = add(p.center, scale(p.edge.dir, half));
+    const proj = scale(p.edge.inward, -(d.dockShelter?.projectionMm ?? 600));
     for (const [q, w] of [[out0, 300], [out1, 300]] as [Point, number][]) {
       const s = beamBetween(d.id, 'shelter', q, add(q, proj), w, sill - 200, sill + d.heightMm + 400);
       if (s) out.push(s);

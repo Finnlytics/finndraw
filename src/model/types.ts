@@ -167,6 +167,28 @@ export type DoorType = (typeof DOOR_TYPES)[number];
 export const LEVELLER_TYPES = ['hydraulic_swing_lip', 'hydraulic_telescopic', 'mechanical', 'edge'] as const;
 export type LevellerType = (typeof LEVELLER_TYPES)[number];
 
+export const SHELTER_TYPES = ['shelter', 'seal', 'inflatable'] as const;
+export type ShelterType = (typeof SHELTER_TYPES)[number];
+
+/** A dock shelter or seal round a dock door's opening. */
+export interface DockShelter {
+  shelterType: ShelterType;
+  /** How far it stands out from the wall's outside face. */
+  projectionMm: number;
+  /** Across the door. */
+  widthMm: number;
+  componentId?: string;
+}
+
+export const RESTRAINT_TYPES = ['rotating_hook', 'wheel_restraint', 'wheel_chock'] as const;
+export type RestraintType = (typeof RESTRAINT_TYPES)[number];
+
+/** What holds a vehicle at a dock door. */
+export interface VehicleRestraint {
+  restraintType: RestraintType;
+  componentId?: string;
+}
+
 export interface Leveller {
   levellerType: LevellerType;
   lengthMm: number;
@@ -197,6 +219,10 @@ export interface Door extends Base {
   leveller?: Leveller | null;
   /** Dock shelter or seal around the opening. */
   shelter?: boolean;
+  /** What the shelter or seal is, when known: its type, projection and width. Implies shelter. */
+  dockShelter?: DockShelter;
+  /** What holds the vehicle at the door, or null for nothing. */
+  restraint?: VehicleRestraint | null;
   /** The zone the door opens onto inside the building (often a receiving, dispatch or cross dock zone). */
   opensOntoZoneId?: string;
   /** Whether goods come in, go out or both through this door. */
@@ -602,7 +628,7 @@ export interface Conveyor extends Base {
   direction?: 'forward' | 'reverse';
 }
 
-export const EQUIPMENT_TYPES = ['packing_bench', 'charger', 'sprinkler_tank', 'plant', 'workstation', 'other'] as const;
+export const EQUIPMENT_TYPES = ['packing_bench', 'charger', 'sprinkler_tank', 'plant', 'workstation', 'bollard', 'barrier', 'other'] as const;
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
 
 /**

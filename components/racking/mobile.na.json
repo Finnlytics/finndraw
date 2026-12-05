@@ -1,0 +1,60 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.mobile.na",
+  "family": "racking",
+  "name": "Mobile pallet racking (48 x 40 pallets)",
+  "description": "Selective racking on powered bases that run on rails, so only one aisle opens at a time. Draw the runs back to back with one working aisle; the bases close the rest. GMA 48 by 40 in pallets, two to a beam. The open aisle's width is a planning value.",
+  "regions": [
+    "na"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3048,
+  "defaults": {
+    "rackingType": "selective_pallet",
+    "bayWidthMm": 2843,
+    "depthMm": 1067,
+    "uprightHeightMm": 7315,
+    "levels": [
+      {
+        "heightMm": 152
+      },
+      {
+        "heightMm": 1829
+      },
+      {
+        "heightMm": 3505
+      },
+      {
+        "heightMm": 5182
+      }
+    ],
+    "configuration": "back_to_back",
+    "flueGapMm": 152,
+    "positionsPerLevel": 2,
+    "palletsDeep": 1,
+    "palletComponentId": "pallet.gma-48x40",
+    "palletOrientation": "short_side_to_aisle",
+    "loadHeightMm": 1372,
+    "loadWeightKg": 1000
+  },
+  "clearances": [
+    {
+      "name": "base height under the first level",
+      "valueMm": 152,
+      "source": "Planning value; the maker's base drawings give it",
+      "confirmed": false
+    },
+    {
+      "name": "open aisle width (10 ft)",
+      "valueMm": 3048,
+      "source": "Planning value for a reach truck",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Planning values; no maker's figures were found (platform/finndraw/research/racking.md, Mobile)",
+      "confirmed": false
+    }
+  ]
+}

@@ -69,6 +69,42 @@ export class Collector {
 
 // --- docks and doors -------------------------------------------------------------
 
+/** Dock shelters and seals: neighbours overlapping at the door centres, and seals for edge-of-dock levellers. */
+function shelterChecks(layout: Layout, c: Collector) {
+  const docks = ofType(layout, 'door').filter((d) => d.doorType === 'dock');
+  const set = docks.filter((d) => d.dockShelter);
+  const name = (d: Door) => d.doorNumber ?? label(d);
+  const groups = new Map<string, Door[]>();
+  for (const d of docks) {
+    const key = d.wallId ? `w:${d.wallId}` : `b:${d.buildingId}:${d.edge}`;
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  for (const list of groups.values()) {
+    list.sort((a, b) => a.offsetMm - b.offsetMm);
+    for (let i = 1; i < list.length; i++) {
+      const a = list[i - 1], b = list[i];
+      if (!a.dockShelter || !b.dockShelter) continue;
+      const centres = Math.abs(b.offsetMm - a.offsetMm);
+      const need = (a.dockShelter.widthMm + b.dockShelter.widthMm) / 2;
+      if (centres < need - 1) {
+        c.warn('dock.shelter', `Dock doors ${name(a)} and ${name(b)}: their ${a.dockShelter.shelterType}s are ${mm(a.dockShelter.widthMm)} and ${mm(b.dockShelter.widthMm)} wide, so at ${mm(centres)} centres they overlap by ${mm(need - centres)}`, b.id);
+      }
+    }
+  }
+  const f = FIGURES.sealEdgeOfDock;
+  for (const d of set) {
+    const s = d.dockShelter!;
+    if (d.leveller?.levellerType === 'edge' && s.shelterType === 'seal' && s.projectionMm < f.value) {
+      c.warn('dock.shelter', `Dock door ${name(d)}: its seal stands ${mm(s.projectionMm)} out, too shallow for its edge-of-dock leveller`, d.id, f);
+    }
+  }
+  c.summary('dock.shelter', 'Dock shelters and seals', set.length,
+    set.length
+      ? `${set.length} of ${docks.length} dock doors have a shelter or seal set: neighbours on the same wall against the door centres, and seals for edge-of-dock levellers. Doors marked only as having a shelter aren't checked`
+      : docks.length ? 'No dock door has a shelter or seal chosen (pick one in the door\'s properties)' : 'No dock doors',
+    set.some((d) => d.leveller?.levellerType === 'edge') ? f : null);
+}
+
 function dockChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
   const docks = ofType(layout, 'door').filter((d) => d.doorType === 'dock');
   const usedFigures = new Set<Figure>();
@@ -608,6 +644,7 @@ function overlapChecks(layout: Layout, c: Collector) {
 export function standardsChecks(layout: Layout, library: ComponentLibrary = []): CheckResult {
   const c = new Collector();
   dockChecks(layout, library, c);
+  shelterChecks(layout, c);
   sprinklerChecks(layout, c);
   aisleChecks(layout, c);
   overlapChecks(layout, c);
@@ -636,6 +673,7 @@ export const CHECKS: CheckInfo[] = [
   { id: 'dock.centres', title: 'Dock door centres', looksAt: 'Neighbouring dock doors on the same wall: overlapping doors always, centres against the regional minimum when the site (or the door\'s component) has a region', figures: refs('dockCentresNa', 'dockCentresEu') },
   { id: 'dock.height', title: 'Dock heights', looksAt: 'Each dock door\'s sill height against the regional range', figures: refs('dockHeightNa', 'dockHeightEu') },
   { id: 'door.width', title: 'Door clear widths', looksAt: 'Dock and personnel doors against the regional minimum width, and levellers wider than their door', figures: refs('dockDoorWidthNa', 'dockDoorWidthEu', 'doorClearWidthNa', 'doorClearWidthUk', 'doorClearWidthEu') },
+  { id: 'dock.shelter', title: 'Dock shelters and seals', looksAt: 'Dock doors with a shelter or seal set: neighbouring shelters on the same wall overlapping at the door centres, and seals too shallow for an edge-of-dock leveller', figures: refs('sealEdgeOfDock') },
   { id: 'sprinkler.clearance', title: 'Clearance to sprinkler deflectors', looksAt: 'In buildings marked as sprinklered: the top of each run\'s loads (deck height, top level and load height) against the deflectors (300 mm below the building height when not set)', figures: refs('sprinklerClearanceNa', 'sprinklerClearanceEu') },
   { id: 'sprinkler.flue', title: 'Flue spaces', looksAt: 'In sprinklered buildings: the flue between the rows of back-to-back runs and between separate runs standing back to back within 1 m, the gap between loads side by side in a bay, and between the loads of runs standing end to end within 1 m', figures: refs('flueLongitudinalNa', 'flueLongitudinalEu', 'flueTransverseNa', 'flueTransverseEu') },
   { id: 'aisle.width', title: 'Aisle widths for the truck', looksAt: 'Aisles with a truck profile: the width against the right-angle stacking aisle for the truck and the pallet of the racking facing the aisle', figures: refs('aisleFormula') },

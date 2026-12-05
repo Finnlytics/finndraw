@@ -1,0 +1,62 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.carton-flow.global",
+  "family": "racking",
+  "name": "Carton flow racking",
+  "description": "Gravity roller lanes for cartons, loaded from the back and picked from the front, first in first out. Four levels of six lanes in a 2.4 m bay, 2.4 m deep. FinnDraw draws it as shelving: each lane is a shelf location. Planning values, not from a maker.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 1200,
+  "defaults": {
+    "rackingType": "shelving",
+    "bayWidthMm": 2400,
+    "depthMm": 2400,
+    "uprightHeightMm": 2100,
+    "levels": [
+      {
+        "heightMm": 300
+      },
+      {
+        "heightMm": 700
+      },
+      {
+        "heightMm": 1100
+      },
+      {
+        "heightMm": 1500
+      }
+    ],
+    "configuration": "single",
+    "flueGapMm": 0,
+    "positionsPerLevel": 6,
+    "palletsDeep": 1,
+    "loadHeightMm": 300,
+    "loadWeightKg": 100,
+    "binRules": {
+      "singleLot": true,
+      "singleExpiry": true
+    }
+  },
+  "clearances": [
+    {
+      "name": "lane depth",
+      "valueMm": 2400,
+      "source": "Planning value from the research backlog; no maker's figure found",
+      "confirmed": false
+    },
+    {
+      "name": "height of the pick face's middle level",
+      "valueMm": 1000,
+      "source": "Planning value from the research backlog",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Planning values (see platform/finndraw/research/component-backlog.md, rack.carton-flow); check against the maker's drawings",
+      "confirmed": false
+    }
+  ]
+}

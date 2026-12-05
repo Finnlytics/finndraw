@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "shelter.inflatable.global",
+  "family": "shelter",
+  "name": "Inflatable dock shelter",
+  "description": "Cushions that inflate round the trailer once it's in, for cold stores and varied trailer sizes. Planning values, not from a maker.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "shelterType": "inflatable",
+    "projectionMm": 900,
+    "widthMm": 3600
+  },
+  "clearances": [
+    {
+      "name": "projection from the wall",
+      "valueMm": 900,
+      "source": "Planning value; inflatable shelters stand further out than fixed ones. Check the maker's drawings",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Planning values; no maker's figures were found",
+      "confirmed": false
+    }
+  ]
+}

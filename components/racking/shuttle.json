@@ -1,0 +1,58 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "racking.shuttle.global",
+  "family": "racking",
+  "name": "Pallet shuttle racking",
+  "description": "Deep lanes worked by a battery shuttle that carries pallets along rails under the loads; trucks put a pallet at the lane mouth and don't drive in. Ten deep, one SKU per lane, first in first out or last in first out depending on how it's worked. Drawn with the drive-in type; planning values, not from a maker.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "racking_run",
+  "aisleWidthMm": 3200,
+  "defaults": {
+    "rackingType": "drive_in",
+    "bayWidthMm": 1450,
+    "depthMm": 12400,
+    "uprightHeightMm": 9000,
+    "levels": [
+      {
+        "heightMm": 0
+      },
+      {
+        "heightMm": 1800
+      },
+      {
+        "heightMm": 3600
+      },
+      {
+        "heightMm": 5400
+      },
+      {
+        "heightMm": 7200
+      }
+    ],
+    "configuration": "single",
+    "positionsPerLevel": 1,
+    "palletsDeep": 10,
+    "loadHeightMm": 1500,
+    "loadWeightKg": 1000,
+    "binRules": {
+      "singleLot": true
+    }
+  },
+  "clearances": [
+    {
+      "name": "lane depth in pallets",
+      "valueMm": 10,
+      "source": "Research backlog planning value (rack.shuttle), not confirmed",
+      "confirmed": false,
+      "note": "A count, not a length"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Planning values; no maker's figures were found (platform/finndraw/research/racking.md)",
+      "confirmed": false
+    }
+  ]
+}

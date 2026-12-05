@@ -930,6 +930,19 @@
         "wallId": {
           "$ref": "#/$defs/id",
           "description": "The wall element the door is in, for doors not in a building's outside wall"
+        },
+        "dockShelter": {
+          "$ref": "#/$defs/dockShelter"
+        },
+        "restraint": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/vehicleRestraint"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "anyOf": [
@@ -1974,6 +1987,8 @@
             "sprinkler_tank",
             "plant",
             "workstation",
+            "bollard",
+            "barrier",
             "other"
           ]
         },
@@ -2522,6 +2537,54 @@
             "$ref": "#/$defs/point"
           },
           "minItems": 1
+        }
+      }
+    },
+    "dockShelter": {
+      "type": "object",
+      "description": "A dock shelter or seal round a dock door's opening: what it is, how far it stands out from the wall and how wide it is.",
+      "required": [
+        "shelterType",
+        "projectionMm",
+        "widthMm"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "shelterType": {
+          "enum": [
+            "shelter",
+            "seal",
+            "inflatable"
+          ]
+        },
+        "projectionMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "widthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "componentId": {
+          "type": "string"
+        }
+      }
+    },
+    "vehicleRestraint": {
+      "type": "object",
+      "description": "What holds a vehicle at a dock door: a hook that engages its rear guard, a wheel restraint, or wheel chocks.",
+      "required": [
+        "restraintType"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "restraintType": {
+          "enum": [
+            "rotating_hook",
+            "wheel_restraint",
+            "wheel_chock"
+          ]
+        },
+        "componentId": {
+          "type": "string"
         }
       }
     }

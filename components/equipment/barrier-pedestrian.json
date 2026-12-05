@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "equipment.barrier-pedestrian.global",
+  "family": "equipment",
+  "name": "Pedestrian barrier, 2 m",
+  "description": "A 2 m length of guard rail that keeps people out of truck aisles and off dock edges, 1.1 m high. Place lengths end to end and turn them with Q. Planning values, not from a maker.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "equipment",
+  "defaults": {
+    "equipmentType": "barrier",
+    "widthMm": 2000,
+    "depthMm": 150,
+    "heightMm": 1100
+  },
+  "sources": [
+    {
+      "title": "Planning size; check against the maker's range",
+      "confirmed": false
+    }
+  ]
+}

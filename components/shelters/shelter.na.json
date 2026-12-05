@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "shelter.fixed.na",
+  "family": "shelter",
+  "name": "Dock shelter, 24 in deep",
+  "description": "A fixed shelter: side and head curtains round the opening that the trailer backs into, for doors up to about 10 by 10 ft. 24 in from the wall, 11 ft 2 in wide.",
+  "regions": [
+    "na"
+  ],
+  "defaults": {
+    "shelterType": "shelter",
+    "projectionMm": 610,
+    "widthMm": 3404
+  },
+  "clearances": [
+    {
+      "name": "projection from the wall",
+      "valueMm": 610,
+      "source": "MHI LODEM, Dock Seals and Shelters 101: shelters project 24 in or less (28 in with a 6 in platform), read in a search summary of the guide",
+      "confirmed": false
+    },
+    {
+      "name": "overall width",
+      "valueMm": 3404,
+      "source": "Rite-Hite ComboShelter: an 11 ft 2 in footprint, read in a search summary",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "MHI LODEM, Dock Seals and Shelters 101",
+      "url": "https://og.mhi.org/downloads/industrygroups/lodem/dock_seals_and_shelters_101.pdf",
+      "confirmed": false
+    },
+    {
+      "title": "Rite-Hite, ComboShelter",
+      "url": "https://www.ritehite.com/en/am/products/dock-seals-and-shelters/dock-shelters/comboshelter",
+      "confirmed": false
+    }
+  ]
+}

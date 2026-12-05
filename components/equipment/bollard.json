@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "equipment.bollard.global",
+  "family": "equipment",
+  "name": "Bollard",
+  "description": "A steel post, filled with concrete, that keeps vehicles and trucks off a door, a column, a gatehouse or a walkway. 200 mm across and 1.2 m high: planning values. Bollards count in the yard checks: swept paths and the apron look at them.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "equipment",
+  "defaults": {
+    "equipmentType": "bollard",
+    "shape": "cylinder",
+    "widthMm": 200,
+    "depthMm": 200,
+    "heightMm": 1200
+  },
+  "sources": [
+    {
+      "title": "Planning size; no source found",
+      "confirmed": false
+    }
+  ]
+}

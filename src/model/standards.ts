@@ -49,6 +49,11 @@ export const FIGURES = {
     source: `${MHI}: a standard 16 in lip projects 12 in beyond the bumpers, and must reach at least 4 in into the truck (ANSI MH30.1); bumpers are 4 in. FinnDraw takes the 8 in (203 mm) between as the most one back corner of a trailer can stand further out than the other, and 12 in from the wall face as the furthest the back can stop`, url: MHI_URL, confirmed: true,
     checkAgainst: 'your leveller maker\'s lip and bumper dimensions',
   },
+  sealEdgeOfDock: {
+    id: 'dock.seal-eod', name: 'seal projection for an edge-of-dock leveller, minimum', value: 508,
+    source: 'MHI LODEM, Dock Seals and Shelters 101: edge-of-dock levellers need a 20 in seal, read in a search summary of the guide, not the guide itself', url: 'https://og.mhi.org/downloads/industrygroups/lodem/dock_seals_and_shelters_101.pdf', confirmed: false,
+    checkAgainst: 'the seal and leveller makers\' drawings',
+  },
   dockHeightNa: {
     id: 'dock.height.na', name: 'dock height', value: 1168, max: 1321, regions: ['na'],
     source: `${MHI}: most trucks need 46 to 52 in; WBDG quotes 55 in as typical`, url: MHI_URL, confirmed: true,

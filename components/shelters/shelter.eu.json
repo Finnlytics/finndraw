@@ -1,0 +1,36 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "shelter.fixed.eu",
+  "family": "shelter",
+  "name": "Dock shelter (EU and UK)",
+  "description": "A fixed curtain shelter for a 3 by 3 m dock door: 3.4 m wide and 0.6 m from the wall. European makers' figures weren't found, so these are planning values close to the North American ones.",
+  "regions": [
+    "eu",
+    "uk"
+  ],
+  "defaults": {
+    "shelterType": "shelter",
+    "projectionMm": 600,
+    "widthMm": 3400
+  },
+  "clearances": [
+    {
+      "name": "projection from the wall",
+      "valueMm": 600,
+      "source": "Planning value; check against the maker's drawings (Hörmann, Crawford, Stertil)",
+      "confirmed": false
+    },
+    {
+      "name": "overall width",
+      "valueMm": 3400,
+      "source": "Planning value; check against the maker's drawings",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Planning values; see platform/finndraw/research/docks.md",
+      "confirmed": false
+    }
+  ]
+}

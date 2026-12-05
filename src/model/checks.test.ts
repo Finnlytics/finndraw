@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
   type Layout, type RackingRun, deriveWms, removeElement, runBase, sceneSolids, type MappingStudy, type Point, type TruckProfile, addElement, aisleNeeded, checkLayout, convexOverlap, createLayout,
-  apronDepth, apronExtraNa, endGap, farthestFrom, findComponent, gridPoints, loggerPositions, mappingStudyInput, planLoggers, standardsChecks, truckFrom, whoLoggerHeights,
+  apronDepth, apronExtraNa, validateSchema, endGap, farthestFrom, findComponent, gridPoints, loggerPositions, mappingStudyInput, planLoggers, standardsChecks, truckFrom, whoLoggerHeights,
 } from './index';
 
 const lib = loadLibrary('components');
@@ -262,7 +262,7 @@ describe('checkLayout', () => {
     const l = site('uk');
     const r = checkLayout(l, lib);
     expect(r.checked.map((c) => c.id)).toEqual([
-      'dock.centres', 'dock.height', 'door.width', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
+      'dock.centres', 'dock.height', 'door.width', 'dock.shelter', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
       'racking.overlap', 'racking.wall', 'racking.column', 'aisle.column', 'mezzanine.load', 'mapping.grid', 'mapping.heights', 'mapping.results',
       'yard.swept', 'yard.dock', 'yard.apron', 'yard.bays',
     ]);
@@ -483,6 +483,34 @@ describe('the yard', () => {
     l.elements = l.elements.filter((e) => e.id !== 'cars');
     (l.elements.find((e) => e.id === 'p') as never as { points: Point[] }).points = [[-20000, -30000], [-14000, -30000], [-14000, -24000]];
     expect(flagged(l, 'yard.swept')[0].message).toMatch(/rounded to 6 m, tighter than the Articulated lorry, 16.5 m can turn \(10.8 m\)/);
+  });
+});
+
+describe('dock shelters and seals', () => {
+  it('takes a door\'s shelter and restraint from the library, and flags shelters that overlap at the door centres', () => {
+    const l = site('na');
+    for (const [id, x] of [['d1', 10000], ['d2', 13300], ['d3', 17300]] as const) {
+      addElement(l, { type: 'door', id, componentId: 'door.dock.na', buildingId: 'b', edge: 0, offsetMm: x, shelterComponentId: 'shelter.fixed.na', restraintComponentId: 'restraint.rotating-hook.na' }, lib);
+    }
+    const d1 = l.elements.find((e) => e.id === 'd1') as never as { shelter: boolean; dockShelter: object; restraint: object };
+    expect(d1).toMatchObject({ shelter: true, dockShelter: { shelterType: 'shelter', projectionMm: 610, widthMm: 3404, componentId: 'shelter.fixed.na' }, restraint: { restraintType: 'rotating_hook' } });
+    expect(JSON.stringify(d1)).not.toContain('ComponentId');
+    const [i] = flagged(l, 'dock.shelter');
+    expect(i.message).toMatch(/Dock doors D01 and D02: their shelters are 3404 mm and 3404 mm wide, so at 3300 mm centres they overlap by 104 mm/);
+    expect(summary(l, 'dock.shelter')).toMatchObject({ checked: 3, flagged: 1 });
+  });
+
+  it('flags a seal too shallow for an edge-of-dock leveller, with its unconfirmed figure', () => {
+    const l = site('na');
+    addElement(l, { type: 'door', id: 'd', componentId: 'door.dock.na', buildingId: 'b', edge: 0, offsetMm: 10000, shelterComponentId: 'shelter.seal.na' }, lib);
+    const d = l.elements.find((e) => e.id === 'd') as never as { leveller: { levellerType: string } };
+    d.leveller.levellerType = 'edge';
+    const [i] = flagged(l, 'dock.shelter');
+    expect(i.message).toMatch(/Dock door D01: its seal stands 254 mm out, too shallow for its edge-of-dock leveller/);
+    expect(i.ref).toMatchObject({ figureId: 'dock.seal-eod', confirmed: false });
+    (l.elements.find((e) => e.id === 'd') as never as { dockShelter: unknown }).dockShelter = { shelterType: 'seal', projectionMm: 508, widthMm: 3250, componentId: 'shelter.seal-edge-of-dock.na' };
+    expect(flagged(l, 'dock.shelter')).toEqual([]);
+    expect(validateSchema(l)).toEqual([]);
   });
 });
 
