@@ -33,5 +33,6 @@ export const ID_PREFIX = {
   conveyor: 'cnv',
   equipment: 'eqp',
   area: 'are',
+  underlay: 'pic',
   logger: 'lg',
 } as const;

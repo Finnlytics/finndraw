@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { STAIR_GOING_MM, buildingEdge, doorPlace, mezzanineStairs, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { STAIR_GOING_MM, buildingEdge, doorPlace, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { underlayCorners } from '@/model/underlay';
 import { loggerPositions } from '@/model/mapping';
 import { rackRows, runLength } from '@/model/racking';
 import type { Element, Layout, Point, ZoneType } from '@/model/types';
@@ -231,6 +232,9 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
           ))}
         </g>
       );
+    case 'underlay':
+      // Drawn by UnderlayLayer, under everything else.
+      return null;
     case 'road': {
       const d = `M${el.points.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
       return (
@@ -246,8 +250,30 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
 /** Every element, in drawing order: zones under the building's contents, the yard first. */
 const ORDER: Record<Element['type'], number> = {
   road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
-  area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11,
+  area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11, underlay: -1,
 };
+
+/** Pictures to trace over, under everything else. One that isn't in the file shows where it goes. */
+const UnderlayLayer = memo(function UnderlayLayer({ ed, selection }: { ed: Editor; rev: number; selection: string }) {
+  const sel = new Set(selection.split(',').filter(Boolean));
+  return (
+    <>
+      {ofType(ed.layout, 'underlay').filter((u) => !u.hidden).map((u) => {
+        const url = ed.pictureUrl(u);
+        const corners = underlayCorners(u);
+        const t = `translate(${u.position[0]} ${u.position[1]}) rotate(${u.rotationDeg}) scale(${u.mmPerPx} ${-u.mmPerPx}) translate(0 ${-u.image.heightPx})`;
+        return (
+          <g key={u.id}>
+            {url
+              ? <image href={url} width={u.image.widthPx} height={u.image.heightPx} transform={t} opacity={u.opacity ?? 0.5} preserveAspectRatio="none" />
+              : <polygon points={pts(corners)} className="fill-muted/30 stroke-muted-foreground" strokeWidth={1} strokeDasharray="6 4" {...NS} />}
+            {sel.has(u.id) && <polygon points={pts(corners)} className="fill-none stroke-select" strokeWidth={2} {...NS} />}
+          </g>
+        );
+      })}
+    </>
+  );
+});
 
 const ElementsLayer = memo(function ElementsLayer({ layout, selection, hover }: { layout: Layout; rev: number; selection: string; hover: string | null }) {
   const sel = new Set(selection.split(',').filter(Boolean));
@@ -488,7 +514,18 @@ export function PlanView() {
   const cursor = ed.toolName === 'select' ? (ed.hoverId ? 'cursor-pointer' : 'cursor-default') : 'cursor-crosshair';
 
   return (
-    <div ref={host} className="relative h-full w-full overflow-hidden bg-canvas">
+    <div
+      ref={host}
+      className="relative h-full w-full overflow-hidden bg-canvas"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+      onDrop={(e) => {
+        const f = e.dataTransfer.files[0];
+        if (!f) return;
+        e.preventDefault();
+        if (f.type.startsWith('image/')) void ed.addPicture(f);
+        else ed.flash('Drop a picture (PNG, JPEG or WebP) to trace over it');
+      }}
+    >
       <svg
         ref={svg}
         tabIndex={0}
@@ -506,6 +543,7 @@ export function PlanView() {
       >
         <Grid cam={cam} />
         <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
+          <UnderlayLayer ed={ed} rev={ed.rev} selection={ed.selection.join(',')} />
           <ElementsLayer layout={ed.layout} rev={ed.rev} selection={ed.selection.join(',')} hover={ed.hoverId} />
         </g>
         <Labels layout={ed.layout} cam={cam} />

@@ -10,12 +10,14 @@ import { deriveWms } from '@/model/derive';
 import { cornerPoints, elementPoints, findElement, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
-import type { Element, Layout, MappingStudy, Point } from '@/model/types';
+import type { Element, Layout, MappingStudy, Point, Underlay } from '@/model/types';
+import { fitScale, turnUnderlay } from '@/model/underlay';
 import { type Units, formatLength } from '@/model/units';
 import type { CheckSummary } from '@/model/checks';
 import { type Issue, checkLayout, validateSchema } from '@/model/validate';
 import { bounds, dist } from '@/model/vec2';
 import { newInference } from './inference';
+import { pickPictureFile, readPicture } from './picture';
 import { LIBRARY } from './library';
 import { type SnapTargets, snapTargets } from './snap';
 import { MoveDrag, type Overlay, type Tool, type ToolName, emptyOverlay, makeTool } from './tools';
@@ -210,12 +212,28 @@ export class Editor {
 
   // --- history -------------------------------------------------------------
 
+  /**
+   * Undo keeps whole-layout snapshots, so pictures (a megabyte or so each) are kept once here and
+   * the snapshots carry a short key instead.
+   */
+  private picKeys = new Map<string, string>();
+  private picByKey = new Map<string, string>();
+
   private snapshot() {
-    return JSON.stringify(this.layout);
+    return JSON.stringify(this.layout, (k, v) => {
+      if (k !== 'dataUrl' || typeof v !== 'string') return v;
+      let key = this.picKeys.get(v);
+      if (!key) {
+        key = `fdpic:${this.picKeys.size}`;
+        this.picKeys.set(v, key);
+        this.picByKey.set(key, v);
+      }
+      return key;
+    });
   }
 
   private restore(s: string) {
-    this.layout = JSON.parse(s);
+    this.layout = JSON.parse(s, (k, v) => (k === 'dataUrl' && typeof v === 'string' && v.startsWith('fdpic:') ? this.picByKey.get(v) : v));
     this.selection = this.selection.filter((id) => this.element(id));
     this.markDirty();
     this.changed();
@@ -406,6 +424,83 @@ export class Editor {
     if (s) this.commit(() => fn(s));
   }
 
+  // --- pictures to trace over ----------------------------------------------
+
+  /** Pictures kept out of the file, by underlay id, for this session only. */
+  private pictures = new Map<string, string>();
+
+  /** The picture to draw for an underlay: from the file, or picked again this session. */
+  pictureUrl(u: Underlay): string | undefined {
+    return u.image.dataUrl ?? this.pictures.get(u.id);
+  }
+
+  /** Pick a picture, lay it under the plan across the view, and start setting its scale. */
+  async addPicture(file?: File | null) {
+    const f = file ?? await pickPictureFile();
+    if (!f) return;
+    try {
+      const pic = await readPicture(f);
+      const { center, width, zoom } = this.plan;
+      const mmPerPx = Number(fitScale(pic.widthPx, (width / zoom) * 0.8).toPrecision(3));
+      const w = pic.widthPx * mmPerPx, h = pic.heightPx * mmPerPx;
+      const el = this.commit(() => addElement(this.layout, {
+        type: 'underlay',
+        name: f.name.replace(/\.[a-z0-9]+$/i, ''),
+        image: { fileName: f.name, mediaType: pic.mediaType, widthPx: pic.widthPx, heightPx: pic.heightPx, dataUrl: pic.dataUrl },
+        position: [Math.round(center[0] - w / 2), Math.round(center[1] - h / 2)],
+        rotationDeg: 0,
+        mmPerPx,
+        opacity: 0.5,
+      }, this.library));
+      this.select(el.id);
+      this.setTool('picture_scale');
+      const kb = Math.round((pic.dataUrl.length * 3) / 4 / 1024);
+      this.flash(`Added ${f.name} (${kb.toLocaleString('en-GB')} KB in the file${pic.reduced ? `, scaled down to ${pic.widthPx} px wide` : ''}). Now set its scale.`);
+    } catch (e) {
+      this.flash((e as Error).message);
+    }
+  }
+
+  /** Pick the file again for a picture that was kept out of the layout, keeping its size on the plan. */
+  async relinkPicture(id: string) {
+    const u = findElement(this.layout, id, 'underlay');
+    if (!u) return;
+    const f = await pickPictureFile();
+    if (!f) return;
+    try {
+      const pic = await readPicture(f);
+      this.pictures.set(id, pic.dataUrl);
+      const widthMm = u.image.widthPx * u.mmPerPx;
+      this.commit(() => {
+        u.mmPerPx = widthMm / pic.widthPx;
+        u.image = { ...u.image, fileName: f.name, mediaType: pic.mediaType, widthPx: pic.widthPx, heightPx: pic.heightPx };
+      });
+    } catch (e) {
+      this.flash((e as Error).message);
+    }
+  }
+
+  /** Keep a picture in the layout file, or only in this session (lighter files; pick it again next time). */
+  setPictureInFile(id: string, keep: boolean) {
+    const u = findElement(this.layout, id, 'underlay');
+    if (!u) return;
+    const url = this.pictureUrl(u);
+    if (keep && !url) return;
+    this.commit(() => {
+      if (keep) u.image = { ...u.image, dataUrl: url };
+      else {
+        if (url) this.pictures.set(id, url);
+        const { dataUrl: _d, ...rest } = u.image;
+        u.image = rest;
+      }
+    });
+  }
+
+  /** True for elements the plan doesn't let you pick or move: hidden or locked pictures. */
+  pinned(el: Element | undefined) {
+    return el?.type === 'underlay' && (!!el.locked || !!el.hidden);
+  }
+
   deleteSelection() {
     const ids = this.selection.filter((id) => this.element(id));
     if (!ids.length) return;
@@ -428,7 +523,7 @@ export class Editor {
   }
 
   nudge(d: Point) {
-    const ids = this.selection;
+    const ids = this.selection.filter((id) => !this.pinned(this.element(id)));
     if (!ids.length) return;
     this.commit(() => {
       for (const id of ids) {
@@ -442,12 +537,14 @@ export class Editor {
   rotateSelection(deg = 90) {
     const ids = this.selection.filter((id) => {
       const el = this.element(id);
-      return el && 'rotationDeg' in el;
+      return el && 'rotationDeg' in el && !this.pinned(el);
     });
     if (!ids.length) return;
     this.commit(() => {
       for (const id of ids) {
         const el = this.element(id) as Element & { rotationDeg: number };
+        // A picture turns about its middle, so it stays under what it shows.
+        if (el.type === 'underlay') { Object.assign(el, turnUnderlay(el, deg)); continue; }
         el.rotationDeg = ((((el.rotationDeg + deg) % 360) + 540) % 360) - 180;
       }
     });
@@ -468,7 +565,7 @@ export class Editor {
         if (d < best) { best = d; at = c; }
       }
     }
-    this.drag3d = new MoveDrag(this, this.selection.slice(), at);
+    this.drag3d = new MoveDrag(this, this.selection.filter((id) => !this.pinned(this.element(id))), at);
   }
 
   endMove3d() {
@@ -636,7 +733,7 @@ export class Editor {
       if (k === 's') return run(() => this.save(e.shiftKey));
       if (k === 'o') return run(() => this.open());
       if (k === 'd') return run(() => this.duplicateSelection());
-      if (k === 'a') return run(() => this.select(this.layout.elements.map((el) => el.id)));
+      if (k === 'a') return run(() => this.select(this.layout.elements.filter((el) => !this.pinned(el)).map((el) => el.id)));
       return;
     }
     if (e.key === 'Alt') {
@@ -717,6 +814,7 @@ export class Editor {
     if (k === 'q') return this.rotateSelection(e.shiftKey ? -90 : 90);
     if (k === 'f') return this.zoomExtents(e.shiftKey);
     if (k === 'l') return this.setShowLoads(!this.showLoads);
+    if (k === 'i') return void this.addPicture();
     if (TOOL_KEYS[k]) {
       e.preventDefault();
       this.setTool(TOOL_KEYS[k]);

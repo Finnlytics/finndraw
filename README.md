@@ -78,6 +78,27 @@ There are two samples on the File menu:
 
 The keyboard button at the top lists every key.
 
+## Tracing over a picture
+
+To redraw a real site, trace over a picture of it: a floor plan, a drawing or an aerial screenshot.
+File, then "Trace over a picture" (or I, or drop the picture on the plan), lays it under the plan
+and starts setting its scale:
+
+1. Click two points on the picture a known distance apart (the ends of a dimension line, a wall of
+   known length, a trailer at 13.6 m) and type the real distance, such as `100m`, then Enter. The
+   first point stays where it is.
+2. "Straighten" turns the picture so a line you click along (a long wall) runs straight across or
+   up the plan. Q turns it a quarter, and the properties take an exact angle.
+3. Drag it into place, set how solid it looks, then tick "Locked" so it can't be picked or moved
+   while you draw over it. It can be picked again from the outliner, under Pictures.
+
+The picture never leaves your browser: it's read and scaled there and kept in the layout as an
+`underlay` element. Very large pictures are scaled down to 4096 pixels on the long side and stored
+as WebP or PNG, whichever is smaller, keeping each picture under about 1.1 MB (1.5 MB of base64 in
+the file). Untick "Keep the picture in the file" for a lighter file: the layout then keeps only the
+file name, size and placement, and FinnDraw asks for the picture again when the file is opened.
+The checks, the 3D view and FinnWMS leave pictures out. PDF plans need saving as an image first.
+
 ## Checks against the standards
 
 The checks list on the right runs as you draw, and the MCP server's `validate` tool returns the
@@ -153,8 +174,11 @@ The rules that matter:
   `marshalling_lanes` and `road`, `mezzanine` (a deck with its height, load rating and stairs),
   `conveyor` (roller or belt along points, or a spiral), `equipment` (packing benches, chargers,
   tanks: a box or cylinder by its centre), `area` (floor that isn't stock: MHE charging, ante room,
-  office, plant) and `mapping_study` (temperature loggers for a zone). A reader should skip element
-  types it doesn't know: new ones are added within v1.
+  office, plant), `mapping_study` (temperature loggers for a zone) and `underlay` (a picture to
+  trace over: its `image` with `fileName`, `mediaType`, `widthPx`, `heightPx` and an optional base64
+  `dataUrl`, the `position` of its bottom left corner, `rotationDeg`, `mmPerPx`, `opacity`, `locked`
+  and `hidden`; drawing only). A reader should skip element types it doesn't know: new ones are
+  added within v1.
 - **For the checks**, `site.region` (`na`, `eu`, `uk`, `apac`, `latam`, `mena`) picks regional
   figures, a building's `sprinklers` (with `deflectorHeightMm` and `inRack`) turns on the sprinkler
   checks, and an aisle's `truck` (a truck profile: type, `turningRadiusMm`, `loadDistanceMm`,

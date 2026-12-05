@@ -345,7 +345,8 @@
             "mezzanine",
             "conveyor",
             "equipment",
-            "area"
+            "area",
+            "underlay"
           ]
         }
       },
@@ -564,6 +565,18 @@
           },
           "then": {
             "$ref": "#/$defs/area"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "underlay"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/underlay"
           }
         }
       ]
@@ -1927,6 +1940,97 @@
         "chargers": {
           "type": "integer",
           "minimum": 0
+        }
+      }
+    },
+    "underlay": {
+      "description": "A picture under the plan to trace over (a floor plan, a drawing, an aerial screenshot). For drawing only: checks and FinnWMS leave it out. Its bottom left corner is at position, each pixel is mmPerPx across, and it turns by rotationDeg about position.",
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "image",
+        "position",
+        "rotationDeg",
+        "mmPerPx"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "underlay"
+        },
+        "image": {
+          "type": "object",
+          "required": [
+            "mediaType",
+            "widthPx",
+            "heightPx"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "fileName": {
+              "type": "string"
+            },
+            "mediaType": {
+              "enum": [
+                "image/png",
+                "image/jpeg",
+                "image/webp"
+              ]
+            },
+            "widthPx": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "heightPx": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "dataUrl": {
+              "type": "string",
+              "pattern": "^data:image/(png|jpeg|webp);base64,",
+              "description": "The picture, base64. Left out when the picture is kept out of the file."
+            }
+          }
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "mmPerPx": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
         }
       }
     }

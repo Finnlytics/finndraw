@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import {
-  Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, Keyboard, Map as MapIcon, Menu, Redo2, Save, Undo2, Warehouse,
+  Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, ImagePlus, Keyboard, Map as MapIcon, Menu, Redo2, Save, Undo2, Warehouse,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import {
@@ -67,6 +67,8 @@ export function App() {
             <DropdownMenuItem onClick={() => ed.open()}><FolderOpen />Open<DropdownMenuShortcut>⌘O</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.loadSample('cold-chain')}><Warehouse />Open the cold chain sample</DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.loadSample('sawley')}><Warehouse />Open the Sawley RDC sample</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => ed.addPicture()}><ImagePlus />Trace over a picture<DropdownMenuShortcut>I</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => ed.save()}><Save />Save<DropdownMenuShortcut>⌘S</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.save(true)}><Save />Save as<DropdownMenuShortcut>⇧⌘S</DropdownMenuShortcut></DropdownMenuItem>

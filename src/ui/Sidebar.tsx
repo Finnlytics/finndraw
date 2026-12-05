@@ -226,6 +226,7 @@ const GROUPS: { type: Element['type'][]; title: string }[] = [
   { type: ['mezzanine', 'conveyor', 'equipment', 'area'], title: 'Equipment and areas' },
   { type: ['road', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes'], title: 'Yard' },
   { type: ['mapping_study'], title: 'Mapping studies' },
+  { type: ['underlay'], title: 'Pictures' },
 ];
 
 function itemLabel(el: Element): string {

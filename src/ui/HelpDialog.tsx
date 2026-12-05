@@ -11,6 +11,7 @@ const KEYS: [string, string][] = [
   ['A', 'Aisle'],
   ['O, G, P, T, M', 'Road, gate, parking, trailer bays, marshalling lanes'],
   ['N, K, E, U', 'Mezzanine, conveyor, equipment (packing benches, chargers, tanks), area (charging, ante room, office)'],
+  ['I', 'Trace over a picture: pick one, or drop it on the plan'],
   ['Type a value, Enter', 'Exact length, offset or size (72m,48m for a rectangle, 12b for 12 bays)'],
   ['Arrow keys', 'While drawing: lock to x (left, right), y (up) or the remembered edge (down). While selecting: nudge 100 mm, Shift for 1 m'],
   ['Hover a point', 'Track it, so you can line up with it'],

@@ -85,7 +85,8 @@ export type Element =
   | Mezzanine
   | Conveyor
   | Equipment
-  | Area;
+  | Area
+  | Underlay;
 
 export type ElementType = Element['type'];
 
@@ -594,4 +595,38 @@ export interface Area extends Base {
   temperatureRangeC?: TemperatureRange;
   /** Battery chargers, for a charging area. */
   chargers?: number;
+}
+
+/**
+ * A picture laid under the plan to trace over: a floor plan, a drawing or an aerial screenshot. It's
+ * for drawing only; the checks, FinnWMS and the 3D view leave it out. The picture's bottom left
+ * corner sits at `position`, each of its pixels is `mmPerPx` millimetres across, and it turns by
+ * `rotationDeg` about `position`.
+ */
+export interface Underlay extends Base {
+  type: 'underlay';
+  image: UnderlayImage;
+  position: Point;
+  rotationDeg: number;
+  mmPerPx: number;
+  /** How solid it's drawn, 0 to 1. Default 0.5. */
+  opacity?: number;
+  /** Can't be picked or moved on the plan, so it stays put while you draw over it. */
+  locked?: boolean;
+  /** Not drawn. */
+  hidden?: boolean;
+}
+
+export interface UnderlayImage {
+  /** The name of the file it came from. */
+  fileName?: string;
+  /** image/png, image/jpeg or image/webp. */
+  mediaType: string;
+  widthPx: number;
+  heightPx: number;
+  /**
+   * The picture itself, as a base64 data: URL. Left out when the picture is kept out of the file,
+   * and the editor then asks for the file again.
+   */
+  dataUrl?: string;
 }

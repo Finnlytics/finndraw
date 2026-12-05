@@ -11,7 +11,8 @@ import {
 } from '@/model/geometry';
 import { addElement, buildElement, type ElementInput } from '@/model/ops';
 import { faceProbe, runDepth, runLength } from '@/model/racking';
-import type { Element, Layout, Point, RackingRun } from '@/model/types';
+import type { Element, Layout, Point, RackingRun, Underlay } from '@/model/types';
+import { scaleUnderlay, straightenUnderlay } from '@/model/underlay';
 import { parseLength } from '@/model/units';
 import { add, area, bounds, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
 import type { Editor } from './editor';
@@ -19,7 +20,8 @@ import { SNAP_LABEL, type Snap, type SnapKind, infer, snapColour } from './snap'
 
 export type ToolName =
   | 'select' | 'building' | 'wall' | 'columns' | 'door' | 'zone' | 'racking' | 'aisle' | 'road' | 'gate'
-  | 'parking' | 'trailer_bays' | 'marshalling' | 'mezzanine' | 'conveyor' | 'equipment' | 'area';
+  | 'parking' | 'trailer_bays' | 'marshalling' | 'mezzanine' | 'conveyor' | 'equipment' | 'area'
+  | 'picture_scale' | 'picture_straighten';
 
 export interface PtrEvt {
   /** Cursor on the plan, in millimetres. */
@@ -187,7 +189,7 @@ export function pickElement(ed: Editor, p: Point, tolPx = 4): Element | null {
   const tol = tolPx / ed.plan.zoom;
   let best: { el: Element; a: number } | null = null;
   for (const el of ed.layout.elements) {
-    if (!hitElement(ed.layout, el, p, tol)) continue;
+    if (ed.pinned(el) || !hitElement(ed.layout, el, p, tol)) continue;
     const a = footprint(ed.layout, el);
     if (!best || a < best.a) best = { el, a };
   }
@@ -254,7 +256,8 @@ class SelectTool extends Tool {
       const ids = this.ed.selection.slice();
       if (!ids.includes(hit.id)) return;
       const grab = this.snap(e, null, new Set(ids)).p;
-      this.drag = { kind: 'move', move: new MoveDrag(this.ed, ids, grab), x: e.x, y: e.y, started: false };
+      const movable = ids.filter((id) => !this.ed.pinned(this.ed.element(id)));
+      this.drag = { kind: 'move', move: new MoveDrag(this.ed, movable, grab), x: e.x, y: e.y, started: false };
     } else {
       if (!e.shift) this.ed.select(null);
       this.drag = { kind: 'box', a: e.p, x: e.x, y: e.y };
@@ -307,6 +310,7 @@ class SelectTool extends Tool {
         const hi: Point = [Math.max(d.a[0], e.p[0]), Math.max(d.a[1], e.p[1])];
         const inside = (p: Point) => p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1];
         const ids = this.ed.layout.elements.filter((el) => {
+          if (this.ed.pinned(el)) return false;
           const pts = outlines(this.ed.layout, el).flat();
           return pts.length && (crossing ? pts.some(inside) : pts.every(inside));
         }).map((el) => el.id);
@@ -849,8 +853,105 @@ class ColumnsTool extends Tool {
   }
 }
 
+// --- Pictures to trace over -------------------------------------------------------
+
+/**
+ * Setting a picture's scale (click two points a known distance apart, type the real distance) or
+ * straightening it (click two points along a line that should run along an axis).
+ */
+class PictureTool extends Tool {
+  vcbLabel = 'Real distance';
+  private a: Point | null = null;
+  private b: Point | null = null;
+
+  constructor(ed: Editor, private mode: 'scale' | 'straighten') {
+    super(ed);
+    this.hint = this.baseHint();
+  }
+
+  private baseHint() {
+    return this.mode === 'scale'
+      ? 'Click two points on the picture a known distance apart (the ends of a wall, a dimension line), then type the real distance and press Enter.'
+      : 'Click two points along a line in the picture that should run straight across or up the plan, such as a long wall.';
+  }
+
+  private target(): Underlay | undefined {
+    const sel = this.ed.selection.map((id) => this.ed.element(id)).find((el) => el?.type === 'underlay');
+    return (sel as Underlay | undefined) ?? ofType(this.ed.layout, 'underlay').find((u) => !u.hidden);
+  }
+
+  busy() { return !!this.a; }
+  takesVcb() { return this.mode === 'scale' && !!this.b; }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    const end = this.b ?? e.p;
+    if (this.a) {
+      o.lines.push({ a: this.a, b: end, tone: 'preview' });
+      o.markers.push({ p: this.a, kind: 'endpoint' });
+      if (this.b) o.markers.push({ p: this.b, kind: 'endpoint' });
+      o.tip = { text: this.b ? 'Type the real distance' : `${this.ed.fmt(dist(this.a, end))} on the plan now`, p: end };
+      this.ed.setMeasure(dist(this.a, end));
+    }
+    this.show(o);
+  }
+
+  onDown(e: PtrEvt) {
+    const u = this.target();
+    if (!u) {
+      this.ed.flash('Add a picture first (File, then Trace over a picture)');
+      return;
+    }
+    if (!this.a || this.b) {
+      this.a = e.p;
+      this.b = null;
+      this.ed.setHint(this.mode === 'scale' ? 'Now click the second point.' : 'Now click a second point along the same line.');
+      return;
+    }
+    if (dist(this.a, e.p) * this.ed.plan.zoom < 4) return;
+    if (this.mode === 'straighten') {
+      const change = straightenUnderlay(u, this.a, e.p);
+      if (change) this.ed.update(u.id, change);
+      this.ed.flash(`Turned the picture to ${Math.round(change?.rotationDeg ?? u.rotationDeg)}°`);
+      this.done();
+      return;
+    }
+    this.b = e.p;
+    this.ed.setHint(`Type the real distance between the two points (now ${this.ed.fmt(dist(this.a, this.b))}) and press Enter.`);
+    this.onMove(e);
+  }
+
+  onVcb(text: string) {
+    const u = this.target();
+    const v = this.parse(text);
+    if (!u || !this.a || !this.b || v === null || v <= 0) return false;
+    const change = scaleUnderlay(u, this.a, this.b, v);
+    if (!change) return false;
+    this.ed.update(u.id, change);
+    this.ed.flash(`Scale set: the picture is ${this.ed.fmt(u.image.widthPx * change.mmPerPx)} across. Drag it into place, then lock it.`);
+    this.done();
+    return true;
+  }
+
+  private done() {
+    this.a = null;
+    this.b = null;
+    this.ed.setTool('select');
+  }
+
+  cancel() {
+    this.a = null;
+    this.b = null;
+    this.hint = this.baseHint();
+    super.cancel();
+  }
+}
+
 export function makeTool(name: ToolName, ed: Editor): Tool {
   switch (name) {
+    case 'picture_scale': return new PictureTool(ed, 'scale');
+    case 'picture_straighten': return new PictureTool(ed, 'straighten');
     case 'select': return new SelectTool(ed);
     case 'building': return new OutlineTool(ed, 'building');
     case 'zone': return new OutlineTool(ed, 'zone');

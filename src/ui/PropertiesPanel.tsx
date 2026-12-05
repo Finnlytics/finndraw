@@ -1,4 +1,4 @@
-import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, Plus, RefreshCw, RotateCw, Thermometer, Trash, X } from 'lucide-react';
+import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePlus, Plus, RefreshCw, RotateCw, Ruler, Thermometer, Trash, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { findComponent, palletFrom, truckFrom } from '@/model/components';
@@ -9,11 +9,12 @@ import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/mode
 import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
-  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS,
+  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay,
   TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
 } from '@/model/types';
 import { editLength, formatArea, parseLength } from '@/model/units';
 import { area, centroid, dist } from '@/model/vec2';
+import { underlaySize } from '@/model/underlay';
 import { formatAddress } from '@/model/address';
 import { DEFAULT_LEVELLER } from '@/model/ops';
 import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectField, Stat, TextField } from './Fields';
@@ -23,7 +24,7 @@ const TYPE_LABEL: Record<Element['type'], string> = {
   building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Column grid', door: 'Door', zone: 'Zone',
   racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
   marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study', mezzanine: 'Mezzanine',
-  conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area',
+  conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', underlay: 'Picture to trace over',
 };
 
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = (v) => v.replace(/_/g, ' ')) =>
@@ -380,6 +381,8 @@ function Body({ el, set }: { el: Element; set: Setter }) {
     }
     case 'mapping_study':
       return <StudyBody el={el} set={set} />;
+    case 'underlay':
+      return <UnderlayBody el={el} set={set} />;
     case 'mezzanine': {
       const stairs = el.stairs ?? [];
       const flights = mezzanineStairs(el);
@@ -725,6 +728,61 @@ function StudyBody({ el, set }: { el: MappingStudy; set: Setter }) {
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+function UnderlayBody({ el, set }: { el: Underlay; set: Setter }) {
+  const ed = useEditor();
+  const url = ed.pictureUrl(el);
+  const inFile = !!el.image.dataUrl;
+  const kb = url ? Math.round((url.length * 3) / 4 / 1024) : 0;
+  const [w, h] = underlaySize(el);
+  return (
+    <>
+      <Stat label="Picture" value={<span className="block max-w-40 truncate" title={el.image.fileName}>{el.image.fileName ?? 'Picture'}</span>} />
+      <Stat label="Pixels" value={`${el.image.widthPx} × ${el.image.heightPx}`} />
+      {!url && (
+        <div className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs">
+          <p className="mb-1.5">The picture isn't kept in this file. Pick {el.image.fileName ?? 'it'} again to see it.</p>
+          <Button size="sm" variant="outline" onClick={() => ed.relinkPicture(el.id)}><ImagePlus />Pick the picture</Button>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-1.5 pt-1">
+        <Button size="sm" variant="outline" disabled={el.hidden} onClick={() => { ed.select(el.id); ed.setTool('picture_scale'); }} title="Click two points a known distance apart, then type the real distance"><Ruler />Set the scale</Button>
+        <Button size="sm" variant="outline" disabled={el.hidden} onClick={() => { ed.select(el.id); ed.setTool('picture_straighten'); }} title="Click two points along a wall in the picture"><RotateCw />Straighten</Button>
+      </div>
+      <LengthField label="Width on the plan" value={Math.round(w)} onChange={(v) => v > 0 && set({ mmPerPx: v / el.image.widthPx })} hint="Sets the scale from the picture's full width" />
+      <Stat label="Height on the plan" value={ed.fmt(h)} />
+      <NumberField label="mm per pixel" value={Math.round(el.mmPerPx * 1000) / 1000} min={0.0001} onChange={(v) => v && v > 0 && set({ mmPerPx: v })} />
+      <Row label="Opacity">
+        <input
+          type="range"
+          min={5}
+          max={100}
+          step={5}
+          aria-label="Opacity"
+          value={Math.round((el.opacity ?? 0.5) * 100)}
+          className="w-full accent-primary"
+          onChange={(e) => {
+            // One undo step for the whole slide.
+            if (!ed.dragging) ed.begin();
+            el.opacity = Number(e.target.value) / 100;
+            ed.live();
+          }}
+          onPointerUp={() => ed.dragging && ed.end()}
+          onKeyUp={() => ed.dragging && ed.end()}
+          onBlur={() => ed.dragging && ed.end()}
+        />
+      </Row>
+      <CheckField label="Locked (can't be picked or moved on the plan)" value={el.locked} onChange={(v) => set({ locked: v || undefined })} />
+      <CheckField label="Hidden" value={el.hidden} onChange={(v) => set({ hidden: v || undefined })} />
+      <CheckField label={`Keep the picture in the file${url ? ` (${kb.toLocaleString('en-GB')} KB)` : ''}`} value={inFile} onChange={(v) => ed.setPictureInFile(el.id, v)} hint="Untick for a lighter file: FinnDraw then asks for the picture again when you open it" />
+      <PointField label="Bottom left corner" value={el.position} onChange={(p) => set({ position: p })} />
+      <NumberField label="Rotation, °" value={el.rotationDeg} min={-360} max={360} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+      <p className="text-[11px] text-muted-foreground">
+        The picture stays in your browser and your own file; nothing is uploaded. The checks, the 3D view and FinnWMS leave it out. Lock it once it lines up, so it doesn't move while you draw over it.
+      </p>
     </>
   );
 }

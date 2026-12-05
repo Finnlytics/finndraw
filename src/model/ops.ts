@@ -92,6 +92,7 @@ function typeDefaults(type: ElementType, input: ElementInput): Record<string, un
     }
     case 'equipment': return { equipmentType: 'other', rotationDeg: 0, widthMm: 1000, depthMm: 1000, heightMm: 1000 };
     case 'area': return { areaType: 'other', polygon: [] };
+    case 'underlay': return { name: 'Picture', rotationDeg: 0, mmPerPx: 50, opacity: 0.5 };
   }
 }
 
