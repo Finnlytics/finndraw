@@ -7,7 +7,7 @@ import {
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
-  type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType,
+  type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat,
 } from '../../src/model';
 import { loadLibrary } from './library';
 
@@ -82,6 +82,12 @@ Yard
   articulated or rigid, overallLengthMm, widthMm, frontOverhangMm, wheelbaseMm, rearOverhangMm, fifthWheelLeadMm,
   trailerLengthMm, trailerWidthMm, kingpinToFrontMm, kingpinToAxleMm, minTurningRadiusMm. check_swept_path works out
   where the body goes and what it hits; the library has vehicle.artic-16.5m.eu and vehicle.tractor-trailer-53ft.na.
+  reversePoints (optional) is a reversing leg after points: the path the middle of the back of the vehicle (the
+  trailer's back) backs along from where it stopped, usually ending at the outside face of a dock door. The trailer
+  follows it exactly; the tractor's line is an approximation, so say so when you report a reversing manoeuvre. To
+  back onto a dock, drive past the door and stop, then reverse: the back swings towards the door. Corners of the
+  reversing leg are rounded no tighter than the trailer can hold. validate's yard.dock check says which door it
+  backs onto, how square and centred it arrives, and whether it's a sight or blind side reverse.
 - site.designVehicle (a vehicle profile) is the yard's largest vehicle, for the apron and trailer bay checks; when
   missing, the region's usual one is used.
 
@@ -688,18 +694,19 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('check_swept_path', {
-    description: 'Drive a vehicle forwards along a path through the yard and say what its body hits (buildings, walls, columns, kerbs, parking and trailer bays, gate posts, equipment), where, and any turn tighter than it can make. Give the id of a swept_path in the layout, or points (the path of the middle of the steering axle) and a vehicle; add: true saves a new one as a swept_path element.',
+    description: 'Drive a vehicle along a path through the yard, forwards and then optionally reversing, and say what its body hits (buildings, walls, columns, kerbs, parking and trailer bays, gate posts, equipment), where, any turn tighter than it can make, and for a reversing leg the dock door it backs onto. Give the id of a swept_path in the layout, or points (the path of the middle of the steering axle) and a vehicle; reversePoints adds a reversing leg (the path of the back of the vehicle); add: true saves a new one as a swept_path element.',
     inputSchema: {
       path: pathArg,
       id: z.string().optional().describe('A swept_path already in the layout'),
       points: z.array(point).min(2).optional(),
+      reversePoints: z.array(point).min(1).optional().describe('A reversing leg after points: where the middle of the back of the vehicle backs to, from where it stopped'),
       vehicleComponentId: z.string().optional().describe('vehicle.artic-16.5m.eu (default) or vehicle.tractor-trailer-53ft.na; see list_components family vehicle'),
       turnRadiusMm: z.number().positive().optional().describe('Round corners to at least this radius'),
       clearanceMm: z.number().min(0).optional().describe('A margin kept clear round the body'),
       add: z.boolean().optional(),
       name: z.string().optional(),
     },
-  }, wrap(({ path, id, points, vehicleComponentId, turnRadiusMm, clearanceMm, add: save, name }) => {
+  }, wrap(({ path, id, points, reversePoints, vehicleComponentId, turnRadiusMm, clearanceMm, add: save, name }) => {
     if (vehicleComponentId && !findComponent(library, vehicleComponentId)) throw new Error(`No vehicle ${vehicleComponentId}. Use list_components with family vehicle.`);
     let l = files.read(path);
     let el: SweptPath;
@@ -709,7 +716,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       el = found;
     } else {
       if (!points) throw new Error('Give the id of a swept path, or points');
-      const input = { type: 'swept_path' as const, points, vehicleComponentId, turnRadiusMm, clearanceMm, name };
+      const input = { type: 'swept_path' as const, points, reversePoints, vehicleComponentId, turnRadiusMm, clearanceMm, name };
       if (save) {
         const { result } = change(path, (x) => addElement(x, input, library));
         el = result as SweptPath;
@@ -726,8 +733,23 @@ export function createServer(o: ServerOptions = {}): McpServer {
       maxArticulationDeg: Math.round(r.maxArticulationDeg),
       tightTurns: r.tight.map((t) => ({ point: t.index, at: t.at, radiusMm: t.radiusMm, vehicleNeedsMm: Math.max(el.turnRadiusMm ?? 0, el.vehicle.minTurningRadiusMm) })),
       hits: sweptHits(l, el).map((h) => ({ what: h.what, id: h.id, part: h.part, alongMm: Math.round(h.atMm), vehicleFrontAxleAt: round(h.pose.front) })),
-      endsWith: last && { frontAxle: round(last.front), tractor: last.tractor.map(round), trailer: last.trailer?.map(round) },
-      note: 'Driving forwards at low speed, with the steering axle on the path. Reversing is not modelled. Check important manoeuvres with swept path software.',
+      endsWith: last && { frontAxle: round(last.front), back: round(last.rear), tractor: last.tractor.map(round), trailer: last.trailer?.map(round) },
+      reversing: r.reverse && (() => {
+        const a = dockArrival(l, el, r);
+        const side = reverseSide(r.reverse.turn, driverSeat(l.site.region));
+        return {
+          fromMm: Math.round(r.reverse.fromMm),
+          turnRadiusMm: r.reverse.turnRadiusMm,
+          tightTurns: r.reverse.tight.map((t) => ({ point: t.index, at: t.at, radiusMm: t.radiusMm })),
+          startSwingDeg: r.reverse.startSwingDeg,
+          backSwings: r.reverse.turn,
+          side,
+          dock: a ? { door: a.door.doorNumber ?? a.door.id, offsetMm: a.offsetMm, skewDeg: a.skewDeg, gapMm: a.gapMm } : null,
+        };
+      })(),
+      note: r.reverse
+        ? 'Forwards with the steering axle on the path, then reversing with the back of the vehicle on reversePoints. The trailer\'s line reversing is exact for the model; the tractor\'s is an approximation and its steering isn\'t checked. Confirm reversing manoeuvres with swept path software.'
+        : 'Driving forwards at low speed, with the steering axle on the path. Add reversePoints for a reversing leg. Check important manoeuvres with swept path software.',
     });
   }));
 

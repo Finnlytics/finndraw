@@ -82,7 +82,19 @@ describe('MCP server', () => {
     const rep = await call('yard_report', { path: 'y.finndraw.json' });
     expect(rep.aprons[0]).toMatchObject({ door: 'D01', depthMm: 20000, what: 'Kerb 1' });
     expect(rep.designVehicle).toBeNull();
-    expect(rep.checked.map((c: { id: string }) => c.id)).toEqual(['yard.swept', 'yard.apron', 'yard.bays']);
+    expect(rep.checked.map((c: { id: string }) => c.id)).toEqual(['yard.swept', 'yard.dock', 'yard.apron', 'yard.bays']);
+  });
+
+  it('reverses a swept path onto a dock door and says how it arrives', async () => {
+    await call('create_site', { path: 'r.finndraw.json', name: 'Reversing' });
+    const { added: b } = await call('add_building', { path: 'r.finndraw.json', rect: { x: 0, y: 0, width: 60000, depth: 40000 } });
+    await call('add_door', { path: 'r.finndraw.json', buildingId: b.id, edge: 0, offsetMm: 30000, componentId: 'door.dock.eu' });
+    const r = await call('check_swept_path', { path: 'r.finndraw.json', points: [[0, -25000], [60000, -25000]], reversePoints: [[30000, -25000], [30000, -100]], add: true });
+    expect(r.hits).toEqual([]);
+    expect(r.reversing).toMatchObject({ fromMm: 60000, backSwings: 'left', side: null, dock: { door: 'D01', offsetMm: 0, gapMm: 100 } });
+    expect(r.note).toMatch(/approximation/);
+    const l = JSON.parse(readFileSync(join(root, 'r.finndraw.json'), 'utf8'));
+    expect(l.elements.find((e: { id: string }) => e.id === r.saved).reversePoints).toEqual([[30000, -25000], [30000, -100]]);
   });
 
   it('draws a small warehouse from scratch and exports its bins', async () => {

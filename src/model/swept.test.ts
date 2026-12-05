@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
-  type Point, type SweptPath, addElement, createLayout, dist, findComponent, polygonsTouch, roundPath, sceneSolids, steadyTurn, sweep, sweptHits,
-  sweptPath, validateSchema, vehicleFrom,
+  type Point, type SweptPath, type VehicleProfile, REVERSE_MAX_ARTICULATION_DEG, addElement, createLayout, dist, dockArrival, findComponent, polygonsTouch,
+  reverseSide, reverseTurnRadius, roundPath, sceneSolids, steadyTurn, sweep, sweptHits, sweptPath, translateElement, validateSchema, vehicleFrom,
 } from './index';
 
 const lib = loadLibrary('components');
@@ -104,5 +104,86 @@ describe('sweeping a vehicle along a path', () => {
     expect(polygonsTouch([[5, 5], [6, 5], [6, 6], [5, 6]], L)).toBe(false);
     expect(polygonsTouch([[1, 5], [3, 5], [3, 6], [1, 6]], L)).toBe(true);
     expect(polygonsTouch([[-5, -5], [20, -5], [20, 20], [-5, 20]], L)).toBe(true);
+  });
+});
+
+describe('reversing', () => {
+  const rigid: VehicleProfile = { id: 'rigid-10m', vehicleType: 'rigid', overallLengthMm: 10000, widthMm: 2500, frontOverhangMm: 1300, wheelbaseMm: 5500, rearOverhangMm: 3200, minTurningRadiusMm: 9000 };
+
+  it('backs the trailer straight back along its own line', () => {
+    const r = sweep([[0, 0], [40000, 0]], eu, { reversePoints: [[0, 0]] });
+    const stop = r.poses.find((p) => p.reverse)!;
+    const end = r.poses[r.poses.length - 1];
+    expect(r.reverse).toMatchObject({ fromMm: 40000, turn: 'straight', startSwingDeg: 0, approximate: true });
+    expect(end.reverse).toBe(true);
+    expect(end.rear[0]).toBeCloseTo(0, 3);
+    expect(Math.abs(end.rear[1])).toBeLessThan(1);
+    expect(end.rearHeading[0]).toBeCloseTo(1, 6);
+    // The tractor is still in front of the trailer, in line.
+    expect(r.maxArticulationDeg).toBeLessThan(0.01);
+    expect(end.front[0]).toBeGreaterThan(end.rear[0] + 12000);
+    expect(stop.s).toBeGreaterThan(40000);
+  });
+
+  it('keeps the back of the vehicle on the reversing line and the trailer trailing it, round a corner', () => {
+    // Drive east past the door, then back round to the left onto a door facing south at x = 30 m.
+    const r = sweep([[0, -25000], [60000, -25000]], eu, { reversePoints: [[30000, -25000], [30000, -100]] });
+    const rev = r.reverse!;
+    expect(rev.tight).toEqual([]);
+    expect(rev.turnRadiusMm).toBe(reverseTurnRadius(eu));
+    // The back follows the rounded reversing path to within a few millimetres.
+    const onPath = r.poses.filter((p) => p.reverse).every((p) => Math.min(...rev.path.map((q) => dist(q, p.rear))) < 60);
+    expect(onPath).toBe(true);
+    const end = r.poses[r.poses.length - 1];
+    expect(dist(end.rear, [30000, -100])).toBeLessThan(1);
+    // After 17 m straight the trailer is square to the door, pointing out (south).
+    expect(end.rearHeading[1]).toBeLessThan(-0.999);
+    // Its back swings to the left of the cab: sight side for a left-hand drive cab, blind side in the UK.
+    expect(rev.turn).toBe('left');
+    expect(reverseSide(rev.turn, 'left')).toBe('sight');
+    expect(reverseSide(rev.turn, 'right')).toBe('blind');
+    expect(r.maxArticulationDeg).toBeGreaterThan(20);
+    expect(r.maxArticulationDeg).toBeLessThan(90);
+  });
+
+  it('rounds the reversing leg no tighter than the trailer can hold, and flags tighter corners', () => {
+    // The WB-67's trailer never settles at the tractor's tightest turn, so its reversing legs are
+    // rounded for the trailer at the articulation limit instead.
+    const kp = na.kingpinToAxleMm! / Math.sin((REVERSE_MAX_ARTICULATION_DEG * Math.PI) / 180);
+    expect(reverseTurnRadius(na)).toBe(Math.round(Math.hypot(Math.sqrt(kp ** 2 - na.kingpinToAxleMm! ** 2), na.trailerLengthMm! - na.kingpinToFrontMm! - na.kingpinToAxleMm!)));
+    const r = sweep([[0, 0], [60000, 0]], eu, { reversePoints: [[40000, 0], [36000, 3000], [36000, 20000]] });
+    // Point 2 of the reversing leg turns back on itself within 4 m; numbered from the first point clicked.
+    expect(r.reverse!.tight.map((t) => t.index)).toContain(2);
+    expect(sweep([[0, 0], [60000, 0]], eu, { reversePoints: [[30000, 0], [30000, 20000]] }).reverse!.tight).toEqual([]);
+  });
+
+  it('reports the swing the tractor needs when the reversing leg starts across the trailer', () => {
+    const r = sweep([[0, 0], [40000, 0]], eu, { reversePoints: [[20000, 12000]] });
+    expect(r.reverse!.startSwingDeg).toBeGreaterThan(15);
+  });
+
+  it('reverses a rigid vehicle with its rear axle trailing the back', () => {
+    const r = sweep([[0, -25000], [40000, -25000]], rigid, { reversePoints: [[20000, -25000], [20000, -100]] });
+    const end = r.poses[r.poses.length - 1];
+    expect(end.trailer).toBeUndefined();
+    expect(dist(end.rear, [20000, -100])).toBeLessThan(1);
+    expect(dist(end.drive, end.rear)).toBeCloseTo(rigid.rearOverhangMm, 0);
+    expect(r.reverse!.turn).toBe('left');
+    expect(r.reverse!.turnRadiusMm).toBe(Math.round(Math.hypot(Math.sqrt(9000 ** 2 - 5500 ** 2), 3200)));
+  });
+
+  it('is part of the element: valid, moved with it, and backing onto a dock door doesn\'t count as hitting the wall', () => {
+    const l = createLayout();
+    addElement(l, { type: 'building', id: 'b', name: 'Warehouse', outline: [[0, 0], [60000, 0], [60000, 40000], [0, 40000]], heightMm: 10000 });
+    addElement(l, { type: 'door', id: 'd', componentId: 'door.dock.eu', buildingId: 'b', edge: 0, offsetMm: 30000 }, lib);
+    const p = addElement(l, { type: 'swept_path', points: [[0, -25000], [60000, -25000]], reversePoints: [[30000, -25000], [30000, -100]] }, lib) as SweptPath;
+    expect(validateSchema(l)).toEqual([]);
+    expect(dockArrival(l, p)).toMatchObject({ offsetMm: 0, gapMm: 100 });
+    expect(sweptHits(l, p)).toEqual([]);
+    // Backed 400 mm into the wall, the trailer hits it.
+    p.reversePoints = [[30000, -25000], [30000, 400]];
+    expect(sweptHits(l, p).map((h) => h.what)).toEqual(['Warehouse']);
+    translateElement(l, p, [1000, 0]);
+    expect(p.reversePoints).toEqual([[31000, -25000], [31000, 400]]);
   });
 });

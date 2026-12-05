@@ -7,9 +7,9 @@ import type { Collector } from './checks';
 import { type ComponentLibrary, findComponent, vehicleFrom } from './components';
 import { buildingEdge, doorPlace, ofType, outlines, rowCells, stripQuads } from './geometry';
 import { FIGURES, type Figure } from './standards';
-import { sweptPath, type VehiclePose } from './swept';
-import type { Door, Element, Layout, Point, SiteRegion, VehicleProfile } from './types';
-import { bounds, dot, edges, pointInPolygon, scale, sub } from './vec2';
+import { type SweptResult, sweptPath, type VehiclePose } from './swept';
+import type { Door, Element, Layout, Point, SiteRegion, SweptPath, VehicleProfile } from './types';
+import { add, bounds, dist, dot, edges, pointInPolygon, scale, sub } from './vec2';
 
 const label = (el: { id: string; name?: string }) => el.name ?? el.id;
 const metres = (mm: number) => `${(Math.round(mm / 100) / 10).toLocaleString('en-GB')} m`;
@@ -107,23 +107,72 @@ export interface SweptHit {
   part: 'tractor' | 'trailer';
 }
 
+/** Where a reversing swept path ends: the dock door it backs onto, how square and how far off centre. */
+export interface DockArrival {
+  door: Door;
+  /** From the door's centre line to the middle of the back of the vehicle, across the door. */
+  offsetMm: number;
+  /** Angle between the last unit (the trailer) and straight out from the door, degrees. */
+  skewDeg: number;
+  /** From the wall's outside face to the back of the vehicle; negative is into the wall. */
+  gapMm: number;
+}
+
+/** The back of a reversing path ends this near a dock door to count as backing onto it. */
+const ARRIVE_ACROSS_MM = 1500, ARRIVE_OUT_MM = 3000;
+
+/** The dock door a reversing swept path backs onto, or null if it doesn't end at one. */
+export function dockArrival(layout: Layout, el: SweptPath, r: SweptResult = sweptPath(el)): DockArrival | null {
+  if (!r.reverse) return null;
+  const end = r.poses[r.poses.length - 1];
+  if (!end) return null;
+  let best: DockArrival | null = null, score = Infinity;
+  for (const d of ofType(layout, 'door')) {
+    if (d.doorType !== 'dock') continue;
+    const place = doorPlace(layout, d);
+    if (!place?.building) continue;
+    const out = scale(place.edge.inward, -1), along = place.edge.dir;
+    const u = dot(sub(end.rear, place.center), along), v = dot(sub(end.rear, place.center), out);
+    if (Math.abs(u) > d.widthMm / 2 + ARRIVE_ACROSS_MM || v < -ARRIVE_OUT_MM || v > ARRIVE_OUT_MM) continue;
+    if (Math.abs(u) + Math.abs(v) >= score) continue;
+    score = Math.abs(u) + Math.abs(v);
+    const skew = (Math.acos(Math.max(-1, Math.min(1, dot(end.rearHeading, out)))) * 180) / Math.PI;
+    best = { door: d, offsetMm: Math.round(Math.abs(u)), skewDeg: Math.round(skew * 10) / 10, gapMm: Math.round(v) };
+  }
+  return best;
+}
+
+/** The trailer's outline with its back pulled in, for testing a trailer backed up to a dock against that building. */
+const DOCK_TRIM_MM = 300;
+function trimBack(poly: Point[], heading: Point): Point[] {
+  const t = scale(heading, DOCK_TRIM_MM);
+  return [add(poly[0], t), poly[1], poly[2], add(poly[3], t)];
+}
+
 /**
  * Where a swept path's vehicle hits something: the first touch with each obstacle. The bay a path
- * starts or ends in (where the vehicle parks) doesn't count.
+ * starts or ends in (where the vehicle parks) doesn't count, and nor does the back of a vehicle
+ * reversing onto a dock door touching that building's wall (it's meant to: the last 300 mm of it
+ * are left out of the test against that building).
  */
-export function sweptHits(layout: Layout, el: Extract<Element, { type: 'swept_path' }>): SweptHit[] {
+export function sweptHits(layout: Layout, el: SweptPath): SweptHit[] {
   const r = sweptPath(el);
   if (!r.poses.length) return [];
-  const ends = [el.points[0], el.points[el.points.length - 1]];
+  const last = el.reversePoints?.length ? el.reversePoints[el.reversePoints.length - 1] : el.points[el.points.length - 1];
+  const ends = [el.points[0], last];
   const obs = yardObstacles(layout).filter((o) => !((o.kind === 'parking' || o.kind === 'trailer_bay') && ends.some((p) => pointInPolygon(p, o.poly))));
+  const dockBuilding = dockArrival(layout, el, r)?.door.buildingId;
   const hits: SweptHit[] = [];
   const done = new Set<string>();
   for (const pose of r.poses) {
-    for (const [part, poly] of [['tractor', pose.tractor], ['trailer', pose.trailer]] as const) {
-      if (!poly) continue;
+    for (const [part, body] of [['tractor', pose.tractor], ['trailer', pose.trailer]] as const) {
+      if (!body) continue;
+      const lastBody = part === 'trailer' || !pose.trailer;
       for (const o of obs) {
         const key = `${o.id}|${o.what}`;
-        if (done.has(key) || !polygonsTouch(poly, o.poly)) continue;
+        if (done.has(key)) continue;
+        const poly = pose.reverse && lastBody && o.id === dockBuilding ? trimBack(body, pose.rearHeading) : body;
+        if (!polygonsTouch(poly, o.poly)) continue;
         done.add(key);
         hits.push({ id: o.id, what: o.what, atMm: pose.s, pose, part });
       }
@@ -149,12 +198,85 @@ function sweptChecks(layout: Layout, c: Collector) {
     for (const t of r.tight) {
       c.warn('yard.swept', `${label(p)}: the turn at point ${t.index + 1} is rounded to ${metres(t.radiusMm)}, tighter than the ${v} can turn (${metres(Math.max(p.turnRadiusMm ?? 0, p.vehicle.minTurningRadiusMm))}), because the legs either side are too short`, p.id);
     }
-    if (r.maxArticulationDeg > 90) c.warn('yard.swept', `${label(p)}: the trailer turns ${Math.round(r.maxArticulationDeg)}° to the tractor, past 90°, so it would jackknife`, p.id);
+    if (r.maxArticulationDeg > 90) c.warn('yard.swept', `${label(p)}: the trailer turns ${Math.round(r.maxArticulationDeg)}° to the tractor, past 90°, so it would jackknife${r.reverse ? ' (reversing is worked out approximately)' : ''}`, p.id);
+    const rev = r.reverse;
+    if (rev) {
+      for (const t of rev.tight) {
+        c.warn('yard.swept', `${label(p)}: reversing, the turn at point ${t.index} of the reversing leg is rounded to ${metres(t.radiusMm)}, tighter than the back of the ${v} can follow (${metres(rev.turnRadiusMm)}), because the legs either side are too short`, p.id);
+      }
+      if (rev.startSwingDeg > REVERSE_SWING_DEG) {
+        c.warn('yard.swept', `${label(p)}: to start reversing, the ${p.vehicle.vehicleType === 'articulated' ? 'tractor' : 'vehicle'} would have to swing ${rev.startSwingDeg}° from where it stopped. Stop further on, or start the reversing leg in line with the ${p.vehicle.vehicleType === 'articulated' ? 'trailer' : 'vehicle'}`, p.id);
+      }
+    }
   }
+  const reversing = paths.filter((p) => p.reversePoints?.length).length;
   c.summary('yard.swept', 'Swept paths', paths.length,
     paths.length
-      ? `${paths.length} swept paths, driven forwards with the corners rounded to each vehicle's tightest turn, against buildings, walls, columns, kerbs, parking and trailer bays (not the bay a path starts or ends in), gate posts and equipment. Reversing isn't modelled yet`
+      ? `${paths.length} swept paths, driven with the corners rounded to each vehicle's tightest turn, against buildings, walls, columns, kerbs, parking and trailer bays (not the bay a path starts or ends in), gate posts and equipment.${reversing ? ` ${reversing} of them reverse: the trailer's line follows from the back of the vehicle exactly, the tractor's is an approximation, so confirm a reversing manoeuvre with swept path software` : ''}`
       : 'No swept paths (draw one with the Swept path tool, S)');
+}
+
+/** A swing at the start of reversing bigger than this is reported: the tractor can't turn on the spot. */
+const REVERSE_SWING_DEG = 15;
+
+/** Which seat the driver sits in for a region's traffic: left-hand drive cabs drive on the right. */
+export function driverSeat(region: SiteRegion | undefined): 'left' | 'right' | null {
+  if (region === 'uk') return 'right';
+  if (region === 'na' || region === 'eu' || region === 'latam' || region === 'mena') return 'left';
+  return null;
+}
+
+/** Sight side when the back swings to the driver's side (the driver sees the trailer come round), blind side otherwise. */
+export function reverseSide(turn: 'left' | 'right' | 'straight', seat: 'left' | 'right' | null): 'sight' | 'blind' | 'straight' | null {
+  if (turn === 'straight') return 'straight';
+  if (!seat) return null;
+  return turn === seat ? 'sight' : 'blind';
+}
+
+// --- reversing onto dock doors ---------------------------------------------------------
+
+function dockApproachChecks(layout: Layout, c: Collector) {
+  const paths = ofType(layout, 'swept_path').filter((p) => p.reversePoints?.length);
+  const seat = driverSeat(layout.site.region);
+  const f = FIGURES.dockLip;
+  const slack = f.value - 102;
+  const sides: string[] = [];
+  for (const p of paths) {
+    const r = sweptPath(p);
+    const end = r.poses[r.poses.length - 1];
+    if (!r.reverse || !end) continue;
+    const side = reverseSide(r.reverse.turn, seat);
+    const a = dockArrival(layout, p, r);
+    const name = label(p);
+    if (!a) {
+      const docks = ofType(layout, 'door').filter((d) => d.doorType === 'dock').map((d) => doorPlace(layout, d)?.center).filter((x): x is Point => !!x);
+      const near = docks.length ? Math.min(...docks.map((q) => dist(q, end.rear))) : null;
+      c.warn('yard.dock', `${name}: the reversing leg doesn't end at a dock door${near !== null ? ` (the nearest is ${metres(near)} from the back of the vehicle)` : ''}`, p.id);
+      continue;
+    }
+    const door = `dock door ${a.door.doorNumber ?? label(a.door)}`;
+    sides.push(`${name} backs onto ${door}${side ? `, ${side === 'straight' ? 'straight back' : `${side} side`}` : ''}`);
+    const width = p.vehicle.trailerWidthMm ?? p.vehicle.widthMm;
+    const skewMm = width * Math.sin((a.skewDeg * Math.PI) / 180);
+    if (skewMm > slack) {
+      c.warn('yard.dock', `${name}: the ${p.vehicle.vehicleType === 'articulated' ? 'trailer' : 'vehicle'} arrives at ${door} ${a.skewDeg}° off square, so one back corner is ${Math.round(skewMm)} mm further out than the other, more than the ${slack} mm the leveller's lip allows (reversing is worked out approximately)`, p.id, f);
+    }
+    if (a.door.leveller) {
+      const allowed = (width - a.door.leveller.widthMm) / 2;
+      if (a.offsetMm > Math.max(allowed, 0)) {
+        c.warn('yard.dock', `${name}: the back of the vehicle is ${a.offsetMm} mm off the centre of ${door}, so the ${Math.round(a.door.leveller.widthMm)} mm leveller wouldn't land wholly on its ${Math.round(width)} mm bed (it allows ${Math.round(Math.max(allowed, 0))} mm)`, p.id);
+      }
+      if (a.gapMm > f.value) {
+        c.warn('yard.dock', `${name}: the back of the vehicle stops ${a.gapMm} mm out from ${door}; the leveller's lip reaches about ${f.value} mm out with 4 in inside the trailer`, p.id, f);
+      }
+    }
+    if (a.gapMm < -50) c.warn('yard.dock', `${name}: the back of the vehicle goes ${-a.gapMm} mm into the wall at ${door}`, p.id);
+  }
+  c.summary('yard.dock', 'Reversing onto dock doors', paths.length,
+    paths.length
+      ? `${paths.length} swept paths with a reversing leg: the dock door each backs onto, how square the trailer arrives (the leveller's lip allows ${slack} mm between its back corners), how far off the door's centre against the leveller's width, and how far out it stops.${sides.length ? ` ${sides.join('; ')}.` : ''}${seat ? ` Sight and blind side are for a ${seat}-hand drive cab.` : ' Set the region for sight and blind side.'} Reversing is worked out approximately`
+      : 'No swept paths with a reversing leg (draw one with the Swept path tool, S, and press R where the vehicle stops to reverse)',
+    paths.length ? f : null);
 }
 
 // --- apron depth ----------------------------------------------------------------------
@@ -237,6 +359,13 @@ function apronChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
   const v = designVehicle(layout, library, region ?? undefined);
   let looked = 0;
   let fig: Figure | undefined;
+  const arrivals = ofType(layout, 'swept_path').filter((p) => p.reversePoints?.length).flatMap((p) => {
+    const a = dockArrival(layout, p);
+    if (!a) return [];
+    const r = sweptPath(p);
+    const clear = !sweptHits(layout, p).length && r.maxArticulationDeg <= 90 && !r.tight.length && !r.reverse?.tight.length;
+    return [{ door: a.door, path: p, clear }];
+  });
   if (v && region) {
     const obs = yardObstacles(layout);
     // Door centres: the nearest neighbouring dock door on the same wall.
@@ -251,7 +380,13 @@ function apronChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
       const need = apronNeeded(v, region, centres(d));
       fig = need.f;
       if (a.depthMm < need.needMm) {
-        c.warn('yard.apron', `Dock door ${d.doorNumber ?? label(d)} has ${metres(a.depthMm)} clear in front of it${a.what ? ` to ${a.what}` : ''}; the ${v.name ?? v.id} needs about ${metres(need.needMm)} (its ${metres(v.overallLengthMm)} plus ${metres(need.roomMm)} to manoeuvre)`, d.id, need.f);
+        // A reversing swept path onto the door shows whether the shorter apron works for that approach.
+        const onto = arrivals.filter((x) => x.door.id === d.id);
+        const clear = onto.find((x) => x.clear);
+        const shown = clear
+          ? `; the reversing swept path ${label(clear.path)} backs onto it clear, so it may work for that approach (reversing is worked out approximately: confirm it with swept path software)`
+          : onto.length ? `; the reversing swept path ${label(onto[0].path)} onto it has problems (see Swept paths)` : '';
+        c.warn('yard.apron', `Dock door ${d.doorNumber ?? label(d)} has ${metres(a.depthMm)} clear in front of it${a.what ? ` to ${a.what}` : ''}; the ${v.name ?? v.id} needs about ${metres(need.needMm)} (its ${metres(v.overallLengthMm)} plus ${metres(need.roomMm)} to manoeuvre)${shown}`, d.id, need.f);
       }
     }
   }
@@ -259,7 +394,7 @@ function apronChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
     !docks.length ? 'No dock doors in outside walls'
       : !region ? 'Not checked: the site has no region, so there\'s no figure or design vehicle (set the region under Site)'
         : !v ? 'Not checked: no design vehicle'
-          : `${looked} dock doors: the clear depth straight out from each, across its width, to the nearest building, wall, kerb, parking, trailer bay (not ones starting at the dock), gate post, equipment or the site boundary, against the ${v.name ?? v.id}. Up to ${metres(APRON_LOOK_MM)} is measured`,
+          : `${looked} dock doors: the clear depth straight out from each, across its width, to the nearest building, wall, kerb, parking, trailer bay (not ones starting at the dock), gate post, equipment or the site boundary, against the ${v.name ?? v.id}. Up to ${metres(APRON_LOOK_MM)} is measured. ${arrivals.length ? `${new Set(arrivals.map((x) => x.door.id)).size} of them have a reversing swept path onto them, which a short apron is judged against` : 'A reversing swept path onto a door (S, then R where it stops) shows whether a short apron works for that approach'}`,
     fig ?? (region === 'na' ? FIGURES.apronNa : region ? FIGURES.apronEu : null));
 }
 
@@ -299,6 +434,7 @@ function bayChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
 /** Run the yard checks. */
 export function yardChecks(layout: Layout, library: ComponentLibrary, c: Collector) {
   sweptChecks(layout, c);
+  dockApproachChecks(layout, c);
   apronChecks(layout, library, c);
   bayChecks(layout, library, c);
 }

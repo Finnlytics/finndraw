@@ -1083,6 +1083,10 @@ export class Editor {
       return;
     }
     if (e.key === 'Delete' || e.key === 'Backspace') return this.deleteSelection();
+    if (e.key.length === 1 && this.tool.busy() && this.tool.onLetter(k)) {
+      e.preventDefault();
+      return;
+    }
     if (k === 'q') return this.rotateSelection(e.shiftKey ? -90 : 90);
     if (k === 'f') return this.zoomExtents(e.shiftKey);
     if (k === 'l') return this.setShowLoads(!this.showLoads);

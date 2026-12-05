@@ -264,7 +264,7 @@ describe('checkLayout', () => {
     expect(r.checked.map((c) => c.id)).toEqual([
       'dock.centres', 'dock.height', 'door.width', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
       'racking.overlap', 'racking.wall', 'racking.column', 'aisle.column', 'mezzanine.load', 'mapping.grid', 'mapping.heights', 'mapping.results',
-      'yard.swept', 'yard.apron', 'yard.bays',
+      'yard.swept', 'yard.dock', 'yard.apron', 'yard.bays',
     ]);
     const { CHECKS } = await import('./checks');
     expect(CHECKS.map((c) => c.id)).toEqual(r.checked.map((c) => c.id));
@@ -483,6 +483,58 @@ describe('the yard', () => {
     l.elements = l.elements.filter((e) => e.id !== 'cars');
     (l.elements.find((e) => e.id === 'p') as never as { points: Point[] }).points = [[-20000, -30000], [-14000, -30000], [-14000, -24000]];
     expect(flagged(l, 'yard.swept')[0].message).toMatch(/rounded to 6 m, tighter than the Articulated lorry, 16.5 m can turn \(10.8 m\)/);
+  });
+});
+
+describe('reversing onto dock doors', () => {
+  const docked = (region: Layout['site']['region'] = 'uk') => {
+    const l = site(region);
+    addElement(l, { type: 'door', id: 'd', componentId: 'door.dock.eu', buildingId: 'b', edge: 0, offsetMm: 30000 }, lib);
+    addElement(l, { type: 'swept_path', id: 'p', name: 'Onto D01', points: [[0, -25000], [60000, -25000]], reversePoints: [[30000, -25000], [30000, -100]] }, lib);
+    return l;
+  };
+  const path = (l: Layout) => l.elements.find((e) => e.id === 'p') as never as { reversePoints: Point[] };
+
+  it('finds the door a reversing path backs onto, square and centred, and says which side the driver backs', () => {
+    const l = docked();
+    expect(flagged(l, 'yard.dock')).toEqual([]);
+    expect(flagged(l, 'yard.swept')).toEqual([]);
+    const s = summary(l, 'yard.dock');
+    expect(s).toMatchObject({ checked: 1, flagged: 0, ref: { figureId: 'dock.lip', confirmed: true } });
+    expect(s.note).toMatch(/Onto D01 backs onto dock door D01, blind side\. Sight and blind side are for a right-hand drive cab\. Reversing is worked out approximately/);
+    expect(summary(docked('eu'), 'yard.dock').note).toMatch(/sight side/);
+  });
+
+  it('flags a trailer that arrives off square, off centre or short of the dock', () => {
+    const l = docked();
+    // Backing in along a slant leaves the trailer at an angle to the door.
+    path(l).reversePoints = [[27000, -25000], [30000, -100]];
+    expect(flagged(l, 'yard.dock').map((i) => i.message)).toEqual(expect.arrayContaining([expect.stringMatching(/arrives at dock door D01 [\d.]+° off square.*more than the 203 mm the leveller's lip allows/)]));
+    path(l).reversePoints = [[30400, -25000], [30400, -100]];
+    expect(flagged(l, 'yard.dock')[0].message).toMatch(/400 mm off the centre of dock door D01, so the 2000 mm leveller wouldn't land wholly on its 2550 mm bed \(it allows 275 mm\)/);
+    path(l).reversePoints = [[30000, -25000], [30000, -1000]];
+    expect(flagged(l, 'yard.dock')[0].message).toMatch(/stops 1000 mm out from dock door D01/);
+  });
+
+  it('flags a reversing leg that ends away from any dock door, and one that starts across the trailer', () => {
+    const l = docked();
+    path(l).reversePoints = [[45000, -25000], [45000, -10000]];
+    expect(flagged(l, 'yard.dock')[0].message).toMatch(/doesn't end at a dock door \(the nearest is 18 m from the back of the vehicle\)/);
+    path(l).reversePoints = [[40000, -10000]];
+    expect(flagged(l, 'yard.swept').map((i) => i.message)).toEqual(expect.arrayContaining([expect.stringMatching(/to start reversing, the tractor would have to swing \d+° from where it stopped/)]));
+  });
+
+  it('judges a short apron against a clear reversing path onto the door', () => {
+    const l = docked();
+    addElement(l, { type: 'kerb', id: 'k2', name: 'Kerb', points: [[0, -22000], [25000, -22000]] }, lib);
+    addElement(l, { type: 'kerb', id: 'k3', name: 'Island', points: [[29000, -22000], [31000, -22000]] }, lib);
+    const msgs = flagged(l, 'yard.apron').map((x) => x.message);
+    expect(msgs[0]).toMatch(/21.9 m clear in front of it to Island.*the reversing swept path Onto D01 onto it has problems/);
+    l.elements = l.elements.filter((e) => e.id !== 'k3');
+    addElement(l, { type: 'kerb', id: 'k4', name: 'Far kerb', points: [[25000, -23000], [35000, -23000]] }, lib);
+    path(l).reversePoints = [[30000, -16000], [30000, -100]];
+    (l.elements.find((e) => e.id === 'p') as never as { points: Point[] }).points = [[0, -16000], [60000, -16000]];
+    expect(flagged(l, 'yard.apron')[0].message).toMatch(/backs onto it clear, so it may work for that approach/);
   });
 });
 

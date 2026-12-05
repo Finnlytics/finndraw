@@ -2467,7 +2467,7 @@
       }
     },
     "swept_path": {
-      "description": "The path a vehicle drives forwards through the yard: points is the path of the middle of its steering axle, with corners rounded to at least its tightest turn. FinnDraw works out where its body goes and checks it against the site.",
+      "description": "The path a vehicle drives through the yard: points is the path of the middle of its steering axle driving forwards, with corners rounded to at least its tightest turn, and reversePoints an optional reversing leg after it. FinnDraw works out where its body goes and checks it against the site.",
       "type": "object",
       "required": [
         "id",
@@ -2510,6 +2510,14 @@
         },
         "clearanceMm": {
           "$ref": "#/$defs/mm"
+        },
+        "reversePoints": {
+          "description": "A reversing leg after points: the path the middle of the back of the vehicle (the trailer's back, for an articulated vehicle) backs along from where it stopped, usually onto a dock door. Reversing is worked out approximately.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 1
         }
       }
     }

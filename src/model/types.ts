@@ -794,4 +794,9 @@ export interface SweptPath extends Base {
   turnRadiusMm?: number;
   /** A margin kept clear round the vehicle's body for the check. Default 0. */
   clearanceMm?: number;
+  /**
+   * A reversing leg after `points`: the path the middle of the back of the vehicle (the trailer's
+   * back, for an articulated vehicle) backs along, from where it stopped. Usually ends at a dock door.
+   */
+  reversePoints?: Point[];
 }

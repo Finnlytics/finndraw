@@ -43,6 +43,12 @@ export const FIGURES = {
     source: '3500 to 4500 mm is common in Europe; no standard or maker\'s figure was found', confirmed: false,
     checkAgainst: 'the dock door, shelter and leveller maker\'s drawings',
   },
+  dockLip: {
+    id: 'dock.lip', name: 'leveller lip past the bumpers', value: 305,
+    shown: 'The lip reaches 12 in (305 mm) past the 4 in (102 mm) bumpers and must rest at least 4 in (102 mm) inside the trailer',
+    source: `${MHI}: a standard 16 in lip projects 12 in beyond the bumpers, and must reach at least 4 in into the truck (ANSI MH30.1); bumpers are 4 in. FinnDraw takes the 8 in (203 mm) between as the most one back corner of a trailer can stand further out than the other, and 12 in from the wall face as the furthest the back can stop`, url: MHI_URL, confirmed: true,
+    checkAgainst: 'your leveller maker\'s lip and bumper dimensions',
+  },
   dockHeightNa: {
     id: 'dock.height.na', name: 'dock height', value: 1168, max: 1321, regions: ['na'],
     source: `${MHI}: most trucks need 46 to 52 in; WBDG quotes 55 in as typical`, url: MHI_URL, confirmed: true,
