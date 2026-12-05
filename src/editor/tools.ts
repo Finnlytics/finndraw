@@ -52,7 +52,8 @@ export const emptyOverlay = (): Overlay => ({ lines: [], polys: [], markers: [],
 /** Snap a plan point; zoom is screen pixels per millimetre where the point is (it differs in 3D). */
 export function snapPoint(ed: Editor, p: Point, zoom: number, alt: boolean, from?: Point | null, exclude?: Set<string>): Snap {
   return infer(
-    { layout: ed.layout, library: ed.library, zoom, inf: ed.inf, lock: ed.axisLock, exclude, enabled: !ed.noSnap && !alt },
+    // A finger snaps from further away: the tolerances are in screen pixels at this zoom.
+    { layout: ed.layout, library: ed.library, zoom: zoom / ed.pxScale, inf: ed.inf, lock: ed.axisLock, exclude, enabled: !ed.noSnap && !alt },
     ed.targets(exclude),
     p,
     from,
@@ -200,7 +201,7 @@ function footprint(layout: Layout, el: Element): number {
 }
 
 export function pickElement(ed: Editor, p: Point, tolPx = 4): Element | null {
-  const tol = tolPx / ed.plan.zoom;
+  const tol = ed.px(tolPx);
   let best: { el: Element; a: number } | null = null;
   for (const el of ed.layout.elements) {
     if (ed.pinned(el) || !hitElement(ed.layout, el, p, tol)) continue;
@@ -243,7 +244,7 @@ class SelectTool extends Tool {
   busy() { return !!this.drag; }
 
   private handleAt(e: PtrEvt): { id: string; index: number } | null {
-    const tol = 7 / this.ed.plan.zoom;
+    const tol = this.ed.px(7);
     for (const id of this.ed.selection) {
       const el = this.ed.element(id);
       if (!el) continue;
@@ -255,7 +256,8 @@ class SelectTool extends Tool {
   }
 
   onDown(e: PtrEvt) {
-    const h = this.handleAt(e);
+    // The viewer selects but moves and reshapes nothing.
+    const h = this.ed.readOnly ? null : this.handleAt(e);
     if (h) {
       const el = this.ed.element(h.id)!;
       const vs = vertices(el);
@@ -268,7 +270,7 @@ class SelectTool extends Tool {
       if (e.shift) this.ed.select(hit.id, true);
       else if (!this.ed.selection.includes(hit.id)) this.ed.select(hit.id);
       const ids = this.ed.selection.slice();
-      if (!ids.includes(hit.id)) return;
+      if (!ids.includes(hit.id) || this.ed.readOnly) return;
       const grab = this.snap(e, null, new Set(ids)).p;
       const movable = ids.filter((id) => !this.ed.pinned(this.ed.element(id)));
       this.drag = { kind: 'move', move: new MoveDrag(this.ed, movable, grab), x: e.x, y: e.y, started: false };
@@ -283,12 +285,12 @@ class SelectTool extends Tool {
     const d = this.drag;
     const o = emptyOverlay();
     if (!d) {
-      const h = this.handleAt(e);
+      const h = this.ed.readOnly ? null : this.handleAt(e);
       this.ed.setHover(h ? h.id : pickElement(this.ed, e.p)?.id ?? null);
       this.show(o);
       return;
     }
-    const moved = Math.hypot(e.x - d.x, e.y - d.y) > 3;
+    const moved = Math.hypot(e.x - d.x, e.y - d.y) > 3 * this.ed.pxScale;
     if (d.kind === 'box') {
       if (moved) o.box = { a: d.a, b: e.p, crossing: e.x < d.x };
       this.show(o);
@@ -318,7 +320,7 @@ class SelectTool extends Tool {
     this.drag = null;
     if (!d) return;
     if (d.kind === 'box') {
-      if (Math.hypot(e.x - d.x, e.y - d.y) > 3) {
+      if (Math.hypot(e.x - d.x, e.y - d.y) > 3 * this.ed.pxScale) {
         const crossing = e.x < d.x;
         const lo: Point = [Math.min(d.a[0], e.p[0]), Math.min(d.a[1], e.p[1])];
         const hi: Point = [Math.max(d.a[0], e.p[0]), Math.max(d.a[1], e.p[1])];
@@ -367,7 +369,7 @@ class OutlineTool extends Tool {
   busy() { return this.pts.length > 0; }
 
   private closing(s: Snap) {
-    return this.pts.length >= 3 && dist(s.p, this.pts[0]) < 10 / this.ed.plan.zoom;
+    return this.pts.length >= 3 && dist(s.p, this.pts[0]) < this.ed.px(10);
   }
 
   onDown(e: PtrEvt) {
@@ -382,7 +384,7 @@ class OutlineTool extends Tool {
   }
 
   onUp(e: PtrEvt) {
-    if (this.pts.length === 1 && this.down && Math.hypot(e.x - this.down.x, e.y - this.down.y) > 6) {
+    if (this.pts.length === 1 && this.down && Math.hypot(e.x - this.down.x, e.y - this.down.y) > 6 * this.ed.pxScale) {
       const s = this.snap(e, this.pts[0]);
       this.rect(this.pts[0], s.p);
     }
@@ -402,7 +404,7 @@ class OutlineTool extends Tool {
     const o = emptyOverlay();
     const from = this.pts[this.pts.length - 1];
     const s = this.snap(e, from);
-    const dragging = this.pts.length === 1 && this.down && Math.hypot(e.x - this.down.x, e.y - this.down.y) > 6;
+    const dragging = this.pts.length === 1 && this.down && Math.hypot(e.x - this.down.x, e.y - this.down.y) > 6 * this.ed.pxScale;
     if (dragging) {
       const r = rectPts(this.pts[0], s.p);
       o.polys.push({ points: r, closed: true });
@@ -629,7 +631,7 @@ class LineTool extends Tool {
     const from = this.pts[this.pts.length - 1];
     if (from && dist(from, p) < 1) return;
     // A kerb closes into an island on its first point.
-    if (this.kind === 'kerb' && this.pts.length >= 3 && dist(this.pts[0], p) * this.ed.plan.zoom < 8) {
+    if (this.kind === 'kerb' && this.pts.length >= 3 && dist(this.pts[0], p) < this.ed.px(8)) {
       this.place({ ...this.input(this.pts), closed: true });
       this.pts = [];
       this.cancel();
@@ -751,7 +753,7 @@ class DoorTool extends Tool {
   onMove(e: PtrEvt) {
     super.onMove(e);
     const o = emptyOverlay();
-    const reach = Math.max(1500, 25 / this.ed.plan.zoom);
+    const reach = Math.max(1500, this.ed.px(25));
     const nb = nearestBuildingEdge(this.ed.layout, e.p, reach);
     const nw = nearestWall(this.ed.layout, e.p, reach);
     this.at = null;
@@ -764,7 +766,7 @@ class DoorTool extends Tool {
       let label = '';
       // Snap to the usual door centres from the doors already on this wall.
       const sp = this.spacing();
-      const tol = 12 / this.ed.plan.zoom;
+      const tol = this.ed.px(12);
       if (sp) {
         for (const d of ofType(this.ed.layout, 'door')) {
           const same = onWall ? d.wallId === nw!.wall.id : !d.wallId && d.buildingId === nb!.building.id && d.edge === nb!.edge;

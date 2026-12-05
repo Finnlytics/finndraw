@@ -27,7 +27,7 @@ export function View3D() {
 
   useEffect(() => {
     const s = new Scene3D(host.current!, (id, shift) => ed.select(id ? [id] : null, shift), {
-      canDrag: (id) => ed.toolName === 'select' && ed.selection.includes(id),
+      canDrag: (id) => ed.toolName === 'select' && !ed.readOnly && ed.selection.includes(id),
       start: (_id, grab, px) => ed.startMove3d([grab[0], grab[1]], px),
       move: (p, px, alt) => {
         const snapped = ed.drag3d?.to([p[0], p[1]], px, alt);
@@ -71,7 +71,7 @@ export function View3D() {
   }, [ed, ed.frame3d]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-canvas" aria-label="3D view">
+    <div className="relative h-full w-full overflow-hidden bg-canvas" aria-label="3D view" onPointerDownCapture={(e) => ed.setPointer(e.pointerType)}>
       <div ref={host} className="absolute inset-0" />
       {ed.layout.elements.length > 0 && <FrameButton />}
       <div className="pointer-events-none absolute bottom-3 left-3 right-3 truncate text-[11px] text-muted-foreground">

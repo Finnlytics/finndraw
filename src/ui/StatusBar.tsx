@@ -13,7 +13,7 @@ export function StatusBar() {
           x {ed.fmt(ed.cursor[0])} · y {ed.fmt(ed.cursor[1])}
         </span>
       )}
-      <label className="flex shrink-0 items-center gap-2">
+      {!ed.readOnly && <label className="flex shrink-0 items-center gap-2">
         <span className="text-muted-foreground">{ed.tool.vcbLabel}</span>
         <output
           className="flex h-6 w-36 items-center rounded-md border border-input bg-background px-2 font-mono text-foreground"
@@ -22,7 +22,7 @@ export function StatusBar() {
           {vcb}
           {ed.vcbText && <span className="ml-px inline-block h-3.5 w-px animate-pulse bg-foreground" />}
         </output>
-      </label>
+      </label>}
     </footer>
   );
 }

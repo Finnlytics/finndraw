@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, Cross, ImagePlus, LayoutGrid, Snowflake, SquarePen, Warehouse } from 'lucide-react';
+import { ArrowLeftRight, Check, Cross, FolderOpen, ImagePlus, LayoutGrid, Snowflake, SquarePen, Warehouse, X } from 'lucide-react';
 import { SAMPLES, type SampleId } from '@/editor/samples';
 import { heatGrid, heatPoints, heatScale } from '@/model/results';
 import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, sorterDestinations, stripQuads } from '@/model/geometry';
@@ -630,19 +630,45 @@ function OverlayLayer({ overlay, layout, cam }: { overlay: Overlay; layout: Layo
   );
 }
 
+/** The corners of the selection that can be dragged, as squares: bigger after a finger has touched the plan. */
 function Handles({ ed, cam }: { ed: Editor; cam: Cam }) {
-  if (ed.toolName !== 'select') return null;
+  if (ed.toolName !== 'select' || ed.readOnly) return null;
   const list = ed.selection.flatMap((id) => {
     const el = ed.element(id);
     return el ? vertices(el).map((v) => v.p) : [];
   });
+  const h = ed.pxScale > 1 ? 8 : 4;
   return (
     <g className="pointer-events-none">
       {list.map((p, i) => {
         const [x, y] = toScreen(cam, p);
-        return <rect key={i} x={x - 4} y={y - 4} width={8} height={8} className="fill-background stroke-select" strokeWidth={1.5} />;
+        return <rect key={i} x={x - h} y={y - h} width={h * 2} height={h * 2} rx={ed.pxScale > 1 ? 3 : 0} className="fill-background stroke-select" strokeWidth={1.5} />;
       })}
     </g>
+  );
+}
+
+/** True when a plan point is on a handle of the selection, so a finger there reshapes rather than pans. */
+function handleNear(ed: Editor, p: Point): boolean {
+  return ed.selection.some((id) => {
+    const el = ed.element(id);
+    return !!el && vertices(el).some((v) => Math.hypot(v.p[0] - p[0], v.p[1] - p[1]) < ed.px(7));
+  });
+}
+
+/**
+ * On a touch screen there's no Enter or double click to finish an outline, a wall or a path, so while a tool is part
+ * way through one this offers Finish and Cancel over the plan.
+ */
+function TouchFinish() {
+  const ed = useEditor();
+  if (ed.pxScale === 1 || !ed.tool.busy() || ed.toolName === 'select') return null;
+  const btn = 'inline-flex h-10 items-center gap-1.5 rounded-md px-4 text-sm font-medium';
+  return (
+    <div className="pointer-events-auto absolute bottom-12 left-1/2 z-10 flex -translate-x-1/2 gap-2 rounded-lg border border-border bg-card/95 p-1.5 shadow-lg">
+      <button type="button" className={cn(btn, 'bg-primary text-primary-foreground hover:bg-primary/90')} onClick={() => { ed.tool.onEnter(); ed.emit(); }}><Check className="h-4 w-4" />Finish</button>
+      <button type="button" className={cn(btn, 'text-muted-foreground hover:bg-muted/40 hover:text-foreground')} onClick={() => { ed.tool.cancel(); ed.emit(); }}><X className="h-4 w-4" />Cancel</button>
+    </div>
   );
 }
 
@@ -710,6 +736,7 @@ export function PlanView() {
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
+    ed.setPointer(e.pointerType);
     svg.current!.focus();
     try { svg.current!.setPointerCapture(e.pointerId); } catch { /* a pointer the browser no longer tracks */ }
     if (e.pointerType === 'touch') {
@@ -722,15 +749,17 @@ export function PlanView() {
         return;
       }
       if (touches.current.size > 2) return;
-      if (ed.toolName === 'select' && !pickElement(ed, evt(e).p, 12)) {
+      if (ed.toolName === 'select' && !pickElement(ed, evt(e).p, 5) && !handleNear(ed, evt(e).p)) {
         pan.current = { x: e.clientX, y: e.clientY };
         panStart.current = { x: e.clientX, y: e.clientY };
         return;
       }
     }
-    if (e.button === 1 || e.button === 2) {
+    // Middle or right drag pans; so does a left drag from empty floor in the viewer, which has nothing to box select for.
+    if (e.button === 1 || e.button === 2 || (ed.readOnly && e.button === 0 && !pickElement(ed, evt(e).p))) {
       e.preventDefault();
       pan.current = { x: e.clientX, y: e.clientY };
+      if (e.button === 0) panStart.current = { x: e.clientX, y: e.clientY };
       return;
     }
     if (e.button === 0) ed.tool.onDown(evt(e));
@@ -778,7 +807,7 @@ export function PlanView() {
     }
     if (pan.current) {
       const st = panStart.current;
-      const tap = e.pointerType === 'touch' && e.type === 'pointerup' && !!st && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 8;
+      const tap = (e.pointerType === 'touch' || ed.readOnly) && e.type === 'pointerup' && !!st && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 8;
       pan.current = null;
       panStart.current = null;
       // A tap on empty floor with the select tool clears the selection, as a click does.
@@ -803,6 +832,7 @@ export function PlanView() {
         const f = all[0];
         if (!f) return;
         e.preventDefault();
+        if (ed.readOnly && !/\.json$/i.test(f.name)) return ed.flash('Drop a layout file (.json) to view it');
         if (f.type.startsWith('image/') || /\.(dxf|dwg)$/i.test(f.name)) return void ed.addPicture(f);
         if (/\.json$/i.test(f.name)) return void ed.openDropped(f);
         const readings = all.filter((x) => /\.(csv|txt|tsv)$/i.test(x.name));
@@ -851,7 +881,8 @@ export function PlanView() {
       <HeatLegend />
       {ed.layout.elements.length > 0 && <FrameButton />}
       <FloatingToolOptions />
-      {!ed.layout.elements.length && ed.toolName === 'select' && !ed.restoring && <EmptyHint />}
+      <TouchFinish />
+      {!ed.layout.elements.length && ed.toolName === 'select' && !ed.restoring && (ed.readOnly ? <ViewerEmpty /> : <EmptyHint />)}
     </div>
   );
 }
@@ -869,6 +900,25 @@ function ScaleBar({ zoom }: { zoom: number }) {
 }
 
 const SAMPLE_ICONS: Record<SampleId, typeof Warehouse> = { 'cold-chain': Snowflake, 'cross-dock': ArrowLeftRight, 'hospital-store': Cross, sawley: Warehouse };
+
+/** The viewer with nothing to show: open a layout file, or why the link's layout couldn't be read. */
+function ViewerEmpty() {
+  const ed = useEditor();
+  return (
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-3">
+      <div className="pointer-events-auto w-full max-w-md rounded-lg border border-border bg-card/95 p-5 text-sm text-card-foreground shadow-lg">
+        <p className="font-semibold">View a FinnDraw layout</p>
+        {ed.shareError
+          ? <p className="mt-1 text-destructive">{ed.shareError}. Ask for the layout file instead and open it here.</p>
+          : <p className="mt-1 text-muted-foreground">Open the layout file you were sent, or drop it here. It's read in your browser and shown read-only; nothing is uploaded or kept.</p>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" onClick={() => void ed.open()} className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"><FolderOpen className="h-4 w-4" />Open a layout file</button>
+          <button type="button" onClick={() => ed.editCopy()} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted/40">Go to the editor</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function EmptyHint() {
   const ed = useEditor();

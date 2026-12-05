@@ -14,6 +14,7 @@ import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
 import type { GeneratedSite } from '@/model/generate';
 import { newId } from '@/model/ids';
+import { decodeShare } from '@/model/share';
 import { SAMPLES, type SampleId } from './samples';
 import type { Element, Layout, MappingStudy, Point, Underlay } from '@/model/types';
 import { fitScale, turnUnderlay } from '@/model/underlay';
@@ -33,6 +34,9 @@ import { MoveDrag, type Overlay, type Tool, type ToolName, emptyOverlay, makeToo
 import { Keep, type KeepState, type RecentEntry, indexedDbBackend, keepProblem, keyOf } from './keep';
 
 const PREFS_KEY = 'finndraw:prefs';
+
+/** The status bar's hint in the viewer. */
+const VIEW_HINT = 'Viewing only. Click to select and see its properties; drag or scroll to pan, pinch or wheel to zoom.';
 
 export const TOOL_KEYS: Record<string, ToolName> = {
   ' ': 'select', v: 'select', b: 'building', w: 'wall', c: 'columns', d: 'door', z: 'zone', r: 'racking', a: 'aisle',
@@ -65,6 +69,9 @@ type PickerWindow = Window & {
 const PICKER_TYPES = [{ description: 'FinnDraw layout', accept: { 'application/json': ['.json'] } }];
 
 export type ViewMode = 'plan' | '3d' | 'split';
+
+/** How much bigger handles, picking and snapping are for a finger than for a mouse: about 44 px targets. */
+export const TOUCH_SCALE = 2.5;
 
 /** A heat map of a mapping study's results shown over the plan. */
 export interface HeatView {
@@ -141,6 +148,11 @@ export class Editor {
   axisLock: Point | null = null;
   /** Alt held: snapping off. */
   noSnap = false;
+  /**
+   * How much bigger pointer targets are: 1 with a mouse or pen, TOUCH_SCALE after a finger touches the plan, so
+   * handles, picking and snapping reach as far under a fingertip as they do under a cursor.
+   */
+  pxScale = 1;
 
   /** The plan view's camera: the plan point at the centre of the view, and screen pixels per millimetre. */
   plan = { center: [20000, 15000] as Point, zoom: 0.02, width: 800, height: 600 };
@@ -183,7 +195,15 @@ export class Editor {
   private issuesCache: { rev: number; issues: Issue[]; checked: CheckSummary[] } | null = null;
   private wmsCache: { rev: number; w: ReturnType<typeof deriveWms> } | null = null;
 
-  constructor() {
+  /**
+   * The viewer: a layout someone shared, shown read-only. Nothing is kept in the browser or changed; "Edit a copy"
+   * turns it into an ordinary site.
+   */
+  readOnly = false;
+  /** Why a shared link's layout couldn't be shown, in the viewer. */
+  shareError: string | null = null;
+
+  constructor(opts: { view?: { data: string | null } } = {}) {
     try {
       const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null');
       if (prefs) {
@@ -195,11 +215,59 @@ export class Editor {
       // Blocked storage: the defaults.
     }
     this.setTool('select');
+    if (opts.view) {
+      this.readOnly = true;
+      this.restoring = false;
+      this.hint = VIEW_HINT;
+      if (opts.view.data) void this.openShared(opts.view.data);
+    } else {
+      void this.startKeeping();
+    }
+  }
+
+  /** Show the layout carried in a link to a view. */
+  private async openShared(data: string) {
+    this.restoring = true;
+    this.emit();
+    try {
+      const layout = await decodeShare(data);
+      const name = (layout.name || 'site').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'site';
+      this.load(layout, `${name}.finndraw.json`);
+    } catch (e) {
+      this.shareError = (e as Error).message;
+    }
+    this.restoring = false;
+    this.emit();
+  }
+
+  /** Leave the viewer and edit the layout as a site of its own, kept in this browser from now on. */
+  editCopy() {
+    if (!this.readOnly) return;
+    // Nothing to copy: the editor as it was, with the site kept in this browser.
+    if (!this.layout.elements.length) {
+      location.assign(location.pathname + location.search);
+      return;
+    }
+    this.readOnly = false;
+    this.shareError = null;
+    this.layout = { ...this.layout, id: newId('lay') };
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not in a browser */ }
+    this.dirty = true;
+    this.autosaveDirty = true;
+    this.setTool('select');
+    this.changed();
     void this.startKeeping();
+    this.flash('Editing a copy. It\'s kept in this browser; save it to a file with Ctrl or Cmd+S');
+  }
+
+  /** Say that the viewer can't change anything, and how to. */
+  private viewOnly() {
+    this.flash('This is a view: Edit a copy to change it');
   }
 
   /** Open IndexedDB, move an old localStorage copy into it, and reopen the working copy. */
   private async startKeeping() {
+    this.restoring = true;
     try {
       this.keeper = new Keep(await indexedDbBackend());
       const storage = (() => { try { return localStorage; } catch { return null; } })();
@@ -358,6 +426,10 @@ export class Editor {
    * Undo keeps whole-layout snapshots, as Roughcut does; fine at warehouse sizes.
    */
   commit<T>(fn: () => T): T {
+    if (this.readOnly) {
+      this.viewOnly();
+      return undefined as T;
+    }
     this.pushUndo();
     const out = fn();
     touch(this.layout);
@@ -372,6 +444,7 @@ export class Editor {
 
   /** Start a change made over several moves, such as a drag. Finish with end() or cancel with abandon(). */
   begin() {
+    if (this.readOnly) throw new Error('The viewer changes nothing');
     this.pushUndo();
     this.dragging = true;
   }
@@ -427,6 +500,7 @@ export class Editor {
   // --- tools ---------------------------------------------------------------
 
   setTool(name: ToolName) {
+    if (this.readOnly && name !== 'select') return this.viewOnly();
     this.tool?.cancel();
     this.toolName = name;
     this.tool = makeTool(name, this);
@@ -443,6 +517,19 @@ export class Editor {
     this.options = { ...this.options, [k]: v };
     this.tool.refresh();
     this.emit();
+  }
+
+  /** The kind of pointer last used on the plan (a PointerEvent's pointerType). */
+  setPointer(type: string) {
+    const scale = type === 'touch' ? TOUCH_SCALE : 1;
+    if (scale === this.pxScale) return;
+    this.pxScale = scale;
+    this.emit();
+  }
+
+  /** n screen pixels on the plan, in millimetres at its zoom, grown for a finger. */
+  px(n: number) {
+    return (n * this.pxScale) / this.plan.zoom;
   }
 
   setHint(h: string) {
@@ -787,6 +874,7 @@ export class Editor {
    * selection within 12 pixels, so a corner can be dragged onto the same targets as in the plan.
    */
   startMove3d(grab: Point, pxPerMm: number) {
+    if (this.readOnly) return;
     let at = grab;
     let best = 12 / pxPerMm;
     for (const id of this.selection) {
@@ -889,7 +977,7 @@ export class Editor {
 
   /** Keep the working copy in the browser, if it changed. A failure says so in the header. */
   async autosave(force = false) {
-    if ((!this.autosaveDirty && !force) || this.keeping || this.restoring) return;
+    if ((!this.autosaveDirty && !force) || this.keeping || this.restoring || this.readOnly) return;
     this.keeping = true;
     this.autosaveDirty = false;
     const before = this.keepState.state;
@@ -1071,6 +1159,14 @@ export class Editor {
     return true;
   }
 
+  /** The Share a view dialog. */
+  shareOpen = false;
+
+  setShare(open: boolean) {
+    this.shareOpen = open;
+    this.emit();
+  }
+
   /** The FinnWMS dialog: the steps for sending a design to FinnWMS, or for reading one back. */
   finnWmsDialog: 'send' | 'open' | null = null;
 
@@ -1144,6 +1240,23 @@ export class Editor {
     if (t.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]')) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
+
+    // The viewer: only keys that look.
+    if (this.readOnly) {
+      const run = (fn: () => void) => { e.preventDefault(); fn(); };
+      if (mod && k === 'o') return run(() => void this.open());
+      if (mod && k === 'a') return run(() => this.select(this.layout.elements.map((el) => el.id)));
+      if (mod) return;
+      if (e.key === 'Escape') {
+        if (this.toolsOpen || this.propsOpen) this.toolsOpen = this.propsOpen = false;
+        else this.selection = [];
+        return this.emit();
+      }
+      if (k === 'f') return this.zoomExtents(e.shiftKey);
+      if (k === 'l') return this.setShowLoads(!this.showLoads);
+      if (e.key === '?') return this.setHelp(true);
+      return;
+    }
 
     if (mod) {
       const run = (fn: () => void) => { e.preventDefault(); fn(); };

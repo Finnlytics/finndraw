@@ -54,13 +54,16 @@ export function PropertiesPanel() {
   useEffect(() => { drawer.current?.scrollTo({ top: 0 }); }, [key]);
   const body = (
     <>
-      {sel.length === 0 && <SitePanel />}
-      {sel.length === 1 && <ElementPanel el={sel[0]} />}
-      {sel.length > 1 && (
-        <Section title={`${sel.length} selected`}>
-          <SelectionActions />
-        </Section>
-      )}
+      {/* In the viewer every field shows but none can be changed. */}
+      <fieldset disabled={ed.readOnly} className="m-0 min-w-0 border-0 p-0">
+        {sel.length === 0 && <SitePanel />}
+        {sel.length === 1 && <ElementPanel el={sel[0]} />}
+        {sel.length > 1 && !ed.readOnly && (
+          <Section title={`${sel.length} selected`}>
+            <SelectionActions />
+          </Section>
+        )}
+      </fieldset>
       <IssuesPanel />
     </>
   );
@@ -91,6 +94,7 @@ export function PropertiesPanel() {
 
 function SelectionActions({ focusable = true }: { focusable?: boolean }) {
   const ed = useEditor();
+  if (ed.readOnly) return null;
   const turnable = ed.selection.some((id) => { const el = ed.element(id); return el && ('rotationDeg' in el || el.type === 'column'); });
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -706,7 +710,7 @@ function NumberInline({ value, onChange, label }: { value: number; onChange: (v:
       defaultValue={value}
       key={value}
       inputMode="decimal"
-      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       onBlur={(e) => {
         const v = Number(e.target.value);
         if (Number.isFinite(v) && v !== value) onChange(v);
@@ -723,7 +727,7 @@ function LevelsInput({ text, onCommit, label = 'Level heights', placeholder }: {
       placeholder={placeholder}
       defaultValue={text}
       key={text}
-      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       onBlur={(e) => {
         if (e.target.value !== text && onCommit(e.target.value) === false) e.target.value = text;
       }}

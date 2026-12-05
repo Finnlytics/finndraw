@@ -54,7 +54,7 @@ describe('moving by dragging (plan and 3D)', async () => {
     const layout = site();
     const steps: string[] = [];
     const ed = {
-      layout, library, inf: newInference(), axisLock: null, noSnap: false, overlay: null as unknown, measure: '',
+      layout, library, inf: newInference(), axisLock: null, noSnap: false, overlay: null as unknown, measure: '', pxScale: 1,
       element: (id: string) => layout.elements.find((e) => e.id === id),
       targets: (ex?: Set<string>) => snapTargets(layout, library, ex),
       begin: () => steps.push('begin'), live: () => steps.push('live'), end: () => steps.push('end'), abandon: () => steps.push('abandon'),
@@ -77,6 +77,17 @@ describe('moving by dragging (plan and 3D)', async () => {
     expect(now()).toEqual([1000, 2000]);
     drag.end();
     expect(steps.filter((x) => x !== 'live')).toEqual(['begin', 'end']);
+  });
+
+  it('snaps from further away under a finger', () => {
+    const { ed, layout } = fakeEditor();
+    const run = layout.elements[1] as { id: string; position: [number, number] };
+    const drag = new MoveDrag(ed as never, [run.id], run.position);
+    // 20 px from the building's corner at 0.02 px/mm: out of a mouse's 10 px reach, within a finger's.
+    expect(drag.to([700, 700], 0.02, false).kind).not.toBe('endpoint');
+    ed.pxScale = 2.5;
+    expect(drag.to([700, 700], 0.02, false).kind).toBe('endpoint');
+    drag.cancel();
   });
 
   it('puts things back when cancelled', () => {
