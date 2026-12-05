@@ -170,9 +170,9 @@ export function Section({ title, children, action }: { title: string; children: 
   );
 }
 
-export function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 text-sm">
+    <div className={cn('flex items-baseline justify-between gap-2 text-sm', sub && 'pl-3 text-xs')}>
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium tabular-nums">{value}</span>
     </div>

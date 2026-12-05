@@ -410,34 +410,34 @@ function aisleChecks(layout: Layout, c: Collector) {
 
 const OVERLAP_MM = 5;
 
-/** Plan shapes racking mustn't overlap, each named. */
-function obstacles(layout: Layout): { id: string; what: string; poly: Point[] }[] {
-  const out: { id: string; what: string; poly: Point[] }[] = [];
+/** Plan shapes racking mustn't overlap, each named, with how high they reach. */
+function obstacles(layout: Layout): { id: string; what: string; poly: Point[]; top: number }[] {
+  const out: { id: string; what: string; poly: Point[]; top: number }[] = [];
   for (const el of layout.elements) {
     switch (el.type) {
       case 'building':
         edges(el.outline).forEach(([a, b], i) => {
           // The wall band, inside the outline.
           const inward = buildingEdge(el, i)?.inward;
-          if (inward) out.push({ id: el.id, what: `the wall of ${label(el)}`, poly: [a, b, add(b, scale(inward, el.wallThicknessMm)), add(a, scale(inward, el.wallThicknessMm))] });
+          if (inward) out.push({ id: el.id, what: `the wall of ${label(el)}`, poly: [a, b, add(b, scale(inward, el.wallThicknessMm)), add(a, scale(inward, el.wallThicknessMm))], top: el.heightMm });
         });
         break;
       case 'wall':
-        for (const q of stripQuads([el.start, el.end], el.thicknessMm)) out.push({ id: el.id, what: label(el), poly: q });
+        for (const q of stripQuads([el.start, el.end], el.thicknessMm)) out.push({ id: el.id, what: label(el), poly: q, top: el.heightMm });
         break;
       case 'column':
       case 'column_grid':
-        for (const q of columnSquares(el)) out.push({ id: el.id, what: `a column of ${label(el)}`, poly: q });
+        for (const q of columnSquares(el)) out.push({ id: el.id, what: `a column of ${label(el)}`, poly: q, top: el.heightMm });
         break;
       case 'door':
-        for (const q of outlines(layout, el)) out.push({ id: el.id, what: `door ${doorLabel(el)}`, poly: q });
+        for (const q of outlines(layout, el)) out.push({ id: el.id, what: `door ${doorLabel(el)}`, poly: q, top: (el.sillHeightMm ?? 0) + el.heightMm });
         break;
       case 'conveyor':
         // Spirals are round: their outline is a polygon with many sides, still convex.
-        for (const q of outlines(layout, el)) out.push({ id: el.id, what: label(el), poly: q });
+        for (const q of outlines(layout, el)) out.push({ id: el.id, what: label(el), poly: q, top: Math.max(el.heightMm, el.endHeightMm ?? 0) + 300 });
         break;
       case 'equipment':
-        for (const q of outlines(layout, el)) out.push({ id: el.id, what: label(el), poly: q });
+        for (const q of outlines(layout, el)) out.push({ id: el.id, what: label(el), poly: q, top: el.heightMm });
         break;
       default:
         break;
@@ -479,8 +479,10 @@ function overlapChecks(layout: Layout, c: Collector) {
       return [toW(0, r.y0), toW(L, r.y0), toW(L, r.y1), toW(0, r.y1)];
     });
     const hit = new Set<string>();
+    // A run on a deck only meets what reaches up past the deck.
+    const base = runBase(layout, run);
     for (const o of obs) {
-      if (hit.has(o.what)) continue;
+      if (hit.has(o.what) || o.top <= base) continue;
       if (rows.some((r) => convexOverlap(r, o.poly) > OVERLAP_MM)) {
         hit.add(o.what);
         c.warn('racking.overlap', `${label(run)} runs into ${o.what}`, run.id);

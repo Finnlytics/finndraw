@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { ImagePlus, Snowflake, SquarePen, Warehouse } from 'lucide-react';
 import { heatGrid, heatPoints, studyRange, studySummary } from '@/model/results';
 import { STAIR_GOING_MM, buildingEdge, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
@@ -421,13 +422,23 @@ function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
       if (a > 6000 && el.name && el.type !== 'building') out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-muted-foreground', size: 11 });
     }
   }
+  // Drop labels that would sit on one already placed: zones first, as the list was built.
+  const placed: [number, number, number, number][] = [];
+  const shown = out.filter((l) => {
+    const [x, y] = toScreen(cam, l.p);
+    const w = l.text.length * l.size * 0.3 + 3, h = l.size * 0.6 + 1;
+    const box: [number, number, number, number] = [x - w, y - h, x + w, y + h];
+    if (placed.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return false;
+    placed.push(box);
+    return true;
+  });
   return (
     <g className="pointer-events-none select-none">
       {dots.map((d) => {
         const [x, y] = toScreen(cam, d.p);
         return <circle key={d.key} cx={x} cy={y} r={3.5} className="fill-logger stroke-canvas" strokeWidth={1} />;
       })}
-      {out.map((l) => {
+      {shown.map((l) => {
         const [x, y] = toScreen(cam, l.p);
         return (
           <text key={l.key} x={x} y={y} className={cn(l.cls, 'stroke-canvas/70 font-sans font-medium')} fontSize={l.size} textAnchor="middle" dominantBaseline="middle" paintOrder="stroke" strokeWidth={3}>
@@ -661,7 +672,7 @@ export function PlanView() {
       )}
       <ScaleBar zoom={cam.z} />
       <HeatLegend />
-      {!ed.layout.elements.length && <EmptyHint />}
+      {!ed.layout.elements.length && ed.toolName === 'select' && <EmptyHint />}
     </div>
   );
 }
@@ -680,24 +691,33 @@ function ScaleBar({ zoom }: { zoom: number }) {
 
 function EmptyHint() {
   const ed = useEditor();
+  const card = 'flex items-start gap-3 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/60 hover:bg-primary/5';
+  const items: { icon: typeof Warehouse; title: string; text: string; run: () => void }[] = [
+    { icon: SquarePen, title: 'A blank site', text: 'Drag out the building (B), or type 72m,48m after the first corner.', run: () => ed.setTool('building') },
+    { icon: ImagePlus, title: 'Trace over a picture', text: 'A floor plan, drawing or aerial screenshot. It stays in your browser.', run: () => void ed.addPicture() },
+    { icon: Snowflake, title: 'The cold chain sample', text: 'A small warehouse: chilled store, racking, docks, a mapping study and a yard.', run: () => ed.loadSample('cold-chain') },
+    { icon: Warehouse, title: 'The Sawley RDC sample', text: 'A large grocery distribution centre laid out from aerial imagery: 80 docks, about 39,600 bins.', run: () => ed.loadSample('sawley') },
+  ];
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-      <div className="pointer-events-auto max-w-sm rounded-lg border border-border bg-card/95 p-5 text-sm text-card-foreground shadow-lg">
-        <p className="mb-2 font-semibold">Start a site</p>
-        <p className="mb-3 text-muted-foreground">
-          Press <kbd className="rounded border border-border px-1">B</kbd> and drag out a building, or open a sample to see what FinnDraw does: a small cold chain warehouse, or a large grocery distribution centre laid out from aerial imagery.
-        </p>
-        <div className="flex gap-2">
-          <button type="button" className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90" onClick={() => ed.loadSample('cold-chain')}>
-            Cold chain sample
-          </button>
-          <button type="button" className="rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent/10" onClick={() => ed.loadSample('sawley')}>
-            Sawley RDC sample
-          </button>
-          <button type="button" className="rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent/10" onClick={() => ed.setTool('building')}>
-            Draw a building
-          </button>
+      <div className="pointer-events-auto w-full max-w-lg rounded-lg border border-border bg-card/95 p-5 text-sm text-card-foreground shadow-lg">
+        <p className="font-semibold">Start a site</p>
+        <p className="mb-3 text-muted-foreground">Draw a logistics site and FinnDraw works out the bins, aisles and docks FinnWMS needs. Start from:</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {items.map((it) => {
+            const Icon = it.icon;
+            return (
+              <button key={it.title} type="button" className={card} onClick={it.run}>
+                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <span>
+                  <span className="block font-medium">{it.title}</span>
+                  <span className="block text-xs text-muted-foreground">{it.text}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">Press ? for the keys. Your work is kept in this browser as you go; save it to a file with Ctrl or Cmd+S.</p>
       </div>
     </div>
   );

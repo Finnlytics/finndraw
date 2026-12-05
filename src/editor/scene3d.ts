@@ -298,7 +298,8 @@ export class Scene3D {
       this.scene.remove(this.grid);
       this.grid.geometry.dispose();
     }
-    const step = 5000;
+    // About 50 lines across at most: more than that shimmers on a big site.
+    const step = [5000, 10000, 25000, 50000, 100000].find((s) => size / s <= 50) ?? 100000;
     const n = Math.ceil(size / step);
     this.grid = new THREE.GridHelper(n * step, n, token('--fd-grid-major'), token('--fd-grid-minor'));
     this.grid.rotation.x = Math.PI / 2;

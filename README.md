@@ -55,6 +55,8 @@ There are two samples on the File menu:
   click to select, and drag a selected element to move it. A move in 3D snaps as it does in the plan
   (the grabbed corner goes to corners, edges, axes and aisle guides; Alt stops it; Esc cancels), and
   the plan beside it shows the guides. Reshaping outlines and placing new things stay in the plan.
+- **Racking on a mezzanine.** Draw a run on a mezzanine's deck and it stands on it; "Stands on" in
+  its properties changes that. Moving the mezzanine moves the racking on it.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
   R racking, A aisle, O, G, P, T and M for roads, gates, parking, trailer bays and marshalling
   lanes, and N, K, E and U for mezzanines, conveyors, equipment (packing benches, chargers, sprinkler
@@ -76,7 +78,8 @@ There are two samples on the File menu:
   same file; other browsers download a copy). The design is also kept in the browser every few
   seconds. File, then "Export for FinnWMS", downloads the derived zones, aisles, bins and docks.
 
-The keyboard button at the top lists every key.
+The keyboard button at the top, or ?, lists every key. With nothing drawn, the plan offers a blank
+site, a picture to trace over and the two samples.
 
 ## Tracing over a picture
 
@@ -361,6 +364,14 @@ Not built yet, in no particular order:
 - glTF models for more than equipment (doors, levellers, racking frames), and more models.
 - Sortation, pick-to-light and vehicle restraints from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
+- Pictures to trace over in the 3D view, and a magnifier for clicking the scale points precisely
+  (zoom the plan in for now).
+- The heat map in the 3D view, at each logger height, and a chart of each logger's readings over
+  time.
+- Plan labels that don't fit are dropped (a small zone's name next to a bigger one, say); placing
+  them better, or showing them on hover, would help on busy plans.
+- Time zones for logger readings (they're read as written), and more logger formats (Testo,
+  LogTag, ELPRO) once there are real exports to test against.
 - FinnWMS's import of the export (that's FinnWMS's side).
 - Mapping studies for Quality (a study's results as a record with sign-off), and more logger
   export formats once real files are to hand.

@@ -391,8 +391,10 @@ describe('racking on a mezzanine', () => {
     const issues = flagged(l, 'mezzanine.load');
     expect(issues.map((x) => x.elementId)).toEqual(['tall']);
     expect(issues[0].message).toContain('2850 mm underside');
-    // The run on the deck and the one under it don't overlap each other.
-    expect(flagged(l, 'racking.overlap')).toEqual([]);
+    // The run on the deck and the one under it don't overlap each other, and a bench under the
+    // deck only meets the run on the floor.
+    addElement(l, { type: 'equipment', id: 'bench', position: [22000, 24500], widthMm: 2000, depthMm: 800, heightMm: 900 });
+    expect(flagged(l, 'racking.overlap').map((x) => x.elementId)).toEqual(['low']);
   });
 
   it('says when the deck has no rating, and clears the link when the mezzanine goes', () => {

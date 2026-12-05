@@ -521,6 +521,13 @@ export class Editor {
   // --- mapping study results ------------------------------------------------
 
   heat: HeatView | null = null;
+  /** The keys and mouse dialog. */
+  helpOpen = false;
+
+  setHelp(open: boolean) {
+    this.helpOpen = open;
+    this.emit();
+  }
   /** Logger files waiting to be matched to a study's loggers in the import dialog. */
   readingsImport: { studyId: string; files: File[] } | null = null;
 
@@ -895,6 +902,7 @@ export class Editor {
     if (k === 'f') return this.zoomExtents(e.shiftKey);
     if (k === 'l') return this.setShowLoads(!this.showLoads);
     if (k === 'i') return void this.addPicture();
+    if (e.key === '?') return this.setHelp(true);
     if (TOOL_KEYS[k]) {
       e.preventDefault();
       this.setTool(TOOL_KEYS[k]);

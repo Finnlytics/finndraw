@@ -104,7 +104,7 @@ function SitePanel() {
         <Stat label="Zones" value={w.zones.length} />
         <Stat label="Aisles" value={w.aisles.length} />
         <Stat label="Bins" value={w.bins.length.toLocaleString('en-GB')} />
-        {Object.entries(byType).map(([t, n]) => <Stat key={t} label={`  ${t.replace('_', ' ')}`} value={n.toLocaleString('en-GB')} />)}
+        {Object.entries(byType).map(([t, n]) => <Stat key={t} sub label={cap(t.replace('_', ' '))} value={n.toLocaleString('en-GB')} />)}
         <Stat label="Pallet positions" value={pallets.toLocaleString('en-GB')} />
         <Stat label="Dock doors" value={w.docks.length} />
         <Stat label="Yard slots" value={w.yardSlots.length} />

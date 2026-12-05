@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import {
   Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, ImagePlus, Keyboard, Map as MapIcon, Menu, Redo2, Save, Undo2, Warehouse,
 } from 'lucide-react';
@@ -31,7 +31,6 @@ const VIEWS: { value: ViewMode; label: string; icon: typeof MapIcon }[] = [
 export function App() {
   const ed = useEditor();
   const theme = useThemeMode();
-  const [help, setHelp] = useState(false);
   const ThemeIcon = theme.Icon;
 
   useEffect(() => {
@@ -112,7 +111,7 @@ export function App() {
           <button type="button" className="inline-flex h-9 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted/40 hover:text-foreground" onClick={() => ed.setUnits(ed.units === 'metric' ? 'imperial' : 'metric')} title="Units">
             {ed.units === 'metric' ? 'mm' : 'ft-in'}
           </button>
-          <button type="button" className={iconButton} onClick={() => setHelp(true)} title="Keys and mouse" aria-label="Keys and mouse"><Keyboard className="h-4 w-4" /></button>
+          <button type="button" className={iconButton} onClick={() => ed.setHelp(true)} title="Keys and mouse (?)" aria-label="Keys and mouse"><Keyboard className="h-4 w-4" /></button>
           <button type="button" className={iconButton} onClick={theme.cycle} title={`Theme: ${theme.label}`} aria-label={`Theme: ${theme.label}`}><ThemeIcon className="h-4 w-4" /></button>
         </div>
       </header>
@@ -136,7 +135,7 @@ export function App() {
         <PropertiesPanel />
       </div>
       <StatusBar />
-      <HelpDialog open={help} onOpenChange={setHelp} />
+      <HelpDialog open={ed.helpOpen} onOpenChange={(o) => ed.setHelp(o)} />
       <ReadingsDialog />
     </div>
   );
