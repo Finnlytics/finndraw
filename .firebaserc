@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "open-tms-marketing"
+  },
+  "targets": {
+    "open-tms-marketing": {
+      "hosting": {
+        "draw": ["finnlytics-draw"]
+      }
+    }
+  }
+}
