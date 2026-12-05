@@ -1,0 +1,1304 @@
+{
+  "$schema": "../schema/layout.v1.schema.json",
+  "format": "finndraw.layout",
+  "version": 1,
+  "id": "lay_sample_cross_dock",
+  "name": "Cross dock (sample)",
+  "units": "mm",
+  "site": {
+    "id": "site_sample_crossdock",
+    "name": "Eastgate cross dock",
+    "region": "uk",
+    "boundary": [
+      [
+        -10000,
+        -126000
+      ],
+      [
+        131800,
+        -126000
+      ],
+      [
+        131800,
+        74000
+      ],
+      [
+        -10000,
+        74000
+      ]
+    ],
+    "facilityCode": "EGX1"
+  },
+  "addressing": {
+    "pattern": "{aisle}-{bay:2}-{levelLetter}{position}"
+  },
+  "elements": [
+    {
+      "name": "Cross dock",
+      "heightMm": 9000,
+      "wallThicknessMm": 300,
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          64000,
+          0
+        ],
+        [
+          64000,
+          48000
+        ],
+        [
+          0,
+          48000
+        ]
+      ],
+      "type": "building",
+      "id": "bld_main",
+      "sprinklers": {
+        "deflectorHeightMm": 8700
+      }
+    },
+    {
+      "name": "Inbound dock",
+      "zoneType": "cross_dock",
+      "polygon": [
+        [
+          300,
+          300
+        ],
+        [
+          63700,
+          300
+        ],
+        [
+          63700,
+          19900
+        ],
+        [
+          300,
+          19900
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_xin",
+      "code": "XIN"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_01",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 13500,
+      "doorNumber": "D01",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_02",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 17500,
+      "doorNumber": "D02",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_03",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 21500,
+      "doorNumber": "D03",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_04",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 25500,
+      "doorNumber": "D04",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_05",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 29500,
+      "doorNumber": "D05",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_06",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 33500,
+      "doorNumber": "D06",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_07",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 37500,
+      "doorNumber": "D07",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_08",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 41500,
+      "doorNumber": "D08",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_09",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 45500,
+      "doorNumber": "D09",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_10",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 49500,
+      "doorNumber": "D10",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_11",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 53500,
+      "doorNumber": "D11",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_12",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 57500,
+      "doorNumber": "D12",
+      "opensOntoZoneId": "zon_xin"
+    },
+    {
+      "rotationDeg": 0,
+      "count": 24,
+      "laneWidthMm": 2000,
+      "laneLengthMm": 13600,
+      "type": "marshalling_lanes",
+      "id": "mar_south",
+      "name": "Inbound lanes (south)",
+      "code": "IN",
+      "componentId": "yard.marshalling-lanes.global",
+      "position": [
+        11500,
+        4800
+      ]
+    },
+    {
+      "areaType": "mhe_charging",
+      "polygon": [
+        [
+          800,
+          800
+        ],
+        [
+          8800,
+          800
+        ],
+        [
+          8800,
+          6300
+        ],
+        [
+          800,
+          6300
+        ]
+      ],
+      "chargers": 4,
+      "type": "area",
+      "id": "are_charging",
+      "name": "Truck charging",
+      "componentId": "area.mhe-charging.eu"
+    },
+    {
+      "name": "Outbound dock",
+      "zoneType": "cross_dock",
+      "polygon": [
+        [
+          300,
+          28100
+        ],
+        [
+          63700,
+          28100
+        ],
+        [
+          63700,
+          47700
+        ],
+        [
+          300,
+          47700
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_xout",
+      "code": "XOUT"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_13",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 9500,
+      "doorNumber": "D13",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_14",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 13500,
+      "doorNumber": "D14",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_15",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 17500,
+      "doorNumber": "D15",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_16",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 21500,
+      "doorNumber": "D16",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_17",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 25500,
+      "doorNumber": "D17",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_18",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 29500,
+      "doorNumber": "D18",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_19",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 33500,
+      "doorNumber": "D19",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_20",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 37500,
+      "doorNumber": "D20",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_21",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 41500,
+      "doorNumber": "D21",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_22",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 45500,
+      "doorNumber": "D22",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_23",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 49500,
+      "doorNumber": "D23",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_24",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_main",
+      "edge": 2,
+      "offsetMm": 53500,
+      "doorNumber": "D24",
+      "opensOntoZoneId": "zon_xout"
+    },
+    {
+      "rotationDeg": 180,
+      "count": 24,
+      "laneWidthMm": 2000,
+      "laneLengthMm": 13600,
+      "type": "marshalling_lanes",
+      "id": "mar_north",
+      "name": "Outbound lanes (north)",
+      "code": "OUT",
+      "componentId": "yard.marshalling-lanes.global",
+      "position": [
+        56500,
+        43200
+      ]
+    },
+    {
+      "doorType": "personnel",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_staff",
+      "componentId": "door.personnel.global",
+      "name": "Staff entrance",
+      "buildingId": "bld_main",
+      "edge": 0,
+      "offsetMm": 62000
+    },
+    {
+      "name": "Ambient store",
+      "zoneType": "ambient",
+      "polygon": [
+        [
+          300,
+          19900
+        ],
+        [
+          63700,
+          19900
+        ],
+        [
+          63700,
+          28100
+        ],
+        [
+          300,
+          28100
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_amb",
+      "code": "AMB"
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_01",
+      "code": "01",
+      "name": "Aisle 01",
+      "start": [
+        3800,
+        24000
+      ],
+      "end": [
+        59800,
+        24000
+      ],
+      "zoneId": "zon_amb"
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 180,
+      "bays": 20,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 6900,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "componentId": "racking.selective-pallet.eu",
+      "zoneId": "zon_amb",
+      "id": "rk_amb_01",
+      "name": "AMB run 1",
+      "position": [
+        59800,
+        22400
+      ],
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "aisleId": "ais_01"
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 20,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 6900,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "componentId": "racking.selective-pallet.eu",
+      "zoneId": "zon_amb",
+      "id": "rk_amb_02",
+      "name": "AMB run 2",
+      "position": [
+        3800,
+        25600
+      ],
+      "bayNumbering": {
+        "start": 2,
+        "step": 2
+      },
+      "aisleId": "ais_01"
+    },
+    {
+      "rotationDeg": -180,
+      "count": 17,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 18000,
+      "type": "trailer_bays",
+      "id": "trb_1",
+      "name": "Trailer park 1",
+      "code": "TP1",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        61500,
+        -26000
+      ]
+    },
+    {
+      "rotationDeg": -180,
+      "count": 17,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 18000,
+      "type": "trailer_bays",
+      "id": "trb_2",
+      "name": "Trailer park 2",
+      "code": "TP2",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        61500,
+        -64000
+      ]
+    },
+    {
+      "rotationDeg": -180,
+      "count": 2,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 18000,
+      "type": "trailer_bays",
+      "id": "trb_3",
+      "name": "Trailer park 3",
+      "code": "TP3",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        9000,
+        -102000
+      ]
+    },
+    {
+      "rotationDeg": -90,
+      "count": 18,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_cars_1",
+      "name": "Car park 1",
+      "code": "C1",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        70000,
+        45200
+      ]
+    },
+    {
+      "rotationDeg": -90,
+      "count": 18,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_cars_2",
+      "name": "Car park 2",
+      "code": "C2",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        80800,
+        45200
+      ]
+    },
+    {
+      "rotationDeg": -90,
+      "count": 18,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_cars_3",
+      "name": "Car park 3",
+      "code": "C3",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        91600,
+        45200
+      ]
+    },
+    {
+      "rotationDeg": -90,
+      "count": 18,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_cars_4",
+      "name": "Car park 4",
+      "code": "C4",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        102400,
+        45200
+      ]
+    },
+    {
+      "rotationDeg": -90,
+      "count": 18,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_cars_5",
+      "name": "Car park 5",
+      "code": "C5",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        113200,
+        45200
+      ]
+    },
+    {
+      "rotationDeg": -90,
+      "count": 10,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_cars_6",
+      "name": "Car park 6",
+      "code": "C6",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        124000,
+        26000
+      ]
+    },
+    {
+      "widthMm": 7300,
+      "points": [
+        [
+          -10000,
+          -22000
+        ],
+        [
+          129800,
+          -22000
+        ]
+      ],
+      "oneWay": false,
+      "type": "road",
+      "id": "rd_yard",
+      "name": "Yard road",
+      "componentId": "yard.road-two-way.global"
+    },
+    {
+      "rotationDeg": -90,
+      "widthMm": 8000,
+      "direction": "both",
+      "gatehouse": true,
+      "type": "gate",
+      "id": "gat_main",
+      "name": "Main gate",
+      "code": "G1",
+      "componentId": "yard.gate.global",
+      "position": [
+        -10000,
+        -18000
+      ]
+    }
+  ],
+  "meta": {
+    "createdWith": "FinnDraw sample script, from the site generator",
+    "notes": "A made-up cross dock laid out by FinnDraw's site generator from its \"Cross dock\" preset. Sizes are planning figures, not a design.",
+    "generatedFrom": {
+      "kind": "cross_dock",
+      "name": "Cross dock (sample)",
+      "region": "uk",
+      "palletPositions": 400,
+      "clearHeightMm": 9000,
+      "dockDoors": 24,
+      "dockFaces": [
+        "south",
+        "north"
+      ],
+      "temperatureZones": [
+        {
+          "zone": "ambient",
+          "share": 1
+        }
+      ],
+      "racking": "selective_pallet",
+      "truck": "reach",
+      "yard": "large",
+      "sprinklers": true
+    }
+  }
+}

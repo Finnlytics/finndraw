@@ -45,7 +45,7 @@ describe('MCP server', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_door', 'add_element', 'add_equipment',
       'add_mezzanine', 'add_racking_run', 'add_wall', 'add_yard_element', 'add_zone', 'check_swept_path', 'create_site', 'describe_checks',
-      'describe_format', 'export_wms', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements',
+      'describe_format', 'export_wms', 'generate_site', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements',
       'mapping_results', 'plan_mapping_study', 'remove_element', 'update_element', 'validate', 'yard_report',
     ]);
   });
@@ -268,5 +268,26 @@ describe('MCP server', () => {
     const { added } = await call('add_element', { path: 's.json', element: { type: 'underlay', image: { mediaType: 'image/png', widthPx: 10, heightPx: 10, dataUrl: `data:image/png;base64,${'A'.repeat(4000)}` }, position: [0, 0], mmPerPx: 10 } });
     const el = await call('get_element', { path: 's.json', id: added.id });
     expect(el.image.dataUrl).toMatch(/^\(picture left out, 3 KB\)$/);
+  });
+
+  it('lays out a site from a brief or a preset, says what it fitted, and refuses to overwrite a file', async () => {
+    const r = await call('generate_site', { path: 'dc.finndraw.json', presetId: 'small-cold-chain-dc', name: 'Leeds DC' });
+    expect(r.passesChecks).toBe(true);
+    expect(r.couldNotFit).toEqual([]);
+    expect(r.figures.positions).toBeGreaterThanOrEqual(4000);
+    expect(r.summary).toMatch(/^Leeds DC: /);
+    const file = JSON.parse(readFileSync(join(root, 'dc.finndraw.json'), 'utf8'));
+    expect(validateLayout(file).filter((i) => i.level === 'error')).toEqual([]);
+    expect(file.meta.generatedFrom).toMatchObject({ kind: 'warehouse', name: 'Leeds DC' });
+    expect(await callError('generate_site', { path: 'dc.finndraw.json', kind: 'store' })).toMatch(/already exists/);
+    // Its own brief, and the same brief gives the same file.
+    await call('generate_site', { path: 'xd.finndraw.json', kind: 'cross_dock', dockDoors: 16, palletPositions: 200 });
+    const first = readFileSync(join(root, 'xd.finndraw.json'), 'utf8');
+    await call('generate_site', { path: 'xd.finndraw.json', kind: 'cross_dock', dockDoors: 16, palletPositions: 200, overwrite: true });
+    expect(readFileSync(join(root, 'xd.finndraw.json'), 'utf8')).toBe(first);
+    expect(await callError('generate_site', { path: 'x.finndraw.json' })).toMatch(/kind/);
+    // The file works with the other tools.
+    const list = await call('list_elements', { path: 'xd.finndraw.json' });
+    expect(JSON.stringify(list)).toMatch(/marshalling_lanes/);
   });
 });

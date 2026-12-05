@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import {
-  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, Map as MapIcon, Menu, Redo2, Save, TriangleAlert, Undo2, Warehouse, X,
+  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, LayoutGrid, Map as MapIcon, Menu, Redo2, Save, TriangleAlert, Undo2, Warehouse, X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import {
@@ -15,6 +15,8 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { ReadingsDialog } from './ReadingsDialog';
 import { DrawingDialog } from './DrawingDialog';
 import { FinnWmsDialog } from './FinnWmsDialog';
+import { BriefDialog } from './BriefDialog';
+import { SAMPLES } from '@/editor/samples';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { useEditor } from './useEditor';
@@ -113,8 +115,13 @@ export function App() {
             <DropdownMenuItem onClick={() => ed.newLayout()}><FilePlus />New site</DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.open()}><FolderOpen />Open<DropdownMenuShortcut>⌘O</DropdownMenuShortcut></DropdownMenuItem>
             <RecentMenu />
-            <DropdownMenuItem onClick={() => ed.loadSample('cold-chain')}><Warehouse />Open the cold chain sample</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => ed.loadSample('sawley')}><Warehouse />Open the Sawley RDC sample</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.setBrief(true)}><LayoutGrid />New site from a brief</DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger><Warehouse />Open a sample</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-64">
+                {SAMPLES.map((x) => <DropdownMenuItem key={x.id} onClick={() => void ed.loadSample(x.id)}>{x.title.replace(/^The /, '').replace(/^./, (c) => c.toUpperCase())}</DropdownMenuItem>)}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => ed.addPicture()}><ImagePlus />Trace over a picture or DXF<DropdownMenuShortcut>I</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -210,6 +217,7 @@ export function App() {
       <ReadingsDialog />
       <DrawingDialog />
       <FinnWmsDialog />
+      <BriefDialog />
     </div>
   );
 }

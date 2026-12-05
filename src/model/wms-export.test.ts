@@ -17,7 +17,7 @@ function strict(s: unknown): unknown {
 const strictValidator = new Ajv2020({ allErrors: true, strict: false }).compile(strict(schema) as object);
 const roundTrip = (x: unknown) => JSON.parse(JSON.stringify(x));
 
-const samples = ['samples/cold-chain-warehouse.finndraw.json', 'samples/sawley-rdc.finndraw.json'];
+const samples = ['samples/cold-chain-warehouse.finndraw.json', 'samples/sawley-rdc.finndraw.json', 'samples/cross-dock.finndraw.json', 'samples/hospital-store.finndraw.json'];
 
 describe('the FinnWMS export contract (wms-export.v1)', () => {
   it.each(samples)('%s exports valid against the schema, naming no field the schema does not', (file) => {

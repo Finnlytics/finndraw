@@ -1,0 +1,1621 @@
+{
+  "$schema": "../schema/layout.v1.schema.json",
+  "format": "finndraw.layout",
+  "version": 1,
+  "id": "lay_sample_hospital_store",
+  "name": "Hospital store (sample)",
+  "units": "mm",
+  "site": {
+    "id": "site_sample_riverside",
+    "name": "Riverside hospital stores",
+    "facilityCode": "RHS1",
+    "region": "uk",
+    "boundary": [
+      [
+        -15000,
+        -34000
+      ],
+      [
+        52000,
+        -34000
+      ],
+      [
+        52000,
+        32000
+      ],
+      [
+        -15000,
+        32000
+      ]
+    ]
+  },
+  "addressing": {
+    "pattern": "{aisle}-{bay:2}-{levelLetter}{position}"
+  },
+  "elements": [
+    {
+      "name": "Hospital stores",
+      "heightMm": 4500,
+      "wallThicknessMm": 250,
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          36000,
+          0
+        ],
+        [
+          36000,
+          24000
+        ],
+        [
+          0,
+          24000
+        ]
+      ],
+      "type": "building",
+      "id": "bld_stores"
+    },
+    {
+      "name": "Goods in",
+      "zoneType": "receiving",
+      "polygon": [
+        [
+          250,
+          250
+        ],
+        [
+          20000,
+          250
+        ],
+        [
+          20000,
+          6250
+        ],
+        [
+          250,
+          6250
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_goods_in",
+      "code": "GIN"
+    },
+    {
+      "name": "Ward dispatch",
+      "zoneType": "dispatch",
+      "polygon": [
+        [
+          20000,
+          250
+        ],
+        [
+          35750,
+          250
+        ],
+        [
+          35750,
+          6250
+        ],
+        [
+          20000,
+          6250
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_wards",
+      "code": "WRD"
+    },
+    {
+      "name": "General stock",
+      "zoneType": "ambient",
+      "polygon": [
+        [
+          250,
+          6250
+        ],
+        [
+          29000,
+          6250
+        ],
+        [
+          29000,
+          23750
+        ],
+        [
+          9000,
+          23750
+        ],
+        [
+          9000,
+          14000
+        ],
+        [
+          250,
+          14000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_stock",
+      "code": "GEN"
+    },
+    {
+      "name": "Pharmacy cold room 2 to 8°C",
+      "zoneType": "chilled",
+      "polygon": [
+        [
+          250,
+          14000
+        ],
+        [
+          9000,
+          14000
+        ],
+        [
+          9000,
+          23750
+        ],
+        [
+          250,
+          23750
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_cold",
+      "code": "CLD",
+      "binRules": {
+        "singleLot": true,
+        "singleExpiry": true
+      }
+    },
+    {
+      "name": "Controlled drugs cage",
+      "zoneType": "restricted",
+      "polygon": [
+        [
+          29000,
+          6250
+        ],
+        [
+          35750,
+          6250
+        ],
+        [
+          35750,
+          12000
+        ],
+        [
+          29000,
+          12000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_cd",
+      "code": "CD",
+      "binRules": {
+        "singleLot": true,
+        "singleExpiry": true
+      }
+    },
+    {
+      "name": "Recalled and quarantined stock",
+      "zoneType": "quarantine",
+      "polygon": [
+        [
+          29000,
+          12000
+        ],
+        [
+          35750,
+          12000
+        ],
+        [
+          35750,
+          17000
+        ],
+        [
+          29000,
+          17000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_quarantine",
+      "code": "QUA"
+    },
+    {
+      "name": "Returns from wards",
+      "zoneType": "returns",
+      "polygon": [
+        [
+          29000,
+          17000
+        ],
+        [
+          35750,
+          17000
+        ],
+        [
+          35750,
+          23750
+        ],
+        [
+          29000,
+          23750
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_returns",
+      "code": "RET"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "both",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_1",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_stores",
+      "edge": 0,
+      "offsetMm": 8000,
+      "doorNumber": "D01",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "personnel",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_staff",
+      "componentId": "door.personnel.global",
+      "name": "Staff entrance",
+      "buildingId": "bld_stores",
+      "edge": 1,
+      "offsetMm": 3000
+    },
+    {
+      "doorType": "roller_shutter",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_wards",
+      "componentId": "door.roller-shutter.global",
+      "name": "Door to the hospital corridor",
+      "buildingId": "bld_stores",
+      "edge": 1,
+      "offsetMm": 20000
+    },
+    {
+      "heightMm": 3000,
+      "thicknessMm": 100,
+      "wallType": "insulated",
+      "type": "wall",
+      "id": "wal_cold_s",
+      "name": "Cold room front",
+      "componentId": "cold-room.panel-100.global",
+      "start": [
+        250,
+        14000
+      ],
+      "end": [
+        9000,
+        14000
+      ]
+    },
+    {
+      "heightMm": 3000,
+      "thicknessMm": 100,
+      "wallType": "insulated",
+      "type": "wall",
+      "id": "wal_cold_e",
+      "name": "Cold room side",
+      "componentId": "cold-room.panel-100.global",
+      "start": [
+        9000,
+        14000
+      ],
+      "end": [
+        9000,
+        23750
+      ]
+    },
+    {
+      "doorType": "cold_room",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "shelter": true,
+      "direction": "both",
+      "type": "door",
+      "id": "dor_cold",
+      "name": "Cold room door",
+      "componentId": "cold-room.door-hinged.global",
+      "wallId": "wal_cold_s",
+      "offsetMm": 6000
+    },
+    {
+      "heightMm": 2400,
+      "thicknessMm": 50,
+      "wallType": "mesh",
+      "type": "wall",
+      "id": "wal_cd_s",
+      "name": "CD cage front",
+      "componentId": "structure.wall-mesh.global",
+      "start": [
+        29000,
+        6250
+      ],
+      "end": [
+        35750,
+        6250
+      ]
+    },
+    {
+      "heightMm": 2400,
+      "thicknessMm": 50,
+      "wallType": "mesh",
+      "type": "wall",
+      "id": "wal_cd_w",
+      "name": "CD cage side",
+      "componentId": "structure.wall-mesh.global",
+      "start": [
+        29000,
+        6250
+      ],
+      "end": [
+        29000,
+        12000
+      ]
+    },
+    {
+      "heightMm": 2400,
+      "thicknessMm": 50,
+      "wallType": "mesh",
+      "type": "wall",
+      "id": "wal_cd_n",
+      "name": "CD cage back",
+      "componentId": "structure.wall-mesh.global",
+      "start": [
+        29000,
+        12000
+      ],
+      "end": [
+        35750,
+        12000
+      ]
+    },
+    {
+      "doorType": "personnel",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_cd",
+      "name": "CD cage door",
+      "componentId": "door.personnel.global",
+      "wallId": "wal_cd_w",
+      "offsetMm": 1500
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_c1",
+      "code": "C1",
+      "start": [
+        800,
+        14900
+      ],
+      "end": [
+        8000,
+        14900
+      ],
+      "zoneId": "zon_cold"
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_c2",
+      "code": "C2",
+      "start": [
+        800,
+        17300
+      ],
+      "end": [
+        8000,
+        17300
+      ],
+      "zoneId": "zon_cold"
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_c3",
+      "code": "C3",
+      "start": [
+        800,
+        19700
+      ],
+      "end": [
+        8000,
+        19700
+      ],
+      "zoneId": "zon_cold"
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_c4",
+      "code": "C4",
+      "start": [
+        800,
+        22100
+      ],
+      "end": [
+        8000,
+        22100
+      ],
+      "zoneId": "zon_cold"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 4,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_cold_1",
+      "name": "Cold room shelves 1",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        800,
+        15500
+      ],
+      "aisleId": "ais_c1",
+      "backAisleId": "ais_c2",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 4,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_cold_2",
+      "name": "Cold room shelves 2",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        800,
+        17900
+      ],
+      "aisleId": "ais_c2",
+      "backAisleId": "ais_c3",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 4,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_cold_3",
+      "name": "Cold room shelves 3",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        800,
+        20300
+      ],
+      "aisleId": "ais_c3",
+      "backAisleId": "ais_c4",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 4,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_cold_4",
+      "name": "Cold room shelves 4",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        800,
+        22700
+      ],
+      "aisleId": "ais_c4",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_d1",
+      "code": "D1",
+      "start": [
+        29800,
+        7150
+      ],
+      "end": [
+        35200,
+        7150
+      ],
+      "zoneId": "zon_cd"
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_d2",
+      "code": "D2",
+      "start": [
+        29800,
+        9550
+      ],
+      "end": [
+        35200,
+        9550
+      ],
+      "zoneId": "zon_cd"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 3,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_cd_1",
+      "name": "CD shelves 1",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        29800,
+        7750
+      ],
+      "aisleId": "ais_d1",
+      "backAisleId": "ais_d2",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 3,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_cd_2",
+      "name": "CD shelves 2",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        29800,
+        10150
+      ],
+      "aisleId": "ais_d2",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g1",
+      "code": "G1",
+      "start": [
+        10800,
+        7800
+      ],
+      "end": [
+        10800,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_01",
+      "name": "General shelves 1",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        10200,
+        7800
+      ],
+      "aisleId": "ais_g1",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g2",
+      "code": "G2",
+      "start": [
+        13200,
+        7800
+      ],
+      "end": [
+        13200,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_02",
+      "name": "General shelves 2",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        12600,
+        7800
+      ],
+      "aisleId": "ais_g2",
+      "backAisleId": "ais_g1",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g3",
+      "code": "G3",
+      "start": [
+        15600,
+        7800
+      ],
+      "end": [
+        15600,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_03",
+      "name": "General shelves 3",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        15000,
+        7800
+      ],
+      "aisleId": "ais_g3",
+      "backAisleId": "ais_g2",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g4",
+      "code": "G4",
+      "start": [
+        18000,
+        7800
+      ],
+      "end": [
+        18000,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_04",
+      "name": "General shelves 4",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        17400,
+        7800
+      ],
+      "aisleId": "ais_g4",
+      "backAisleId": "ais_g3",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g5",
+      "code": "G5",
+      "start": [
+        20400,
+        7800
+      ],
+      "end": [
+        20400,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_05",
+      "name": "General shelves 5",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        19800,
+        7800
+      ],
+      "aisleId": "ais_g5",
+      "backAisleId": "ais_g4",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g6",
+      "code": "G6",
+      "start": [
+        22800,
+        7800
+      ],
+      "end": [
+        22800,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_06",
+      "name": "General shelves 6",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        22200,
+        7800
+      ],
+      "aisleId": "ais_g6",
+      "backAisleId": "ais_g5",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g7",
+      "code": "G7",
+      "start": [
+        25200,
+        7800
+      ],
+      "end": [
+        25200,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_07",
+      "name": "General shelves 7",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        24600,
+        7800
+      ],
+      "aisleId": "ais_g7",
+      "backAisleId": "ais_g6",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_g8",
+      "code": "G8",
+      "start": [
+        27600,
+        7800
+      ],
+      "end": [
+        27600,
+        22200
+      ],
+      "zoneId": "zon_stock"
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_08",
+      "name": "General shelves 8",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        27000,
+        7800
+      ],
+      "aisleId": "ais_g8",
+      "backAisleId": "ais_g7",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": -90,
+      "bays": 8,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "type": "racking_run",
+      "id": "rk_gen_09",
+      "name": "General shelves 9",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        28200,
+        22200
+      ],
+      "aisleId": "ais_g8",
+      "bayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_1",
+      "name": "Packing bench 1",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        22000,
+        3000
+      ],
+      "code": "PK1"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_2",
+      "name": "Packing bench 2",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        24500,
+        3000
+      ],
+      "code": "PK2"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_3",
+      "name": "Packing bench 3",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        27000,
+        3000
+      ],
+      "code": "PK3"
+    },
+    {
+      "rotationDeg": 0,
+      "count": 6,
+      "laneWidthMm": 1000,
+      "laneLengthMm": 2000,
+      "type": "marshalling_lanes",
+      "id": "mar_wards",
+      "name": "Ward trolley bays",
+      "code": "WT",
+      "componentId": "yard.marshalling-lanes.global",
+      "position": [
+        29000,
+        1000
+      ]
+    },
+    {
+      "widthMm": 7300,
+      "points": [
+        [
+          -15000,
+          -28000
+        ],
+        [
+          48000,
+          -28000
+        ],
+        [
+          48000,
+          30000
+        ]
+      ],
+      "oneWay": false,
+      "type": "road",
+      "id": "rd_service",
+      "name": "Service road",
+      "componentId": "yard.road-two-way.global"
+    },
+    {
+      "rotationDeg": 90,
+      "widthMm": 8000,
+      "direction": "both",
+      "gatehouse": true,
+      "type": "gate",
+      "id": "gat_service",
+      "name": "Service gate",
+      "code": "G1",
+      "componentId": "yard.gate.global",
+      "position": [
+        -15000,
+        -32000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 5,
+      "vehicle": "van",
+      "bayWidthMm": 3000,
+      "bayDepthMm": 6500,
+      "type": "parking",
+      "id": "prk_vans",
+      "name": "Van bays",
+      "code": "V",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        20000,
+        -12000
+      ]
+    },
+    {
+      "name": "Cold room mapping",
+      "gridSpacingMm": 5000,
+      "loggers": [
+        {
+          "id": "lg_cld_l01_1",
+          "label": "L01-1",
+          "position": [
+            2437.5,
+            16437.5
+          ],
+          "heightMm": 0
+        },
+        {
+          "id": "lg_cld_l01_2",
+          "label": "L01-2",
+          "position": [
+            2437.5,
+            16437.5
+          ],
+          "heightMm": 1200
+        },
+        {
+          "id": "lg_cld_l01_3",
+          "label": "L01-3",
+          "position": [
+            2437.5,
+            16437.5
+          ],
+          "heightMm": 2700
+        },
+        {
+          "id": "lg_cld_l02_1",
+          "label": "L02-1",
+          "position": [
+            6812.5,
+            16437.5
+          ],
+          "heightMm": 0
+        },
+        {
+          "id": "lg_cld_l02_2",
+          "label": "L02-2",
+          "position": [
+            6812.5,
+            16437.5
+          ],
+          "heightMm": 1200
+        },
+        {
+          "id": "lg_cld_l02_3",
+          "label": "L02-3",
+          "position": [
+            6812.5,
+            16437.5
+          ],
+          "heightMm": 2700
+        },
+        {
+          "id": "lg_cld_l03_1",
+          "label": "L03-1",
+          "position": [
+            2437.5,
+            21312.5
+          ],
+          "heightMm": 0
+        },
+        {
+          "id": "lg_cld_l03_2",
+          "label": "L03-2",
+          "position": [
+            2437.5,
+            21312.5
+          ],
+          "heightMm": 1200
+        },
+        {
+          "id": "lg_cld_l03_3",
+          "label": "L03-3",
+          "position": [
+            2437.5,
+            21312.5
+          ],
+          "heightMm": 2700
+        },
+        {
+          "id": "lg_cld_l04_1",
+          "label": "L04-1",
+          "position": [
+            6812.5,
+            21312.5
+          ],
+          "heightMm": 0
+        },
+        {
+          "id": "lg_cld_l04_2",
+          "label": "L04-2",
+          "position": [
+            6812.5,
+            21312.5
+          ],
+          "heightMm": 1200
+        },
+        {
+          "id": "lg_cld_l04_3",
+          "label": "L04-3",
+          "position": [
+            6812.5,
+            21312.5
+          ],
+          "heightMm": 2700
+        },
+        {
+          "id": "lg_cld_d01_1",
+          "label": "D01-1",
+          "position": [
+            6250,
+            15450
+          ],
+          "heightMm": 0,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_cld_d01_2",
+          "label": "D01-2",
+          "position": [
+            6250,
+            15450
+          ],
+          "heightMm": 1200,
+          "purpose": "door"
+        },
+        {
+          "id": "lg_cld_d01_3",
+          "label": "D01-3",
+          "position": [
+            6250,
+            15450
+          ],
+          "heightMm": 2700,
+          "purpose": "door"
+        }
+      ],
+      "id": "map_cold",
+      "type": "mapping_study",
+      "zoneId": "zon_cold",
+      "ceilingHeightMm": 3000,
+      "durationHours": 72
+    }
+  ],
+  "meta": {
+    "createdWith": "FinnDraw sample script",
+    "notes": "A made-up hospital stores building for trying FinnDraw out. Sizes are planning figures, not a design.",
+    "updatedAt": "2026-12-05T21:12:07.479Z"
+  }
+}

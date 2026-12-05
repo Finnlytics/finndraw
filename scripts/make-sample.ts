@@ -1,6 +1,7 @@
 /**
- * Builds the samples: samples/cold-chain-warehouse.finndraw.json, below, and
- * samples/sawley-rdc.finndraw.json from scripts/sawley-rdc.ts.
+ * Builds the samples: samples/cold-chain-warehouse.finndraw.json, below, samples/sawley-rdc.finndraw.json from
+ * scripts/sawley-rdc.ts, samples/cross-dock.finndraw.json from scripts/cross-dock.ts (the site generator's cross dock)
+ * and samples/hospital-store.finndraw.json from scripts/hospital-store.ts.
  *
  * The cold chain warehouse is a small one with dock doors,
  * chilled and ambient zones, a quarantine cage, an unknown goods area, selective racking, a pick
@@ -12,6 +13,8 @@ import { writeFileSync } from 'node:fs';
 import { writeDxfSamples } from './make-dxf';
 import { loadLibrary } from '../mcp/src/library';
 import { makeSawley } from './sawley-rdc';
+import { makeCrossDock } from './cross-dock';
+import { makeHospitalStore } from './hospital-store';
 import { addElement, checkLayout, createLayout, findElement, mappingStudyInput } from '../src/model';
 import type { Point } from '../src/model';
 
@@ -137,11 +140,14 @@ function write(l: typeof layout, file: string) {
   console.log(`${file}:`);
   for (const c of checked) console.log(`  checked: ${c.title}: ${c.flagged} of ${c.checked} flagged`);
   for (const i of issues) console.log(`  ${i.level}: ${i.message}`);
-  if (issues.some((i) => i.level === 'error')) process.exit(1);
+  // A sample passes its own checks: no errors and no warnings.
+  if (issues.length) process.exit(1);
   writeFileSync(file, `${JSON.stringify({ $schema: '../schema/layout.v1.schema.json', ...l }, null, 2)}\n`);
   console.log(`  wrote ${l.elements.length} elements`);
 }
 
 write(layout, 'samples/cold-chain-warehouse.finndraw.json');
 write(makeSawley(lib), 'samples/sawley-rdc.finndraw.json');
+write(makeCrossDock(lib), 'samples/cross-dock.finndraw.json');
+write(makeHospitalStore(lib), 'samples/hospital-store.finndraw.json');
 writeDxfSamples();

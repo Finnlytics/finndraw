@@ -33,6 +33,8 @@ export interface LayoutMeta {
   createdAt?: string;
   updatedAt?: string;
   notes?: string;
+  /** The brief a generated site was laid out from (generateSite), so it can be laid out again. */
+  generatedFrom?: unknown;
 }
 
 export interface Site {
@@ -674,6 +676,8 @@ export interface Sorter {
   firstDestinationMm?: number;
   /** A planned rate in items an hour, for reference: FinnDraw doesn't check it. */
   ratePerHour?: number;
+  /** Starts the labels of its destinations' bins in FinnWMS (SRT-01, SRT-02...). Default SRT, then SRT2 for a second sorter. */
+  code?: string;
   componentId?: string;
 }
 

@@ -7,6 +7,7 @@ import {
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
+  BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -28,6 +29,13 @@ Units and ids
 - Every length is in millimetres. Plan x is east, y is north, z is up. Angles are degrees anticlockwise.
 - Every element has a stable id. Keep ids when changing a design: FinnWMS matches on them when it re-imports.
 - A reader skips element types and fields it doesn't know; fields starting x- are extensions, kept but not read.
+
+Starting a site
+- generate_site lays out a whole site from a brief (a warehouse, cross dock or store: footprint or positions wanted,
+  clear height, dock doors and their faces, temperature zones and their shares, racking, aisle truck, yard size),
+  using the library and the checks, and says what it couldn't fit. Presets: ${SITE_PRESETS.map((p) => p.id).join(', ')}.
+  It's often quicker to generate a site close to what's wanted and change it than to draw it element by element.
+  The layout keeps its brief in meta.generatedFrom. Then use the tools below to change it.
 
 The site
 - site.region (na, eu, uk, apac, latam, mena) picks the regional figures for the dock and door checks.
@@ -84,8 +92,10 @@ Equipment and areas
   spiral at points[0] with diameterMm, rising from heightMm to endHeightMm. sorter makes it a sorter: { sorterType
   sliding_shoe, cross_belt, tilt_tray or pop_up_wheel, destinations (chutes or spurs, both sides together),
   destinationSide left, right or both (looking the way goods travel), destinationSpacingMm (centres on one side),
-  chuteLengthMm, chuteWidthMm, firstDestinationMm, ratePerHour }. Draw a loop sorter with its last point on its
-  first. Destinations that don't fit along the line are left out. FinnWMS doesn't get them as bins yet.
+  chuteLengthMm, chuteWidthMm, firstDestinationMm, ratePerHour, code }. Draw a loop sorter with its last point on its
+  first. Destinations that don't fit along the line are left out. Each destination is a staging bin in the FinnWMS
+  export, labelled code-01, code-02 and so on (code defaults to SRT, SRT2 for a second sorter), with sortDestination
+  { sorterId, number, side, sorterType } on the bin, so FinnWMS can direct goods to it.
 - equipment: position is its centre, widthMm by depthMm by heightMm, shape box or cylinder, equipmentType
   packing_bench (becomes a pack_station bin, with code), charger, sprinkler_tank, plant, workstation, bollard,
   barrier or other. Bollards and barriers are obstacles in the yard checks like any equipment.
@@ -275,6 +285,48 @@ export function createServer(o: ServerOptions = {}): McpServer {
     const layout = createLayout(o);
     files.write(path, layout);
     return text({ created: files.resolve(path), id: layout.id, siteId: layout.site.id });
+  }));
+
+  server.registerTool('generate_site', {
+    description: 'Lay out a whole site from a short brief and write it to a new layout file: the building sized from a footprint or the storage positions wanted, dock doors on the faces asked for, receiving and dispatch floor, temperature zones behind cold room panels, racking with aisles the truck can work, and a yard. It runs the checks on the result and says what it couldn\'t fit. The same brief always gives the same site. Start from a preset (presetId) and change what differs, then edit the file with the other tools.',
+    inputSchema: {
+      path: pathArg,
+      overwrite: z.boolean().optional().describe('Replace a file that already exists'),
+      presetId: z.enum(SITE_PRESETS.map((p) => p.id) as [string, ...string[]]).optional()
+        .describe(`Start from a named brief: ${SITE_PRESETS.map((p) => `${p.id} (${p.description})`).join('; ')}. Fields given here change it`),
+      kind: z.enum(SITE_KINDS).optional().describe('warehouse, cross_dock (doors on two faces, staging lanes, little storage) or store (shelving worked on foot). Needed without a presetId'),
+      name: z.string().optional(),
+      region: z.enum(SITE_REGIONS).optional().describe('Picks the regional components and figures; default uk'),
+      footprintM2: z.number().positive().optional().describe('The building\'s floor area in m². Give this or palletPositions, or both'),
+      palletPositions: z.number().min(0).optional().describe('Storage positions wanted: pallet positions for pallet racking, shelf locations for shelving. Without a footprint the building is sized for them'),
+      clearHeightMm: z.number().min(2500).optional().describe('Floor to the underside of the roof at the eaves; sets the racking levels with the sprinklers and the truck\'s lift'),
+      dockDoors: z.number().int().min(0).optional().describe('Dock doors, shared across dockFaces; 0 gives a level roller shutter for deliveries'),
+      dockFaces: z.array(z.enum(BUILDING_FACES)).min(1).optional().describe('Faces with dock doors, goods in on the first: south is the plan\'s bottom edge (edge 0), then east, north, west'),
+      temperatureZones: z.array(z.object({ zone: z.enum(BRIEF_TEMPERATURES), share: z.number().min(0) })).optional()
+        .describe('Each zone\'s share of the storage floor (scaled to add up to 1), laid side by side across the aisles in the order given, with cold room panels between them'),
+      racking: z.enum(BRIEF_RACKING).optional(),
+      truck: z.enum(BRIEF_TRUCKS).optional().describe('The aisle truck: sets the aisle width and the top level. Default the racking\'s usual one'),
+      yard: z.enum(YARD_SIZES).optional().describe('none, or a yard with aprons, trailer bays and a car park in three sizes'),
+      sprinklers: z.boolean().optional(),
+    },
+  }, wrap(({ path, overwrite, presetId, ...given }) => {
+    if (existsSync(files.resolve(path)) && !overwrite) throw new Error(`${files.resolve(path)} already exists. Pass overwrite: true to replace it.`);
+    const base = presetId ? SITE_PRESETS.find((p) => p.id === presetId)!.brief : undefined;
+    const fields = Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined));
+    if (!base && !fields.kind) throw new Error('Give a kind (warehouse, cross_dock or store) or a presetId');
+    const brief = { ...base, ...fields } as SiteBrief;
+    const g = generateSite(brief, library);
+    files.write(path, g.layout);
+    return text({
+      created: files.resolve(path),
+      summary: describeGenerated(g),
+      figures: g.summary,
+      brief: g.brief,
+      notes: g.notes,
+      couldNotFit: g.unmet,
+      issues: g.issues,
+      passesChecks: g.issues.length === 0,
+    });
   }));
 
   server.registerTool('add_building', {

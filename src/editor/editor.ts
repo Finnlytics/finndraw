@@ -12,6 +12,9 @@ import { finnWmsFileName, readLayoutFile } from '@/model/finnwms';
 import { cornerPoints, elementPoints, findElement, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
+import type { GeneratedSite } from '@/model/generate';
+import { newId } from '@/model/ids';
+import { SAMPLES, type SampleId } from './samples';
 import type { Element, Layout, MappingStudy, Point, Underlay } from '@/model/types';
 import { fitScale, turnUnderlay } from '@/model/underlay';
 import { type DxfDrawing, readDxf } from '@/model/dxf';
@@ -943,15 +946,38 @@ export class Editor {
   }
 
   /** Open one of the samples. Each loads on its own, so the app doesn't carry them. */
-  async loadSample(which: 'cold-chain' | 'sawley' = 'cold-chain') {
+  async loadSample(which: SampleId = 'cold-chain') {
     if (!await this.mayLeave()) return;
-    const { default: sample } = which === 'sawley'
-      ? await import('../../samples/sawley-rdc.finndraw.json')
-      : await import('../../samples/cold-chain-warehouse.finndraw.json');
-    const file = which === 'sawley' ? 'sawley-rdc.finndraw.json' : 'cold-chain-warehouse.finndraw.json';
-    if (this.load(structuredClone(sample) as unknown, file)) {
+    const sample = SAMPLES.find((x) => x.id === which) ?? SAMPLES[0];
+    const data = await sample.load();
+    if (this.load(structuredClone(data) as unknown, sample.file)) {
       this.handle = null;
-      this.flash(which === 'sawley' ? 'Opened the Sawley RDC sample (estimated from aerial imagery)' : 'Opened the cold chain warehouse sample');
+      this.flash(sample.opened);
+    }
+  }
+
+  /** The "New site from a brief" dialog. */
+  briefOpen = false;
+
+  setBrief(open: boolean) {
+    this.briefOpen = open;
+    this.emit();
+  }
+
+  /**
+   * Open a site laid out from a brief as a new, unsaved file. It gets an id of its own, so laying out the same brief
+   * again never replaces a copy kept in this browser.
+   */
+  async openGenerated(g: GeneratedSite) {
+    if (!await this.mayLeave()) return;
+    const layout = structuredClone(g.layout);
+    layout.id = newId('lay');
+    const name = (g.brief.name || 'site').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'site';
+    if (this.load(layout, `${name}.finndraw.json`)) {
+      this.handle = null;
+      this.dirty = true;
+      this.briefOpen = false;
+      this.flash(g.issues.length ? `Laid out ${g.brief.name}: the checks flagged ${g.issues.length} things, listed on the right` : `Laid out ${g.brief.name}. It passes its checks; change anything you like`);
     }
   }
 

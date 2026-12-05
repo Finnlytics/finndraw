@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ImagePlus, Snowflake, SquarePen, Warehouse } from 'lucide-react';
+import { ArrowLeftRight, Cross, ImagePlus, LayoutGrid, Snowflake, SquarePen, Warehouse } from 'lucide-react';
+import { SAMPLES, type SampleId } from '@/editor/samples';
 import { heatGrid, heatPoints, heatScale } from '@/model/results';
 import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, sorterDestinations, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
@@ -804,14 +805,16 @@ function ScaleBar({ zoom }: { zoom: number }) {
   );
 }
 
+const SAMPLE_ICONS: Record<SampleId, typeof Warehouse> = { 'cold-chain': Snowflake, 'cross-dock': ArrowLeftRight, 'hospital-store': Cross, sawley: Warehouse };
+
 function EmptyHint() {
   const ed = useEditor();
   const card = 'flex items-start gap-3 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/60 hover:bg-primary/5';
   const items: { icon: typeof Warehouse; title: string; text: string; run: () => void }[] = [
     { icon: SquarePen, title: 'A blank site', text: 'Drag out the building (B), or type 72m,48m after the first corner.', run: () => ed.setTool('building') },
     { icon: ImagePlus, title: 'Trace over a plan', text: 'A DXF from your CAD tool, a picture of a plan or an aerial screenshot. It stays in your browser.', run: () => void ed.addPicture() },
-    { icon: Snowflake, title: 'The cold chain sample', text: 'A small warehouse: chilled store, racking, docks, a mapping study and a yard.', run: () => ed.loadSample('cold-chain') },
-    { icon: Warehouse, title: 'The Sawley RDC sample', text: 'A large grocery distribution centre laid out from aerial imagery: 80 docks, about 39,600 bins.', run: () => ed.loadSample('sawley') },
+    { icon: LayoutGrid, title: 'A site from a brief', text: 'A few numbers (size, height, doors, temperatures, racking) and FinnDraw lays it out and checks it.', run: () => ed.setBrief(true) },
+    ...SAMPLES.map((x) => ({ icon: SAMPLE_ICONS[x.id], title: x.title, text: x.text, run: () => void ed.loadSample(x.id) })),
   ];
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
