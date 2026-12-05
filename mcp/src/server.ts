@@ -433,7 +433,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('validate', {
-    description: 'Check a layout: the schema, problems the schema cannot see (doors off their wall, missing links, clashing bin labels, bins outside zones), and checks against published figures (dock door centres and heights, door widths, sprinkler clearance and flues, aisle width and lift for a truck, racking overlaps and clearance to walls, racking on mezzanines, temperature mapping grids and results; describe_checks has the detail). Each problem from a standards check carries its figure, source and whether the figure is confirmed; `checked` says what each check looked at. Report what was checked, never that the layout complies.',
+    description: 'Check a layout: the schema, problems the schema cannot see (doors off their wall, missing links, clashing bin labels, bins outside zones), and checks against published figures (dock door centres and heights, door widths, sprinkler clearance and flues, aisle width and lift for a truck, racking overlaps and clearance to walls and columns, columns in aisles, racking on mezzanines, temperature mapping grids and results, swept paths, the apron in front of dock doors and trailer bay sizes; describe_checks has the detail). Each problem from a standards check carries its figure, source and whether the figure is confirmed; `checked` says what each check looked at. Report what was checked, never that the layout complies.',
     inputSchema: { path: pathArg },
   }, wrap(({ path }) => {
     const { issues, checked } = checkLayout(files.read(path), library);
