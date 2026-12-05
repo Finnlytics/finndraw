@@ -7,7 +7,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ComponentLibrary } from '@/model/components';
 import { type Material, type ModelPlacement, type Solid, sceneModels, sceneSolids } from '@/model/scene';
-import type { Layout } from '@/model/types';
+import type { CadPath, CadUnderlay, Layout, Underlay } from '@/model/types';
+import type { HeatSlice } from '@/model/results';
+import { underlayCentre, underlaySize } from '@/model/underlay';
 import { elementPoints } from '@/model/geometry';
 import { bounds } from '@/model/vec2';
 import { OrbitCamera, type V3 } from './camera';
@@ -78,6 +80,12 @@ export class Scene3D {
   /** glTF models by URL: loading, loaded (with the scene to copy) or failed (generated geometry stays). */
   private models = new Map<string, { state: 'loading' | 'ready' | 'failed'; scene?: THREE.Object3D }>();
   private loader = new GLTFLoader();
+  /** Pictures by data URL, loaded once. */
+  private textures = new Map<string, THREE.Texture>();
+  /** Heat map textures made for this build, disposed with it. */
+  private heatTextures: THREE.Texture[] = [];
+  /** A CAD drawing's lines as geometry, per layer, made once per set of paths. */
+  private cadGeometry = new WeakMap<CadPath[], Map<number, THREE.BufferGeometry>>();
   /** Called when a model finishes loading, so the view can rebuild with it. */
   onModelLoaded: (() => void) | null = null;
   private raf = 0;
@@ -150,6 +158,8 @@ export class Scene3D {
         mat?.dispose();
       });
     }
+    for (const t of this.heatTextures) t.dispose();
+    this.heatTextures = [];
     this.pickables = [];
   }
 
@@ -201,9 +211,114 @@ export class Scene3D {
     this.content.add(place);
   }
 
+  /** A picture to trace over, lying on the ground where it is on the plan. */
+  private addPicture(u: Underlay, url: string) {
+    let tex = this.textures.get(url);
+    if (!tex) {
+      tex = new THREE.TextureLoader().load(url, () => this.render());
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.textures.set(url, tex);
+    }
+    const [w, h] = underlaySize(u);
+    const c = underlayCentre(u);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: u.opacity ?? 0.5, depthWrite: false });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.position.set(c[0], c[1], 1);
+    mesh.rotation.z = (u.rotationDeg * Math.PI) / 180;
+    mesh.renderOrder = -1;
+    this.content.add(mesh);
+  }
+
+  /** A CAD drawing's lines on the ground, in the drawing colour. */
+  private addCad(u: CadUnderlay) {
+    let byLayer = this.cadGeometry.get(u.paths);
+    if (!byLayer) {
+      const parts = new Map<number, number[]>();
+      for (const p of u.paths) {
+        const list = parts.get(p.layer) ?? [];
+        const pts = p.points, n = pts.length / 2;
+        for (let i = 0; i + 1 < n + (p.closed ? 1 : 0); i++) {
+          const j = (i + 1) % n;
+          list.push(pts[i * 2], pts[i * 2 + 1], 0, pts[j * 2], pts[j * 2 + 1], 0);
+        }
+        parts.set(p.layer, list);
+      }
+      byLayer = new Map([...parts].map(([k, v]) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+        return [k, g];
+      }));
+      this.cadGeometry.set(u.paths, byLayer);
+    }
+    const mat = new THREE.LineBasicMaterial({ color: token('--fd-cad'), transparent: true, opacity: u.opacity ?? 0.7, depthWrite: false });
+    for (const [layer, g] of byLayer) {
+      if (u.layers[layer]?.hidden) continue;
+      const lines = new THREE.LineSegments(g, mat);
+      lines.userData.shared = true;
+      lines.position.set(u.position[0], u.position[1], 3);
+      lines.rotation.z = (u.rotationDeg * Math.PI) / 180;
+      lines.scale.set(u.mmPerUnit, u.mmPerUnit, 1);
+      this.content.add(lines);
+    }
+  }
+
+  /** A slice of a temperature heat map: a sheet of colour at the loggers' height. */
+  private addHeat(slice: HeatSlice, lo: number, hi: number, opacity: number) {
+    const g = slice.grid;
+    if (!g) return;
+    const cold = token('--fd-heat-cold'), mid = token('--fd-heat-mid'), hot = token('--fd-heat-hot');
+    const canvas = document.createElement('canvas');
+    canvas.width = g.nx;
+    canvas.height = g.ny;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const img = ctx.createImageData(g.nx, g.ny);
+    const c = new THREE.Color();
+    for (let j = 0; j < g.ny; j++) {
+      for (let i = 0; i < g.nx; i++) {
+        const v = g.values[j * g.nx + i];
+        // Rows go up from y0; the canvas goes down from its top.
+        const k = ((g.ny - 1 - j) * g.nx + i) * 4;
+        if (Number.isNaN(v)) { img.data[k + 3] = 0; continue; }
+        const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+        if (t <= 0.5) c.copy(cold).lerp(mid, t * 2);
+        else c.copy(mid).lerp(hot, t * 2 - 1);
+        const srgb = c.clone().convertLinearToSRGB();
+        img.data[k] = Math.round(srgb.r * 255);
+        img.data[k + 1] = Math.round(srgb.g * 255);
+        img.data[k + 2] = Math.round(srgb.b * 255);
+        img.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    this.heatTextures.push(tex);
+    const w = g.nx * g.cellMm, h = g.ny * g.cellMm;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
+    mesh.position.set(g.x0 + w / 2, g.y0 + h / 2, Math.max(slice.heightMm, 0) + 40);
+    mesh.renderOrder = 2;
+    this.content.add(mesh);
+  }
+
   /** Rebuild the scene from the layout. */
-  build(layout: Layout, o: { loads: boolean; selection: string[]; hover: string | null; library: ComponentLibrary }) {
+  build(layout: Layout, o: {
+    loads: boolean; selection: string[]; hover: string | null; library: ComponentLibrary;
+    /** The picture for an underlay, from the file or picked again this session. */
+    pictureUrl?: (u: Underlay) => string | undefined;
+    /** A heat map to show, one slice per logger height. */
+    heat?: { lo: number; hi: number; slices: HeatSlice[] } | null;
+  }) {
     this.clear();
+    for (const el of layout.elements) {
+      if (el.type === 'underlay' && !el.hidden) {
+        const url = o.pictureUrl?.(el) ?? el.image.dataUrl;
+        if (url) this.addPicture(el, url);
+      } else if (el.type === 'cad_underlay' && !el.hidden) this.addCad(el);
+    }
+    // Several slices one above another are see-through enough to read the ones below.
+    for (const s of o.heat?.slices ?? []) this.addHeat(s, o.heat!.lo, o.heat!.hi, o.heat!.slices.length > 1 ? 0.45 : 0.75);
     // Elements with a loaded glTF model are drawn with it; the rest, and any still loading, with generated geometry.
     const placements: (ModelPlacement & { url: string })[] = [];
     for (const m of sceneModels(layout, o.library)) {

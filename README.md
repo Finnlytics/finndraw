@@ -100,7 +100,8 @@ The picture never leaves your browser: it's read and scaled there and kept in th
 as WebP or PNG, whichever is smaller, keeping each picture under about 1.1 MB (1.5 MB of base64 in
 the file). Untick "Keep the picture in the file" for a lighter file: the layout then keeps only the
 file name, size and placement, and FinnDraw asks for the picture again when the file is opened.
-The checks, the 3D model and FinnWMS leave pictures out. PDF plans need saving as an image first.
+The 3D view lays the picture on the ground; the checks, the 3D model and FinnWMS leave it out.
+PDF plans need saving as an image first.
 
 ## Tracing over a CAD drawing
 
@@ -127,7 +128,8 @@ or drop the file on the plan). The file is read in your browser; nothing is uplo
 The drawing goes on the plan as a `cad_underlay` element, its bottom left corner at 0,0 on an empty
 site. Its lines snap as you draw over them (line ends, corners and the lines themselves). Select it
 to set the scale from two points and a known length, straighten it, hide layers, change how solid
-it looks, and lock it. The checks, the 3D model and FinnWMS leave it out.
+it looks, and lock it. The 3D view draws its lines on the ground; the checks, the 3D model and
+FinnWMS leave it out.
 
 FinnDraw reads LINE, LWPOLYLINE, POLYLINE (not meshes), CIRCLE, ARC, ELLIPSE, SPLINE, TEXT, MTEXT,
 ATTRIB, LEADER, INSERT (blocks, nested, with arrays and mirrored blocks) and DIMENSION (drawn from
@@ -244,7 +246,12 @@ The checks list each logger that went outside the range, loggers with no reading
 that don't cover the planned length of the study. The heat map colours the zone from the readings
 (inverse distance weighting between logger positions) for the study's highest, mean or lowest, or
 at a time you slide to, at every height or one logger height, across the zone's range or the
-readings' own.
+readings' own. The 3D view shows the same heat map as a sheet at each logger height (or the one
+height chosen), so warm air at the top of a store shows up as a warm top sheet. Under the figures,
+a chart shows every logger's readings over time with the zone's range as a band: the warmest
+logger is picked out, a click on a logger in the table picks out that one instead, hovering shows
+its reading at a time, and clicking the chart shows the heat map at that time. Long studies are
+thinned for the chart to each stretch's lowest and highest reading, so short spikes still show.
 
 The readings are kept on the study in the layout file (`results`: a start time, then each logger's
 readings as seconds after it and °C), so a week of readings every five minutes from 70 loggers adds
@@ -450,10 +457,7 @@ Not built yet, in no particular order:
 - glTF models for more than equipment (doors, levellers, racking frames), and more models.
 - Sortation, pick-to-light and vehicle restraints from the research backlog.
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
-- Pictures to trace over in the 3D view, and a magnifier for clicking the scale points precisely
-  (zoom the plan in for now).
-- The heat map in the 3D view, at each logger height, and a chart of each logger's readings over
-  time.
+- A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
 - Plan labels that don't fit are dropped (a small zone's name next to a bigger one, say); placing
   them better, or showing them on hover, would help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,

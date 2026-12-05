@@ -1,7 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { Scene3D } from '@/editor/scene3d';
+import type { Editor } from '@/editor/editor';
+import { findElement } from '@/model/geometry';
+import { heatSlices } from '@/model/results';
 import { useEditor } from './useEditor';
 import { useThemeVersion } from './useTheme';
+
+/** What the 3D view draws besides the layout: pictures from this session, and the heat map at each logger height. */
+function extras(ed: Editor) {
+  const h = ed.heat;
+  const study = h && findElement(ed.layout, h.studyId, 'mapping_study');
+  return {
+    pictureUrl: (u: Parameters<Editor['pictureUrl']>[0]) => ed.pictureUrl(u),
+    heat: h && study?.results ? heatSlices(ed.layout, study, h, true) : null,
+  };
+}
 
 /** The 3D view of the layout. Drag to orbit, Shift or right drag to pan, scroll or pinch to zoom, click to select. */
 export function View3D() {
@@ -22,8 +35,8 @@ export function View3D() {
       end: () => ed.endMove3d(),
     });
     scene.current = s;
-    s.onModelLoaded = () => s.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library });
-    s.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library });
+    s.onModelLoaded = () => s.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library, ...extras(ed) });
+    s.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library, ...extras(ed) });
     s.frame(ed.layout);
     return () => {
       s.dispose();
@@ -43,14 +56,14 @@ export function View3D() {
     cancelAnimationFrame(pending.current);
     const build = () => {
       last.current = performance.now();
-      scene.current?.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library });
+      scene.current?.build(ed.layout, { loads: ed.showLoads, selection: ed.selection, hover: ed.hoverId, library: ed.library, ...extras(ed) });
     };
     const wait = ed.dragging ? Math.max(0, 120 - (performance.now() - last.current)) : 0;
     const timer = wait > 0 ? window.setTimeout(() => { pending.current = requestAnimationFrame(build); }, wait) : 0;
     if (!timer) pending.current = requestAnimationFrame(build);
     return () => window.clearTimeout(timer);
     // selection is a string so the effect only runs when it really changes.
-  }, [ed, ed.rev, ed.showLoads, selection, ed.hoverId, theme]);
+  }, [ed, ed.rev, ed.showLoads, selection, ed.hoverId, theme, ed.heat]);
 
   useEffect(() => {
     if (ed.frame3d) scene.current?.frame(ed.layout, ed.selection);

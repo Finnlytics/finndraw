@@ -291,6 +291,77 @@ export function heatGrid(polygon: Point[], points: { position: Point; value: num
   return { x0: b.min[0], y0: b.min[1], cellMm, nx, ny, values };
 }
 
+/** What a heat map shows: the study, what value, when, at which height, coloured across what. */
+export interface HeatOptions {
+  mode: HeatMode;
+  timeMs?: number;
+  height: number | 'all';
+  scale: 'range' | 'readings';
+}
+
+/** One horizontal slice of a heat map: the grid at one logger height. */
+export interface HeatSlice {
+  /** The nth logger from the bottom, or every height together. */
+  level: number | 'all';
+  /** The mean height of the loggers in the slice, for drawing it in 3D. */
+  heightMm: number;
+  points: HeatPoint[];
+  grid: HeatGrid | null;
+}
+
+/** The colour scale of a heat map, in °C: the zone's range, or the readings' own. */
+export function heatScale(layout: Layout, study: MappingStudy, scale: 'range' | 'readings'): { lo: number; hi: number } {
+  const range = studyRange(layout, study);
+  const sum = studySummary(layout, study);
+  const lo = scale === 'range' && range ? range.minC : sum.minC ?? 0;
+  const hi = scale === 'range' && range ? range.maxC : sum.maxC ?? 1;
+  return { lo, hi: hi > lo ? hi : lo + 1 };
+}
+
+/**
+ * A heat map's slices over the study's zone. For every height, one slice per logger level (for
+ * the 3D view, where each sits at its own height); the plan draws `level: 'all'` instead.
+ */
+export function heatSlices(layout: Layout, study: MappingStudy, o: HeatOptions, perLevel = false): { lo: number; hi: number; slices: HeatSlice[] } {
+  const zone = findElement(layout, study.zoneId, 'zone');
+  const { lo, hi } = heatScale(layout, study, o.scale);
+  const groups = loggerPositions(study);
+  const levels = Math.max(0, ...groups.map((g) => g.loggers.length));
+  const wanted: (number | 'all')[] = o.height !== 'all' ? [o.height] : perLevel ? Array.from({ length: levels }, (_, k) => k + 1) : ['all'];
+  const slices = wanted.map((level) => {
+    const points = heatPoints(layout, study, o.mode, { timeMs: o.timeMs, height: level });
+    const hs = groups.flatMap((g) => (level === 'all' ? g.loggers : g.loggers.slice(level - 1, level)).map((l) => l.heightMm));
+    const heightMm = level === 'all' ? 0 : hs.reduce((a, b) => a + b, 0) / Math.max(1, hs.length);
+    return { level, heightMm, points, grid: zone ? heatGrid(zone.polygon, points) : null };
+  });
+  return { lo, hi, slices: slices.filter((x) => x.points.length) };
+}
+
+/**
+ * Readings thinned for a chart about `buckets` wide: the lowest and highest of each bucket, in
+ * time order, so short spikes still show. Times in seconds, as the series has them.
+ */
+export function thinReadings(t: number[], c: number[], buckets = 240): { t: number[]; c: number[] } {
+  const n = t.length;
+  if (n <= buckets * 2) return { t: t.slice(), c: c.slice() };
+  const out = { t: [] as number[], c: [] as number[] };
+  const t0 = t[0], span = t[n - 1] - t0 || 1;
+  let i = 0;
+  for (let b = 0; b < buckets && i < n; b++) {
+    const end = t0 + (span * (b + 1)) / buckets;
+    let lo = i, hi = i;
+    const start = i;
+    while (i < n && (t[i] <= end || b === buckets - 1)) {
+      if (c[i] < c[lo]) lo = i;
+      if (c[i] > c[hi]) hi = i;
+      i++;
+    }
+    if (i === start) continue;
+    for (const k of lo === hi ? [lo] : lo < hi ? [lo, hi] : [hi, lo]) { out.t.push(t[k]); out.c.push(c[k]); }
+  }
+  return out;
+}
+
 /** A duration in seconds as hours and minutes. */
 export function formatDuration(s: number): string {
   const m = Math.round(s / 60);

@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ImagePlus, Snowflake, SquarePen, Warehouse } from 'lucide-react';
-import { heatGrid, heatPoints, studyRange, studySummary } from '@/model/results';
+import { heatGrid, heatPoints, heatScale } from '@/model/results';
 import { STAIR_GOING_MM, buildingEdge, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
 import { cadCorners } from '@/model/cad';
@@ -307,11 +307,8 @@ function useHeat(ed: Editor) {
   const zone = study && findElement(ed.layout, study.zoneId, 'zone');
   if (!h || !study?.results) return null;
   const points = heatPoints(ed.layout, study, h.mode, { timeMs: h.timeMs, height: h.height });
-  const range = studyRange(ed.layout, study);
-  const sum = studySummary(ed.layout, study);
-  const lo = h.scale === 'range' && range ? range.minC : sum.minC ?? 0;
-  const hi = h.scale === 'range' && range ? range.maxC : sum.maxC ?? 1;
-  return { h, study, zone, points, lo, hi: hi > lo ? hi : lo + 1 };
+  const { lo, hi } = heatScale(ed.layout, study, h.scale);
+  return { h, study, zone, points, lo, hi };
 }
 
 /** The heat map over the study's zone, in plan millimetres. Cells of one colour in a row are drawn as one. */

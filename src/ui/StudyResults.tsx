@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Flame, Trash, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -7,6 +8,7 @@ import type { MappingStudy } from '@/model/types';
 import type { HeatView } from '@/editor/editor';
 import { Row, SelectField, Stat } from './Fields';
 import { useEditor } from './useEditor';
+import { LoggerChart } from './LoggerChart';
 
 const deg = (v: number | undefined) => (v === undefined ? '' : `${(Math.round(v * 10) / 10).toLocaleString('en-GB')} °C`);
 const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('en-GB');
@@ -20,6 +22,10 @@ export function StudyResults({ el }: { el: MappingStudy }) {
   const heat = ed.heat?.studyId === el.id ? ed.heat : null;
   const setHeat = (patch: Partial<HeatView>) => ed.setHeat({ studyId: el.id, mode: 'max', height: 'all', scale: 'range', ...heat, ...patch });
   const levels = Math.max(0, ...loggerPositions(el).map((g) => g.loggers.length));
+  // The logger picked out on the chart: the one chosen, or the warmest.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const warmest = sum.rows.reduce<(typeof sum.rows)[number] | null>((b, x) => (x.stats && (!b?.stats || x.stats.maxC > b.stats.maxC) ? x : b), null);
+  const focus = chosen && sum.rows.some((x) => x.logger.id === chosen && x.stats) ? chosen : warmest?.logger.id ?? null;
 
   return (
     <div className="space-y-2 pt-2">
@@ -81,13 +87,20 @@ export function StudyResults({ el }: { el: MappingStudy }) {
             )}
           </div>
 
+          <LoggerChart study={el} focus={focus} range={r} timeMs={heat?.mode === 'time' ? heat.timeMs : undefined} onTime={(ms) => setHeat({ mode: 'time', timeMs: ms })} />
+
           <table className="w-full text-[11px]">
             <thead className="text-left text-muted-foreground">
               <tr><th className="font-medium">Logger</th><th className="text-right font-medium">Low</th><th className="text-right font-medium">Mean</th><th className="text-right font-medium">High</th><th className="text-right font-medium" title="Readings outside the zone's range">Out</th></tr>
             </thead>
             <tbody>
               {sum.rows.map(({ logger, stats: s }) => (
-                <tr key={logger.id} className="border-t border-border" title={s ? `${s.n} readings every ${formatDuration(s.stepS)}; mean kinetic temperature ${deg(s.mktC)}${s.outsideS ? `; ${formatDuration(s.outsideS)} outside the range, longest ${formatDuration(s.longestOutsideS)}` : ''}` : 'No readings'}>
+                <tr
+                  key={logger.id}
+                  className={cn('cursor-pointer border-t border-border hover:bg-muted/40', logger.id === focus && 'bg-primary/10')}
+                  onClick={() => setChosen(logger.id)}
+                  aria-selected={logger.id === focus}
+                  title={s ? `${s.n} readings every ${formatDuration(s.stepS)}; mean kinetic temperature ${deg(s.mktC)}${s.outsideS ? `; ${formatDuration(s.outsideS)} outside the range, longest ${formatDuration(s.longestOutsideS)}` : ''}` : 'No readings'}>
                   <td className="py-0.5 font-mono">{logger.label} <span className="font-sans text-muted-foreground">{ed.fmt(logger.heightMm)}</span></td>
                   {s ? (
                     <>
@@ -101,7 +114,7 @@ export function StudyResults({ el }: { el: MappingStudy }) {
               ))}
             </tbody>
           </table>
-          <p className="text-[11px] text-muted-foreground">°C. Hover a logger for its reading interval, mean kinetic temperature (ΔH 83.144 kJ/mol) and time outside the range. Times are as the loggers wrote them.</p>
+          <p className="text-[11px] text-muted-foreground">°C. Click a logger to show it on the chart. Hover it for its reading interval, mean kinetic temperature (ΔH 83.144 kJ/mol) and time outside the range. Times are as the loggers wrote them.</p>
         </>
       )}
     </div>

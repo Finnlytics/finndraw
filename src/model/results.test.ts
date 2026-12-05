@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Layout, type MappingStudy, type Point, addElement, checkLayout, createLayout, heatGrid, heatPoints, loggerStats, matchLogger,
-  meanKinetic, parseReadings, parseTime, removeLoggerPosition, setReadings, standardsChecks, studySummary, validateSchema, valueAt,
+  heatScale, heatSlices, meanKinetic, parseReadings, thinReadings, parseTime, removeLoggerPosition, setReadings, standardsChecks, studySummary, validateSchema, valueAt,
 } from './index';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -196,5 +196,36 @@ describe('mapping study results', () => {
     expect(st.results!.series.map((s) => s.loggerId)).toEqual(['a1']);
     removeLoggerPosition(st, [5000, 5000]);
     expect(st.results).toBeUndefined();
+  });
+});
+
+describe('heat map slices and charts', () => {
+  it('gives one slice per logger height for 3D, at the loggers\' height, or every height together for the plan', () => {
+    const { l, st } = chilled();
+    setReadings(st, [
+      { loggerId: 'a1', ...every5(13, () => 3) },
+      { loggerId: 'a2', ...every5(13, () => 7) },
+      { loggerId: 'b1', ...every5(13, () => 5) },
+    ]);
+    const plan = heatSlices(l, st, { mode: 'max', height: 'all', scale: 'range' });
+    expect(plan.slices.map((x) => x.level)).toEqual(['all']);
+    expect(plan).toMatchObject({ lo: 2, hi: 8 });
+    const threeD = heatSlices(l, st, { mode: 'max', height: 'all', scale: 'range' }, true);
+    expect(threeD.slices.map((x) => [x.level, x.heightMm, x.points.length])).toEqual([[1, 0, 2], [2, 1200, 1]]);
+    expect(threeD.slices[0].grid?.nx).toBeGreaterThan(10);
+    const one = heatSlices(l, st, { mode: 'mean', height: 2, scale: 'readings' }, true);
+    expect(one.slices).toHaveLength(1);
+    expect(heatScale(l, st, 'readings')).toEqual({ lo: 3, hi: 7 });
+  });
+
+  it('thins long readings for a chart, keeping each bucket\'s lowest and highest in time order', () => {
+    const t = Array.from({ length: 2016 }, (_, k) => k * 300);
+    const c = t.map((_, k) => (k === 1000 ? 12 : k === 1500 ? -1 : 5));
+    const thin = thinReadings(t, c, 100);
+    expect(thin.t.length).toBeLessThanOrEqual(200);
+    expect(Math.max(...thin.c)).toBe(12);
+    expect(Math.min(...thin.c)).toBe(-1);
+    expect(thin.t.every((x, i) => i === 0 || x > thin.t[i - 1])).toBe(true);
+    expect(thinReadings([0, 1], [1, 2], 100)).toEqual({ t: [0, 1], c: [1, 2] });
   });
 });
