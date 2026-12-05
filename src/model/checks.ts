@@ -8,7 +8,7 @@
  */
 import { type ComponentLibrary, findComponent } from './components';
 import { RACKING_PRESETS } from './defaults';
-import { buildingEdge, findElement, mezzanineDeck, ofType, outlines, runBase, stripQuads } from './geometry';
+import { buildingEdge, columnFootprints, findElement, mezzanineDeck, ofType, outlines, runBase, stripQuads } from './geometry';
 import { faceProbe, palletFaceMm, rackRows, runDepth, runFootprint, runLength, UPRIGHT_MM } from './racking';
 import {
   type CheckRef, type Figure, FIGURES, aisleNeeded, figureFor, figureNote, refOf,
@@ -354,7 +354,7 @@ function columnList(layout: Layout): { id: string; what: string; poly: Point[] }
   const out: { id: string; what: string; poly: Point[] }[] = [];
   for (const el of layout.elements) {
     if (el.type !== 'column' && el.type !== 'column_grid') continue;
-    for (const q of columnSquares(el)) out.push({ id: el.id, what: `a column of ${label(el)}`, poly: q });
+    for (const q of columnFootprints(el)) out.push({ id: el.id, what: `a column of ${label(el)}`, poly: q });
   }
   return out;
 }
@@ -548,7 +548,7 @@ function obstacles(layout: Layout): { id: string; what: string; poly: Point[]; t
         break;
       case 'column':
       case 'column_grid':
-        for (const q of columnSquares(el)) out.push({ id: el.id, what: `a column of ${label(el)}`, poly: q, top: el.heightMm });
+        for (const q of columnFootprints(el)) out.push({ id: el.id, what: `a column of ${label(el)}`, poly: q, top: el.heightMm });
         break;
       case 'door':
         for (const q of outlines(layout, el)) out.push({ id: el.id, what: `door ${doorLabel(el)}`, poly: q, top: (el.sillHeightMm ?? 0) + el.heightMm });
@@ -567,23 +567,6 @@ function obstacles(layout: Layout): { id: string; what: string; poly: Point[]; t
   return out;
 }
 
-function columnSquares(el: Extract<Layout['elements'][number], { type: 'column' | 'column_grid' }>): Point[][] {
-  const sq = (c: Point, rot: number): Point[] => {
-    const hw = el.widthMm / 2, hd = el.depthMm / 2;
-    const r = (rot * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r);
-    return ([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]] as Point[]).map(([x, y]) => [c[0] + x * co - y * si, c[1] + x * si + y * co] as Point);
-  };
-  if (el.type === 'column') return [sq(el.position, 0)];
-  const out: Point[][] = [];
-  const r = (el.rotationDeg * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r);
-  for (let i = 0; i < el.countX; i++) {
-    for (let j = 0; j < el.countY; j++) {
-      const x = i * el.spacingXMm, y = j * el.spacingYMm;
-      out.push(sq([el.origin[0] + x * co - y * si, el.origin[1] + x * si + y * co], el.rotationDeg));
-    }
-  }
-  return out;
-}
 
 function overlapChecks(layout: Layout, c: Collector) {
   const runs = ofType(layout, 'racking_run');

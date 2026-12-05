@@ -5,7 +5,7 @@
  */
 import type { Collector } from './checks';
 import { type ComponentLibrary, findComponent, vehicleFrom } from './components';
-import { buildingEdge, doorPlace, ofType, outlines, rowCells, stripQuads } from './geometry';
+import { buildingEdge, columnFootprints, doorPlace, ofType, outlines, rowCells, stripQuads } from './geometry';
 import { FIGURES, type Figure } from './standards';
 import { type SweptResult, sweptPath, type VehiclePose } from './swept';
 import type { Door, Element, Layout, Point, SiteRegion, SweptPath, VehicleProfile } from './types';
@@ -58,7 +58,7 @@ export function yardObstacles(layout: Layout): YardObstacle[] {
     switch (el.type) {
       case 'building': push(el, label(el), 'building', [el.outline]); break;
       case 'wall': push(el, label(el), 'wall', outlines(layout, el)); break;
-      case 'column': case 'column_grid': push(el, `a column of ${label(el)}`, 'column', columnBoxes(el)); break;
+      case 'column': case 'column_grid': push(el, `a column of ${label(el)}`, 'column', columnFootprints(el)); break;
       case 'kerb': push(el, label(el), 'kerb', el.closed && el.points.length > 2 ? [el.points] : stripQuads(el.points, Math.max(el.widthMm, 1))); break;
       case 'equipment': push(el, label(el), 'equipment', outlines(layout, el)); break;
       case 'parking':
@@ -79,20 +79,6 @@ export function yardObstacles(layout: Layout): YardObstacle[] {
   return out;
 }
 
-function columnBoxes(el: Extract<Element, { type: 'column' | 'column_grid' }>): Point[][] {
-  const box = (c: Point): Point[] => {
-    const hw = el.widthMm / 2, hd = el.depthMm / 2;
-    return [[c[0] - hw, c[1] - hd], [c[0] + hw, c[1] - hd], [c[0] + hw, c[1] + hd], [c[0] - hw, c[1] + hd]];
-  };
-  if (el.type === 'column') return [box(el.position)];
-  const r = (el.rotationDeg * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r);
-  const out: Point[][] = [];
-  for (let i = 0; i < el.countX; i++) for (let j = 0; j < el.countY; j++) {
-    const x = i * el.spacingXMm, y = j * el.spacingYMm;
-    out.push(box([el.origin[0] + x * co - y * si, el.origin[1] + x * si + y * co]));
-  }
-  return out;
-}
 
 // --- swept paths ----------------------------------------------------------------------
 

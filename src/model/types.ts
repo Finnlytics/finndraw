@@ -137,10 +137,14 @@ export interface Wall extends Base {
 
 export interface Column extends Base {
   type: 'column';
+  /** The middle of the column. */
   position: Point;
+  /** Along the column's own x, which is turned by rotationDeg. */
   widthMm: number;
   depthMm: number;
   heightMm: number;
+  /** Turned anticlockwise about its middle, degrees. Default 0, square to the plan. */
+  rotationDeg?: number;
 }
 
 /** A regular grid of columns: countX by countY, spaced from the origin along the rotated axes. */

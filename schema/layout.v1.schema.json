@@ -771,6 +771,10 @@
         },
         "heightMm": {
           "$ref": "#/$defs/positiveMm"
+        },
+        "rotationDeg": {
+          "type": "number",
+          "description": "Turned anticlockwise about its middle, degrees. Default 0."
         }
       }
     },

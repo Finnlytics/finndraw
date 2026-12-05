@@ -235,6 +235,7 @@ export function cadImport(d: DxfDrawing, o: CadImportOptions): CadImport {
   const colPrims = d.prims.filter((p) => use(p.layer) === 'columns');
   const columns = columnsFrom(colPrims, toPlan, o.mmPerUnit).map((c) => ({
     type: 'column' as const, position: c.position, widthMm: c.widthMm, depthMm: c.depthMm, heightMm: o.columnHeightMm ?? 10000,
+    ...(c.rotationDeg ? { rotationDeg: c.rotationDeg } : {}),
   }));
   if (colPrims.length) report.push(`${n(columns.length, 'column')} from ${n(new Set(colPrims.map((p) => p.layer)).size, 'column layer')}`);
   return { underlay, walls, columns, report };
@@ -299,11 +300,63 @@ export function wallsFrom(prims: DxfPrim[], toPlan: (p: Point) => Point, singleT
 /** Columns this size or smaller across are taken as columns; anything bigger is left as lines. */
 const COLUMN_MIN_MM = 100, COLUMN_MAX_MM = 2000;
 
+/** Turns under this are taken as square to the plan (a drawing's rounding, not a turned column). */
+const SQUARE_DEG = 0.5;
+
+/**
+ * The smallest rectangle round some points: its middle, its size along its own x and y, and how
+ * far it's turned (degrees, over -45 up to 45). Points in a line, or fewer than three, give a
+ * rectangle square to the plan.
+ */
+export function minRect(pts: Point[]): { center: Point; widthMm: number; depthMm: number; rotationDeg: number } {
+  const hull = convexHull(pts);
+  const box = (deg0: number) => {
+    const r = (-deg0 * Math.PI) / 180, co = Math.cos(r), si = Math.sin(r);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of pts) {
+      const u = x * co - y * si, v = x * si + y * co;
+      x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v);
+    }
+    return { deg0, w: x1 - x0, h: y1 - y0, mid: rotate([(x0 + x1) / 2, (y0 + y1) / 2], deg0) };
+  };
+  let best = box(0);
+  if (hull.length >= 3) {
+    for (let i = 0; i < hull.length; i++) {
+      const e = sub(hull[(i + 1) % hull.length], hull[i]);
+      if (len(e) < 1e-9) continue;
+      let a = (Math.atan2(e[1], e[0]) * 180) / Math.PI;
+      a = ((a % 90) + 90) % 90;
+      if (a > 45) a -= 90;
+      const b = box(a);
+      if (b.w * b.h < best.w * best.h - 1e-6) best = b;
+    }
+  }
+  if (Math.abs(best.deg0) < SQUARE_DEG) best = box(0);
+  return { center: best.mid, widthMm: best.w, depthMm: best.h, rotationDeg: Math.round(best.deg0 * 100) / 100 };
+}
+
+/** Andrew's monotone chain. */
+function convexHull(points: Point[]): Point[] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const half = (list: Point[]) => {
+    const h: Point[] = [];
+    for (const q of list) {
+      while (h.length >= 2 && cross(sub(h[h.length - 1], h[h.length - 2]), sub(q, h[h.length - 2])) <= 0) h.pop();
+      h.push(q);
+    }
+    h.pop();
+    return h;
+  };
+  return [...half(p), ...half([...p].reverse())];
+}
+
 /**
  * Columns from shapes on a column layer: each block inserted there (a column symbol), each closed
- * outline and each circle of a column's size becomes a column the size of its outline.
+ * outline and each circle of a column's size becomes a column the size of its outline, turned as
+ * it's drawn (the smallest rectangle round it).
  */
-export function columnsFrom(prims: DxfPrim[], toPlan: (p: Point) => Point, mmPerUnit: number): { position: Point; widthMm: number; depthMm: number }[] {
+export function columnsFrom(prims: DxfPrim[], toPlan: (p: Point) => Point, mmPerUnit: number): { position: Point; widthMm: number; depthMm: number; rotationDeg?: number }[] {
   const groups = new Map<string, Point[]>();
   let k = 0;
   for (const p of prims) {
@@ -318,15 +371,14 @@ export function columnsFrom(prims: DxfPrim[], toPlan: (p: Point) => Point, mmPer
     const key = p.group !== undefined ? `g${p.group}` : `p${k++}`;
     groups.set(key, [...(groups.get(key) ?? []), ...pts]);
   }
-  const out: { position: Point; widthMm: number; depthMm: number }[] = [];
+  const out: { position: Point; widthMm: number; depthMm: number; rotationDeg?: number }[] = [];
   for (const pts of groups.values()) {
-    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
-    if (Math.max(w, h) > COLUMN_MAX_MM || Math.min(w, h) < COLUMN_MIN_MM) continue;
-    const c: Point = tidyP([(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2]);
+    const r = minRect(pts);
+    if (Math.max(r.widthMm, r.depthMm) > COLUMN_MAX_MM || Math.min(r.widthMm, r.depthMm) < COLUMN_MIN_MM) continue;
+    const c = tidyP(r.center);
     // The same column drawn twice (an outline and a hatch boundary, say) counts once.
     if (out.some((o) => dist(o.position, c) < 50)) continue;
-    out.push({ position: c, widthMm: tidy(w), depthMm: tidy(h) });
+    out.push({ position: c, widthMm: tidy(r.widthMm), depthMm: tidy(r.depthMm), ...(r.rotationDeg ? { rotationDeg: r.rotationDeg } : {}) });
   }
   return out;
 }

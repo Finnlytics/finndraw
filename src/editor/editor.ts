@@ -750,7 +750,7 @@ export class Editor {
   rotateSelection(deg = 90) {
     const ids = this.selection.filter((id) => {
       const el = this.element(id);
-      return el && 'rotationDeg' in el && !this.pinned(el);
+      return el && ('rotationDeg' in el || el.type === 'column') && !this.pinned(el);
     });
     if (!ids.length) return;
     this.commit(() => {
@@ -759,7 +759,7 @@ export class Editor {
         // A picture turns about its middle, so it stays under what it shows.
         if (el.type === 'underlay') { Object.assign(el, turnUnderlay(el, deg)); continue; }
         if (el.type === 'cad_underlay') { Object.assign(el, turnCad(el, deg)); continue; }
-        el.rotationDeg = ((((el.rotationDeg + deg) % 360) + 540) % 360) - 180;
+        el.rotationDeg = (((((el.rotationDeg ?? 0) + deg) % 360) + 540) % 360) - 180;
       }
     });
   }

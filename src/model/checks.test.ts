@@ -539,6 +539,17 @@ describe('reversing onto dock doors', () => {
 });
 
 describe('columns and racking', () => {
+  it('uses a column\'s turn: a turned column reaches further across an aisle', () => {
+    const l = site('uk');
+    addElement(l, { type: 'aisle', id: 'a', code: '01', start: [5000, 10000], end: [40000, 10000], widthMm: 3000 });
+    // A 1000 by 200 column whose middle is 1.6 m off the aisle's centreline: square, it stays outside the aisle (to 1.5 m).
+    addElement(l, { type: 'column', id: 'c', name: 'C1', position: [20000, 11700], widthMm: 1000, depthMm: 200, heightMm: 10000 });
+    expect(flagged(l, 'aisle.column')).toEqual([]);
+    // Turned a quarter, it's 1000 mm deep across the aisle and stands in it.
+    (l.elements.find((e) => e.id === 'c') as never as { rotationDeg: number }).rotationDeg = 90;
+    expect(flagged(l, 'aisle.column')[0].message).toMatch(/Aisle 01: a column of C1 stands in it, leaving \d+ mm of its 3000 mm/);
+  });
+
   it('flags racking too close to a column, from 2% across the aisle and 5% at the end of a run', () => {
     const l = site('uk');
     addElement(l, { type: 'racking_run', id: 'r', position: [10000, 20000], rotationDeg: 0, bays: 4 });

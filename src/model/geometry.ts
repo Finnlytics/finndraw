@@ -1,9 +1,9 @@
 import { runFootprint } from './racking';
 import { underlayCorners } from './underlay';
 import { cadCorners } from './cad';
-import type { Building, Door, Element, Layout, Point, RackingRun, Side, Wall } from './types';
+import type { Building, Column, ColumnGrid, Door, Element, Layout, Point, RackingRun, Side, Wall } from './types';
 import {
-  add, closestOnSegment, dist, edges, len, norm, perp, pointInPolygon, rectCorners, scale, signedArea, sub,
+  add, closestOnSegment, dist, edges, len, norm, perp, pointInPolygon, rectCorners, rotate, scale, signedArea, sub,
 } from './vec2';
 
 export function findElement<T extends Element['type']>(layout: Layout, id: string | undefined, type?: T): Extract<Element, { type: T }> | undefined {
@@ -126,7 +126,7 @@ export function outlines(layout: Layout, el: Element): Point[][] {
     case 'cad_underlay': return [cadCorners(el)];
     case 'mapping_study': return el.loggers.length ? uniquePoints(el.loggers.map((l) => l.position)).map((p) => rectCorners(p, 0, -300, -300, 300, 300)) : [];
     case 'column':
-      return [rectCorners(el.position, 0, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
+      return columnFootprints(el);
     case 'column_grid':
       return [rectCorners(el.origin, el.rotationDeg, -el.widthMm / 2, -el.depthMm / 2,
         (el.countX - 1) * el.spacingXMm + el.widthMm / 2, (el.countY - 1) * el.spacingYMm + el.depthMm / 2)];
@@ -145,6 +145,17 @@ export function outlines(layout: Layout, el: Element): Point[][] {
     case 'marshalling_lanes':
       return [rectCorners(el.position, el.rotationDeg, 0, 0, el.count * el.laneWidthMm, el.laneLengthMm)];
   }
+}
+
+/** Each column's outline: one for a column, every column of a grid, turned with it. */
+export function columnFootprints(el: Column | ColumnGrid): Point[][] {
+  const box = (c: Point, rot: number) => rectCorners(c, rot, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2);
+  if (el.type === 'column') return [box(el.position, el.rotationDeg ?? 0)];
+  const out: Point[][] = [];
+  for (let i = 0; i < el.countX; i++) {
+    for (let j = 0; j < el.countY; j++) out.push(box(add(el.origin, rotate([i * el.spacingXMm, j * el.spacingYMm], el.rotationDeg)), el.rotationDeg));
+  }
+  return out;
 }
 
 /** True when plan point p is on the element, within tol millimetres of its outline. */

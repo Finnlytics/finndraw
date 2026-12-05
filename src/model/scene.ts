@@ -322,7 +322,7 @@ export function sceneSolids(layout: Layout, o: SceneOptions = {}): Solid[] {
         else out.push(box(el.id, 'equipment', el.position, 0, [el.widthMm, el.depthMm, el.heightMm], el.rotationDeg));
         break;
       case 'area': out.push({ kind: 'slab', elementId: el.id, material: 'area', polygon: el.polygon, z0: 2, z1: 8 }); break;
-      case 'column': out.push(box(el.id, 'column', el.position, 0, [el.widthMm, el.depthMm, el.heightMm], 0)); break;
+      case 'column': out.push(box(el.id, 'column', el.position, 0, [el.widthMm, el.depthMm, el.heightMm], el.rotationDeg ?? 0)); break;
       case 'column_grid':
         for (let i = 0; i < el.countX; i++) {
           for (let j = 0; j < el.countY; j++) {

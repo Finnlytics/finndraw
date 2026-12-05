@@ -291,6 +291,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           <LengthField label="Width" value={el.widthMm} onChange={(v) => set({ widthMm: v })} />
           <LengthField label="Depth" value={el.depthMm} onChange={(v) => set({ depthMm: v })} />
           <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg ?? 0} min={-360} max={360} onChange={(v) => set({ rotationDeg: v || undefined })} />
         </>
       );
     case 'column_grid':

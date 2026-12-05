@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ImagePlus, Snowflake, SquarePen, Warehouse } from 'lucide-react';
 import { heatGrid, heatPoints, heatScale } from '@/model/results';
-import { STAIR_GOING_MM, buildingEdge, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
 import { cadCorners } from '@/model/cad';
 import { sweptPath } from '@/model/swept';
@@ -131,16 +131,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
     }
     case 'column':
     case 'column_grid': {
-      const list: Point[][] = [];
-      if (el.type === 'column') list.push(rectCorners(el.position, 0, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2));
-      else {
-        for (let i = 0; i < el.countX; i++) {
-          for (let j = 0; j < el.countY; j++) {
-            const c = add(el.origin, rotate([i * el.spacingXMm, j * el.spacingYMm], el.rotationDeg));
-            list.push(rectCorners(c, el.rotationDeg, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2));
-          }
-        }
-      }
+      const list = columnFootprints(el);
       return <path d={pathOf(list)} className={cn('fill-column', edge ?? 'stroke-column', g)} strokeWidth={sel || hov ? 3 : 1} {...NS} />;
     }
     case 'gate': {

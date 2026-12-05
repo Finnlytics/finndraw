@@ -38,7 +38,8 @@ Structure
 - building: an outline polygon (outside face of the walls), heightMm, wallThicknessMm. Edge i runs from outline[i]
   to outline[i+1]. sprinklers { deflectorHeightMm, inRack } turns on the sprinkler clearance and flue checks.
 - wall: start to end, thicknessMm, heightMm, wallType partition, fire, insulated (cold room panels) or mesh (a cage).
-- column (position) and column_grid (origin, countX by countY at spacingXMm and spacingYMm, turned by rotationDeg).
+- column (position is its middle, widthMm by depthMm, optional rotationDeg turning it about its middle) and
+  column_grid (origin, countX by countY at spacingXMm and spacingYMm, each column and the grid turned by rotationDeg).
 - door: on a building edge (buildingId, edge, centre offsetMm along it from the edge's start) or in a wall element
   (wallId, offsetMm from the wall's start). doorType dock (leveller, dock height sillHeightMm about 1200, doorNumber
   D01..., opensOntoZoneId, direction), roller_shutter, personnel, high_speed, strip_curtain or cold_room. Dock doors
@@ -485,7 +486,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }, wrap(({ path, ...rest }) => add(path, { type: 'wall', ...rest })));
 
   server.registerTool('add_columns', {
-    description: 'Add building columns: one column at position, or a grid of countX by countY from origin at spacingXMm and spacingYMm, turned by rotationDeg.',
+    description: 'Add building columns: one column at position (its middle), turned about it by rotationDeg, or a grid of countX by countY from origin at spacingXMm and spacingYMm, turned by rotationDeg.',
     inputSchema: {
       path: pathArg,
       position: point.optional().describe('A single column'),
@@ -501,7 +502,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       name: z.string().optional(),
     },
   }, wrap(({ path, position, origin, ...rest }) => {
-    if (position) return add(path, { type: 'column', position, widthMm: rest.widthMm, depthMm: rest.depthMm, heightMm: rest.heightMm, name: rest.name });
+    if (position) return add(path, { type: 'column', position, widthMm: rest.widthMm, depthMm: rest.depthMm, heightMm: rest.heightMm, name: rest.name, ...(rest.rotationDeg ? { rotationDeg: rest.rotationDeg } : {}) });
     if (!origin) throw new Error('Give a position for one column, or an origin for a grid');
     return add(path, { type: 'column_grid', origin, ...rest });
   }));

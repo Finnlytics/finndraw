@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   type CadUnderlay, addElement, cadCorners, cadImport, cadSegments, cadSnapPoints, checkLayout, checkScale, createLayout, deriveWms, drawingUnits,
-  dxfText, layoutWithoutExtras, outlines, readDxf, scaleCad, sceneSolids, splinePoints, straightenCad, suggestLayerUse, validateSchema,
+  dxfText, layoutWithoutExtras, minRect, outlines, readDxf, scaleCad, sceneSolids, splinePoints, straightenCad, suggestLayerUse, validateSchema,
 } from './index';
 
 const file = (name: string) => readFileSync(new URL(`../../samples/dxf/${name}`, import.meta.url), 'utf8');
@@ -174,6 +174,45 @@ describe('importing a drawing', () => {
     expect(u.layers.map((l) => l.name)).not.toContain('TITLE');
     expect(u.source).toEqual({ fileName: 'small-warehouse.dxf', units: 'millimetres', unitsFrom: 'file', origin: [-5000, -8000] });
     expect(out.report.join(' ')).toMatch(/4|5 walls/);
+  });
+
+  it('keeps a column turned as it is drawn, and leaves square ones square', () => {
+    // A 600 by 400 column turned 30°, and a 400 square one, as closed outlines on a column layer.
+    const turned = [[-300, -200], [300, -200], [300, 200], [-300, 200]].map(([x, y]) => {
+      const r = Math.PI / 6;
+      return [10000 + x * Math.cos(r) - y * Math.sin(r), 5000 + x * Math.sin(r) + y * Math.cos(r)];
+    });
+    const d = readDxf(entities(
+      [0, 'LWPOLYLINE', 8, 'S-COLS', 90, 4, 70, 1, ...turned.flatMap(([x, y]) => [10, x, 20, y])],
+      [0, 'LWPOLYLINE', 8, 'S-COLS', 90, 4, 70, 1, 10, 19800, 20, 4800, 10, 20200, 20, 4800, 10, 20200, 20, 5200, 10, 19800, 20, 5200],
+    ));
+    const out = cadImport(d, { mmPerUnit: 1, unitsName: 'millimetres', unitsFrom: 'file', position: [0, 0] });
+    expect(out.columns).toHaveLength(2);
+    const [a, b] = out.columns as { widthMm: number; depthMm: number; rotationDeg?: number; position: number[] }[];
+    expect(a.widthMm).toBeCloseTo(600, 0);
+    expect(a.depthMm).toBeCloseTo(400, 0);
+    expect(a.rotationDeg).toBeCloseTo(30, 1);
+    expect(b).toMatchObject({ widthMm: 400, depthMm: 400 });
+    expect(b.rotationDeg).toBeUndefined();
+    const l = createLayout();
+    for (const c of out.columns) addElement(l, c);
+    expect(validateSchema(l)).toEqual([]);
+    // Its outline on the plan is turned too: a corner 30° round from the x axis.
+    const [poly] = outlines(l, l.elements[0]);
+    expect(Math.max(...poly.map((p) => p[1])) - a.position[1]).toBeCloseTo(300 * Math.sin(Math.PI / 6) + 200 * Math.cos(Math.PI / 6), 0);
+  });
+
+  it('finds the smallest rectangle round a shape, turned no more than 45°', () => {
+    expect(minRect([[0, 0], [10, 0], [10, 5], [0, 5]])).toMatchObject({ widthMm: 10, depthMm: 5, rotationDeg: 0, center: [5, 2.5] });
+    // A diamond is a square turned 45°; the turn comes back within -45 to 45.
+    const r = minRect([[0, -5], [5, 0], [0, 5], [-5, 0]]);
+    expect(Math.abs(r.rotationDeg)).toBeCloseTo(45, 6);
+    expect(r.widthMm).toBeCloseTo(Math.SQRT2 * 5, 6);
+    // Turned -20°.
+    const t = (x: number, y: number) => { const a = (-20 * Math.PI) / 180; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)] as [number, number]; };
+    const q = minRect([t(-4, -1), t(4, -1), t(4, 1), t(-4, 1)]);
+    expect(q.rotationDeg).toBeCloseTo(-20, 6);
+    expect([q.widthMm, q.depthMm].map((x) => Math.round(x))).toEqual([8, 2]);
   });
 
   it('follows the person\'s choice of what each layer becomes', () => {
