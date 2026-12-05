@@ -56,6 +56,8 @@ There are two samples on the File menu:
   click to select, and drag a selected element to move it. A move in 3D snaps as it does in the plan
   (the grabbed corner goes to corners, edges, axes and aisle guides; Alt stops it; Esc cancels), and
   the plan beside it shows the guides. Reshaping outlines and placing new things stay in the plan.
+  Switching between Plan, Split and 3D keeps the plan on the same part of the site, fitted to its
+  new size.
 - **Racking on a mezzanine.** Draw a run on a mezzanine's deck and it stands on it; "Stands on" in
   its properties changes that. Moving the mezzanine moves the racking on it.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
@@ -609,7 +611,6 @@ Not built yet, in no particular order:
   makers' tables, and truck profiles from real data sheets.
 - The point loads of racking on a mezzanine deck.
 - Steering speed in swept paths.
-- The plan doesn't reframe when switching between Plan, Split and 3D.
 
 ## Licence
 

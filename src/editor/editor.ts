@@ -20,6 +20,7 @@ import { type Units, formatLength } from '@/model/units';
 import type { CheckSummary } from '@/model/checks';
 import { type Issue, checkLayout, validateSchema } from '@/model/validate';
 import { bounds, dist } from '@/model/vec2';
+import { type PlanFrame, fitFrame, visibleFrame } from './frame';
 import { newInference } from './inference';
 import { pickPictureFile, readPicture } from './picture';
 import { type HeatMode, type ReadingsInput, setReadings } from '@/model/results';
@@ -140,6 +141,9 @@ export class Editor {
 
   /** The plan view's camera: the plan point at the centre of the view, and screen pixels per millimetre. */
   plan = { center: [20000, 15000] as Point, zoom: 0.02, width: 800, height: 600 };
+  /** The part of the site the plan was last framed on, kept while only its size changes (see frame.ts). */
+  private planFrame: PlanFrame | null = null;
+  private planSized = false;
   /** Asks the 3D view to frame the layout. */
   frame3d = 0;
   /** A move being dragged in the 3D view. */
@@ -796,18 +800,41 @@ export class Editor {
 
   // --- view ----------------------------------------------------------------
 
+  /**
+   * The plan view changed size: switching between Plan, Split and 3D, or the window resized. The first time, frame
+   * the site; after that, show the same part of the site as before, fitted to the new size.
+   */
+  resizePlan(width: number, height: number) {
+    if (width === this.plan.width && height === this.plan.height && this.planSized) return;
+    const frame = this.planFrame ?? visibleFrame(this.plan);
+    this.plan.width = width;
+    this.plan.height = height;
+    if (!this.planSized) {
+      this.planSized = true;
+      this.zoomExtents();
+      return;
+    }
+    Object.assign(this.plan, fitFrame(frame, width, height));
+    this.planFrame = frame;
+    this.emit();
+  }
+
+  /** The person panned or zoomed the plan: what it shows now is the frame to keep. */
+  planMoved() {
+    this.planFrame = null;
+  }
+
   /** Frame everything (or the selection) in both views. */
   zoomExtents(selectionOnly = false) {
     const els = selectionOnly && this.selection.length ? this.selection.map((id) => this.element(id)!).filter(Boolean) : this.layout.elements;
     const b = bounds(els.flatMap((e) => elementPoints(this.layout, e)));
     if (b) {
       const w = Math.max(b.max[0] - b.min[0], 5000), h = Math.max(b.max[1] - b.min[1], 5000);
-      this.plan.center = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
-      this.plan.zoom = Math.min(this.plan.width / (w * 1.15), this.plan.height / (h * 1.15));
+      this.planFrame = { center: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2], w: w * 1.15, h: h * 1.15 };
     } else {
-      this.plan.center = [20000, 15000];
-      this.plan.zoom = Math.min(this.plan.width / 50000, this.plan.height / 40000);
+      this.planFrame = { center: [20000, 15000], w: 50000, h: 40000 };
     }
+    Object.assign(this.plan, fitFrame(this.planFrame, this.plan.width, this.plan.height));
     this.frame3d++;
     this.emit();
   }

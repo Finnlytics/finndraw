@@ -654,11 +654,8 @@ export function PlanView() {
     const el = host.current!;
     const obs = new ResizeObserver(() => {
       const w = el.clientWidth || 1, h = el.clientHeight || 1;
-      const first = ed.plan.width === 800 && ed.plan.height === 600;
-      ed.plan.width = w;
-      ed.plan.height = h;
       setSize({ w, h });
-      if (first) ed.zoomExtents();
+      ed.resizePlan(w, h);
     });
     obs.observe(el);
     return () => obs.disconnect();
@@ -691,6 +688,7 @@ export function PlanView() {
       } else {
         ed.plan.center = [ed.plan.center[0] + e.deltaX / ed.plan.zoom, ed.plan.center[1] - e.deltaY / ed.plan.zoom];
       }
+      ed.planMoved();
       ed.tool.refresh();
       ed.emit();
     };
@@ -713,6 +711,7 @@ export function PlanView() {
       const dx = e.clientX - pan.current.x, dy = e.clientY - pan.current.y;
       pan.current = { x: e.clientX, y: e.clientY };
       ed.plan.center = [ed.plan.center[0] - dx / ed.plan.zoom, ed.plan.center[1] + dy / ed.plan.zoom];
+      ed.planMoved();
       ed.emit();
       return;
     }
