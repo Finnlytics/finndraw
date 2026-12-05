@@ -102,11 +102,11 @@ export function makeHospitalStore(lib: ComponentLibrary): Layout {
   add({ type: 'gate', id: 'gat_service', name: 'Service gate', code: 'G1', componentId: 'yard.gate.global', position: [-15000, -32000], rotationDeg: 90 });
   add({ type: 'parking', id: 'prk_vans', name: 'Van bays', code: 'V', componentId: 'yard.parking-car.global', vehicle: 'van', bayWidthMm: 3000, bayDepthMm: 6500, position: [14000, -18000], count: 4 });
 
-  // The van's swept paths: in from the gate, past the dock and back onto it; and in, past the ward dispatch door and
-  // back up to it. Reversing is worked out approximately.
+  // The van's swept paths: in from the gate, past the door, then back round onto it: the dock, and the ward dispatch
+  // door. Reversing is worked out approximately.
   const van = 'vehicle.van-3.5t-lwb.global';
-  add({ type: 'swept_path', id: 'swp_van_dock', name: 'Van to the dock', vehicleComponentId: van, points: [[-12000, -28000], [22000, -28000]], reversePoints: [[16159, -28000], [8000, -27000], [8000, -100]] });
-  add({ type: 'swept_path', id: 'swp_van_wards', name: 'Van to ward dispatch', vehicleComponentId: van, points: [[-12000, -28000], [41000, -28000], [44000, -24000]], reversePoints: [[38000, -22000], [33000, -14000], [33000, -100]] });
+  add({ type: 'swept_path', id: 'swp_van_dock', name: 'Van to the dock', vehicleComponentId: van, points: [[-8000, -28000], [22000, -28000]], reversePoints: [[16159, -28000], [8000, -27000], [8000, -100]] });
+  add({ type: 'swept_path', id: 'swp_van_wards', name: 'Van to ward dispatch', vehicleComponentId: van, points: [[-8000, -28000], [46000, -28000]], reversePoints: [[40159, -28000], [33000, -27000], [33000, -100]] });
 
   // A temperature mapping study of the cold room from the WHO grid. Fixed ids keep the file stable.
   const cold = findElement(layout, 'zon_cold', 'zone')!;

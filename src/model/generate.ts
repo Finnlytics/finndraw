@@ -775,7 +775,7 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
       let blockEnd = vEnd;
       let zoneEnd = V1;
       if (i === mzIndex) {
-        const mz = pickMezzanine(b, lib, storageAxis, lo, hi, vStart, V1 - (vOpenHigh ? 1000 : 500), crossA, nextAisle, unmet);
+        const mz = pickMezzanine(b, lib, storageAxis, lo, hi, vStart, V1 - (vOpenHigh ? 1000 : 500), crossA, unmet);
         if (mz) {
           for (const e of mz.elements) add(e);
           mezzanineLocations = mz.locations;
@@ -855,7 +855,7 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
  * deck from the library with a flight of stairs at its side, shelving on it worked on foot, and packing benches under
  * it. Returns its elements and where it starts along v, or null (saying why) when it doesn't fit.
  */
-function pickMezzanine(b: FullBrief, lib: ComponentLibrary, axis: 'x' | 'y', lo: number, hi: number, vMin: number, vMax: number, crossA: number, nextAisle: () => string, unmet: string[]):
+function pickMezzanine(b: FullBrief, lib: ComponentLibrary, axis: 'x' | 'y', lo: number, hi: number, vMin: number, vMax: number, crossA: number, unmet: string[]):
   { elements: ElementInput[]; v0: number; locations: number; aisles: number } | null {
   const comp = findComponent(lib, MEZZANINE_COMPONENT);
   const deckH = Number(comp?.defaults.deckHeightMm ?? 2900);
@@ -887,8 +887,12 @@ function pickMezzanine(b: FullBrief, lib: ComponentLibrary, axis: 'x' | 'y', lo:
     stairs: [{ side: 'right', offsetMm: axis === 'y' ? 500 : depth - 500 - stairW, widthMm: stairW }],
   };
   const elements: ElementInput[] = [deck];
-  // Shelving on the deck, a metre in from its edges.
-  const block = layBlock(shelf, axis, lo + 1000, lo + width - 1000, v0 + 1000, v1 - 1000, 'mz', nextAisle, 'zon_pick');
+  // Shelving on the deck, a metre in from its edges, its aisles along the deck's long side, coded M01, M02 and so on.
+  let n = 0;
+  const mzAisle = () => `M${String(++n).padStart(2, '0')}`;
+  const block = width >= depth
+    ? layBlock(shelf, axis === 'y' ? 'x' : 'y', v0 + 1000, v1 - 1000, lo + 1000, lo + width - 1000, 'mz', mzAisle, 'zon_pick')
+    : layBlock(shelf, axis, lo + 1000, lo + width - 1000, v0 + 1000, v1 - 1000, 'mz', mzAisle, 'zon_pick');
   for (const a of block.aisles) elements.push(a);
   for (const r of block.runs) elements.push({ ...r, mezzanineId: 'mez_pick', loadWeightKg: MEZZANINE_LOAD_KG });
   // Packing benches under the deck, along the middle.

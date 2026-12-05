@@ -1480,7 +1480,7 @@
     {
       "points": [
         [
-          -12000,
+          -8000,
           -28000
         ],
         [
@@ -1520,16 +1520,12 @@
     {
       "points": [
         [
-          -12000,
+          -8000,
           -28000
         ],
         [
-          41000,
+          46000,
           -28000
-        ],
-        [
-          44000,
-          -24000
         ]
       ],
       "vehicle": {
@@ -1548,12 +1544,12 @@
       "name": "Van to ward dispatch",
       "reversePoints": [
         [
-          38000,
-          -22000
+          40159,
+          -28000
         ],
         [
           33000,
-          -14000
+          -27000
         ],
         [
           33000,
@@ -1714,6 +1710,6 @@
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up hospital stores building for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T21:42:27.512Z"
+    "updatedAt": "2026-12-05T21:51:13.725Z"
   }
 }
