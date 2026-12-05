@@ -45,9 +45,25 @@ describe('MCP server', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_door', 'add_element', 'add_equipment',
       'add_mezzanine', 'add_racking_run', 'add_wall', 'add_yard_element', 'add_zone', 'create_site', 'describe_checks',
-      'describe_format', 'export_wms', 'get_element', 'import_mapping_results', 'list_components', 'list_elements',
+      'describe_format', 'export_wms', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements',
       'mapping_results', 'plan_mapping_study', 'remove_element', 'update_element', 'validate',
     ]);
+  });
+
+  it('imports a DXF drawing to trace over, with walls and columns from its layers', async () => {
+    await call('create_site', { path: 'site.finndraw.json', name: 'From CAD' });
+    writeFileSync(join(root, 'plan.dxf'), readFileSync(new URL('../../samples/dxf/small-warehouse.dxf', import.meta.url)));
+    const dry = await call('import_dxf', { path: 'site.finndraw.json', dxfPath: 'plan.dxf', dryRun: true });
+    expect(dry.units).toMatchObject({ name: 'millimetres', from: 'file' });
+    expect(dry.layers.find((l: { name: string }) => l.name === 'A-WALL').becomes).toBe('walls');
+    const r = await call('import_dxf', { path: 'site.finndraw.json', dxfPath: 'plan.dxf', layers: { 'S-COLS': 'lines' } });
+    expect(r.walls).toBe(5);
+    expect(r.columns).toBe(0);
+    expect(r.underlay).toMatchObject({ type: 'cad_underlay', units: 'millimetres', fileName: 'plan.dxf' });
+    const l = JSON.parse(readFileSync(join(root, 'site.finndraw.json'), 'utf8'));
+    expect(validateLayout(l).filter((i) => i.level === 'error')).toEqual([]);
+    const got = await call('get_element', { path: 'site.finndraw.json', id: r.underlay.id });
+    expect(got.paths).toMatch(/lines left out/);
   });
 
   it('draws a small warehouse from scratch and exports its bins', async () => {

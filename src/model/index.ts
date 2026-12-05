@@ -19,3 +19,5 @@ export * from './underlay';
 export * from './readings';
 export * from './results';
 export * from './serialise';
+export * from './dxf';
+export * from './cad';

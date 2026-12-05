@@ -9,12 +9,13 @@ import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/mode
 import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
-  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay,
+  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay, type CadUnderlay,
   TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
 } from '@/model/types';
 import { editLength, formatArea, parseLength } from '@/model/units';
 import { area, centroid, dist } from '@/model/vec2';
 import { underlaySize } from '@/model/underlay';
+import { cadExtent } from '@/model/cad';
 import { formatAddress } from '@/model/address';
 import { DEFAULT_LEVELLER } from '@/model/ops';
 import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectField, Stat, TextField } from './Fields';
@@ -25,7 +26,7 @@ const TYPE_LABEL: Record<Element['type'], string> = {
   building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Column grid', door: 'Door', zone: 'Zone',
   racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
   marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study', mezzanine: 'Mezzanine',
-  conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', underlay: 'Picture to trace over',
+  conveyor: 'Conveyor', equipment: 'Equipment', area: 'Area', underlay: 'Picture to trace over', cad_underlay: 'Drawing to trace over',
 };
 
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = (v) => v.replace(/_/g, ' ')) =>
@@ -384,6 +385,8 @@ function Body({ el, set }: { el: Element; set: Setter }) {
       return <StudyBody el={el} set={set} />;
     case 'underlay':
       return <UnderlayBody el={el} set={set} />;
+    case 'cad_underlay':
+      return <CadBody el={el} set={set} />;
     case 'mezzanine': {
       const stairs = el.stairs ?? [];
       const flights = mezzanineStairs(el);
@@ -771,26 +774,7 @@ function UnderlayBody({ el, set }: { el: Underlay; set: Setter }) {
       <LengthField label="Width on the plan" value={Math.round(w)} onChange={(v) => v > 0 && set({ mmPerPx: v / el.image.widthPx })} hint="Sets the scale from the picture's full width" />
       <Stat label="Height on the plan" value={ed.fmt(h)} />
       <NumberField label="mm per pixel" value={Math.round(el.mmPerPx * 1000) / 1000} min={0.0001} onChange={(v) => v && v > 0 && set({ mmPerPx: v })} />
-      <Row label="Opacity">
-        <input
-          type="range"
-          min={5}
-          max={100}
-          step={5}
-          aria-label="Opacity"
-          value={Math.round((el.opacity ?? 0.5) * 100)}
-          className="w-full accent-primary"
-          onChange={(e) => {
-            // One undo step for the whole slide.
-            if (!ed.dragging) ed.begin();
-            el.opacity = Number(e.target.value) / 100;
-            ed.live();
-          }}
-          onPointerUp={() => ed.dragging && ed.end()}
-          onKeyUp={() => ed.dragging && ed.end()}
-          onBlur={() => ed.dragging && ed.end()}
-        />
-      </Row>
+      <OpacityRow value={el.opacity ?? 0.5} onLive={(v) => { el.opacity = v; }} />
       <CheckField label="Locked (can't be picked or moved on the plan)" value={el.locked} onChange={(v) => set({ locked: v || undefined })} />
       <CheckField label="Hidden" value={el.hidden} onChange={(v) => set({ hidden: v || undefined })} />
       <CheckField label={`Keep the picture in the file${url ? ` (${kb.toLocaleString('en-GB')} KB)` : ''}`} value={inFile} onChange={(v) => ed.setPictureInFile(el.id, v)} hint="Untick for a lighter file: FinnDraw then asks for the picture again when you open it" />
@@ -798,6 +782,74 @@ function UnderlayBody({ el, set }: { el: Underlay; set: Setter }) {
       <NumberField label="Rotation, °" value={el.rotationDeg} min={-360} max={360} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
       <p className="text-[11px] text-muted-foreground">
         The picture stays in your browser and your own file; nothing is uploaded. The checks, the 3D view and FinnWMS leave it out. Lock it once it lines up, so it doesn't move while you draw over it.
+      </p>
+    </>
+  );
+}
+
+/** An opacity slider that makes one undo step for the whole slide. */
+function OpacityRow({ value, onLive }: { value: number; onLive: (v: number) => void }) {
+  const ed = useEditor();
+  return (
+    <Row label="Opacity">
+      <input
+        type="range"
+        min={5}
+        max={100}
+        step={5}
+        aria-label="Opacity"
+        value={Math.round(value * 100)}
+        className="w-full accent-primary"
+        onChange={(e) => {
+          if (!ed.dragging) ed.begin();
+          onLive(Number(e.target.value) / 100);
+          ed.live();
+        }}
+        onPointerUp={() => ed.dragging && ed.end()}
+        onKeyUp={() => ed.dragging && ed.end()}
+        onBlur={() => ed.dragging && ed.end()}
+      />
+    </Row>
+  );
+}
+
+function CadBody({ el, set }: { el: CadUnderlay; set: Setter }) {
+  const ed = useEditor();
+  const e = cadExtent(el);
+  const w = (e.max[0] - e.min[0]) * el.mmPerUnit, h = (e.max[1] - e.min[1]) * el.mmPerUnit;
+  const counts = el.layers.map((_, i) => el.paths.filter((p) => p.layer === i).length + (el.circles ?? []).filter((c) => c.layer === i).length + (el.texts ?? []).filter((t) => t.layer === i).length);
+  const from = { file: 'from the file', guess: 'guessed from its size', person: 'set by you' }[el.source.unitsFrom];
+  return (
+    <>
+      <Stat label="Drawing" value={<span className="block max-w-40 truncate" title={el.source.fileName}>{el.source.fileName ?? 'Drawing'}</span>} />
+      <Stat label="Units" value={<span title={from}>{el.source.units}</span>} />
+      <Stat label="On the plan" value={`${ed.fmt(w)} × ${ed.fmt(h)}`} />
+      <div className="flex flex-wrap gap-1.5 pt-1">
+        <Button size="sm" variant="outline" disabled={el.hidden} onClick={() => { ed.select(el.id); ed.setTool('picture_scale'); }} title="Click two points a known distance apart, then type the real distance"><Ruler />Set the scale</Button>
+        <Button size="sm" variant="outline" disabled={el.hidden} onClick={() => { ed.select(el.id); ed.setTool('picture_straighten'); }} title="Click two points along a wall in the drawing"><RotateCw />Straighten</Button>
+      </div>
+      <NumberField label="mm per unit" value={Math.round(el.mmPerUnit * 1e6) / 1e6} min={0.000001} onChange={(v) => v && v > 0 && set({ mmPerUnit: v, source: { ...el.source, unitsFrom: 'person', units: `${v} mm per unit` } })} hint="1 for millimetres, 1000 for metres, 304.8 for feet" />
+      <OpacityRow value={el.opacity ?? 0.7} onLive={(v) => { el.opacity = v; }} />
+      <CheckField label="Locked (can't be picked or moved on the plan)" value={el.locked} onChange={(v) => set({ locked: v || undefined })} />
+      <CheckField label="Hidden" value={el.hidden} onChange={(v) => set({ hidden: v || undefined })} />
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">Layers</p>
+        <ul className="max-h-48 space-y-0.5 overflow-y-auto rounded-md border border-border p-1.5">
+          {el.layers.map((l, i) => (
+            <li key={l.name}>
+              <CheckField
+                label={`${l.name} (${counts[i].toLocaleString('en-GB')})`}
+                value={!l.hidden}
+                onChange={(v) => set({ layers: el.layers.map((x, k) => (k === i ? (v ? { name: x.name } : { ...x, hidden: true }) : x)) })}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <PointField label="Placed at" value={el.position} onChange={(p) => set({ position: p })} />
+      <NumberField label="Rotation, °" value={el.rotationDeg} min={-360} max={360} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+      <p className="text-[11px] text-muted-foreground">
+        Read in your browser from the DXF file; nothing is uploaded. Lines snap as you draw over them. The checks, the 3D model and FinnWMS leave the drawing out. Lock it once it lines up.
       </p>
     </>
   );

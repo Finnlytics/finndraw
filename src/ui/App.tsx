@@ -12,6 +12,7 @@ import { HelpDialog } from './HelpDialog';
 import { PlanView } from './PlanView';
 import { PropertiesPanel } from './PropertiesPanel';
 import { ReadingsDialog } from './ReadingsDialog';
+import { DrawingDialog } from './DrawingDialog';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { useEditor } from './useEditor';
@@ -68,7 +69,7 @@ export function App() {
             <DropdownMenuItem onClick={() => ed.loadSample('cold-chain')}><Warehouse />Open the cold chain sample</DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.loadSample('sawley')}><Warehouse />Open the Sawley RDC sample</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => ed.addPicture()}><ImagePlus />Trace over a picture<DropdownMenuShortcut>I</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.addPicture()}><ImagePlus />Trace over a picture or DXF<DropdownMenuShortcut>I</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => ed.save()}><Save />Save<DropdownMenuShortcut>⌘S</DropdownMenuShortcut></DropdownMenuItem>
             <DropdownMenuItem onClick={() => ed.save(true)}><Save />Save as<DropdownMenuShortcut>⇧⌘S</DropdownMenuShortcut></DropdownMenuItem>
@@ -137,6 +138,7 @@ export function App() {
       <StatusBar />
       <HelpDialog open={ed.helpOpen} onOpenChange={(o) => ed.setHelp(o)} />
       <ReadingsDialog />
+      <DrawingDialog />
     </div>
   );
 }

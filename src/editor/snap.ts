@@ -8,6 +8,7 @@
 import { findComponent, type ComponentLibrary } from '@/model/components';
 import { RACKING_PRESETS } from '@/model/defaults';
 import { cornerPoints, snapSegments } from '@/model/geometry';
+import { cadSegments, cadSnapPoints } from '@/model/cad';
 import { runDepth, runLength } from '@/model/racking';
 import type { Layout, Point } from '@/model/types';
 import { add, closestOnSegment, cross, dist, dot, len, lerp, lineCrossing, norm, perp, rotate, scale, sub } from '@/model/vec2';
@@ -101,6 +102,12 @@ export function snapTargets(layout: Layout, library: ComponentLibrary, exclude?:
   const segs: [Point, Point][] = [];
   for (const el of layout.elements) {
     if (exclude?.has(el.id)) continue;
+    // A CAD drawing's line ends and lines, to trace over it. Not its midpoints: there are too many.
+    if (el.type === 'cad_underlay') {
+      for (const p of cadSnapPoints(el)) points.push({ p, kind: 'endpoint' });
+      segs.push(...cadSegments(el));
+      continue;
+    }
     // Racking bays and zone outlines give a lot of points; corners are plenty.
     for (const p of cornerPoints(layout, el)) points.push({ p, kind: 'endpoint' });
     for (const s of snapSegments(layout, el)) {

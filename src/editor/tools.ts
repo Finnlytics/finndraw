@@ -11,8 +11,9 @@ import {
 } from '@/model/geometry';
 import { addElement, buildElement, type ElementInput } from '@/model/ops';
 import { faceProbe, runDepth, runFootprint, runLength } from '@/model/racking';
-import type { Element, Layout, Point, RackingRun, Underlay } from '@/model/types';
-import { scaleUnderlay, straightenUnderlay } from '@/model/underlay';
+import type { CadUnderlay, Element, Layout, Point, RackingRun, Underlay } from '@/model/types';
+import { scaleUnderlay, straightenUnderlay, underlaySize } from '@/model/underlay';
+import { scaleCad, straightenCad } from '@/model/cad';
 import { parseLength } from '@/model/units';
 import { add, area, bounds, centroid, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
 import type { Editor } from './editor';
@@ -76,14 +77,19 @@ export function drawSnap(ed: Editor, o: Overlay, s: Snap, from?: Point | null, e
  * the 3D view. The first move starts an undo step; end() keeps the move and cancel() undoes it.
  */
 export class MoveDrag {
-  private orig: string;
+  /** Each element as it was: JSON, or a shallow copy for pictures and drawings, whose big data a move doesn't touch. */
+  private orig: Map<string, string | Element>;
   started = false;
 
   constructor(private ed: Editor, readonly ids: string[], readonly grab: Point) {
     // Racking on a mezzanine moves with it.
     const decks = new Set(ids.filter((id) => ed.element(id)?.type === 'mezzanine'));
     if (decks.size) this.ids = [...ids, ...ofType(ed.layout, 'racking_run').filter((r) => r.mezzanineId && decks.has(r.mezzanineId) && !ids.includes(r.id)).map((r) => r.id)];
-    this.orig = JSON.stringify(ids.map((id) => ed.element(id)));
+    this.orig = new Map(this.ids.flatMap((id) => {
+      const el = ed.element(id);
+      if (!el) return [];
+      return [[id, el.type === 'underlay' || el.type === 'cad_underlay' ? { ...el } : JSON.stringify(el)] as [string, string | Element]];
+    }));
   }
 
   /** Move so the grabbed point goes to p (snapped). zoom is pixels per millimetre at p. */
@@ -95,8 +101,10 @@ export class MoveDrag {
     }
     const s = snapPoint(ed, p, zoom, alt, this.grab, new Set(this.ids));
     const delta = sub(s.p, this.grab);
-    const orig = JSON.parse(this.orig) as Element[];
-    ed.layout.elements = ed.layout.elements.map((el) => orig.find((x) => x.id === el.id) ?? el);
+    ed.layout.elements = ed.layout.elements.map((el) => {
+      const o = this.orig.get(el.id);
+      return o === undefined ? el : typeof o === 'string' ? JSON.parse(o) as Element : { ...o };
+    });
     for (const id of this.ids) {
       const el = ed.element(id);
       if (el) translateElement(ed.layout, el, delta);
@@ -877,13 +885,14 @@ class PictureTool extends Tool {
 
   private baseHint() {
     return this.mode === 'scale'
-      ? 'Click two points on the picture a known distance apart (the ends of a wall, a dimension line), then type the real distance and press Enter.'
-      : 'Click two points along a line in the picture that should run straight across or up the plan, such as a long wall.';
+      ? 'Click two points on the picture or drawing a known distance apart (the ends of a wall, a dimension line), then type the real distance and press Enter.'
+      : 'Click two points along a line in the picture or drawing that should run straight across or up the plan, such as a long wall.';
   }
 
-  private target(): Underlay | undefined {
-    const sel = this.ed.selection.map((id) => this.ed.element(id)).find((el) => el?.type === 'underlay');
-    return (sel as Underlay | undefined) ?? ofType(this.ed.layout, 'underlay').find((u) => !u.hidden);
+  private target(): Underlay | CadUnderlay | undefined {
+    const pick = (el: Element | undefined): el is Underlay | CadUnderlay => el?.type === 'underlay' || el?.type === 'cad_underlay';
+    const sel = this.ed.selection.map((id) => this.ed.element(id)).find(pick);
+    return sel ?? this.ed.layout.elements.filter(pick).find((u) => !u.hidden);
   }
 
   busy() { return !!this.a; }
@@ -906,7 +915,7 @@ class PictureTool extends Tool {
   onDown(e: PtrEvt) {
     const u = this.target();
     if (!u) {
-      this.ed.flash('Add a picture first (File, then Trace over a picture)');
+      this.ed.flash('Add a picture or drawing first (File, then Trace over a picture or DXF)');
       return;
     }
     if (!this.a || this.b) {
@@ -917,9 +926,9 @@ class PictureTool extends Tool {
     }
     if (dist(this.a, e.p) * this.ed.plan.zoom < 4) return;
     if (this.mode === 'straighten') {
-      const change = straightenUnderlay(u, this.a, e.p);
+      const change = u.type === 'underlay' ? straightenUnderlay(u, this.a, e.p) : straightenCad(u, this.a, e.p);
       if (change) this.ed.update(u.id, change);
-      this.ed.flash(`Turned the picture to ${Math.round(change?.rotationDeg ?? u.rotationDeg)}°`);
+      this.ed.flash(`Turned the ${u.type === 'underlay' ? 'picture' : 'drawing'} to ${Math.round(change?.rotationDeg ?? u.rotationDeg)}°`);
       this.done();
       return;
     }
@@ -932,10 +941,18 @@ class PictureTool extends Tool {
     const u = this.target();
     const v = this.parse(text);
     if (!u || !this.a || !this.b || v === null || v <= 0) return false;
+    if (u.type === 'cad_underlay') {
+      const change = scaleCad(u, this.a, this.b, v);
+      if (!change) return false;
+      this.ed.update(u.id, { ...change, source: { ...u.source, unitsFrom: 'person', units: `${Math.round(change.mmPerUnit * 1e4) / 1e4} mm per unit` } });
+      this.ed.flash(`Scale set: one drawing unit is ${Math.round(change.mmPerUnit * 1e4) / 1e4} mm. Drag it into place, then lock it.`);
+      this.done();
+      return true;
+    }
     const change = scaleUnderlay(u, this.a, this.b, v);
     if (!change) return false;
     this.ed.update(u.id, change);
-    this.ed.flash(`Scale set: the picture is ${this.ed.fmt(u.image.widthPx * change.mmPerPx)} across. Drag it into place, then lock it.`);
+    this.ed.flash(`Scale set: the picture is ${this.ed.fmt(underlaySize({ ...u, ...change })[0])} across. Drag it into place, then lock it.`);
     this.done();
     return true;
   }

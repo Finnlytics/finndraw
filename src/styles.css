@@ -101,6 +101,9 @@
     --fd-heat-cold: 215 90% 58%;
     --fd-heat-mid: 48 95% 55%;
     --fd-heat-hot: 0 85% 58%;
+    --fd-cad: 200 25% 72%;
+    --fd-kerb: 30 10% 78%;
+    --fd-swept: 280 70% 66%;
   }
 
   [data-theme='light'] {
@@ -181,6 +184,9 @@
     --fd-heat-cold: 215 85% 50%;
     --fd-heat-mid: 45 95% 50%;
     --fd-heat-hot: 0 80% 50%;
+    --fd-cad: 215 25% 32%;
+    --fd-kerb: 30 8% 42%;
+    --fd-swept: 280 60% 50%;
   }
 }
 
@@ -246,6 +252,9 @@
   --color-conveyor: hsl(var(--fd-conveyor));
   --color-mezzanine: hsl(var(--fd-mezzanine));
   --color-area: hsl(var(--fd-area));
+  --color-cad: hsl(var(--fd-cad));
+  --color-kerb: hsl(var(--fd-kerb));
+  --color-swept: hsl(var(--fd-swept));
   --color-zone-ambient: hsl(var(--fd-zone-ambient));
   --color-zone-chilled: hsl(var(--fd-zone-chilled));
   --color-zone-frozen: hsl(var(--fd-zone-frozen));

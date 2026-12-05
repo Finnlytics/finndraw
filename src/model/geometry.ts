@@ -1,5 +1,6 @@
 import { runFootprint } from './racking';
 import { underlayCorners } from './underlay';
+import { cadCorners } from './cad';
 import type { Building, Door, Element, Layout, Point, RackingRun, Side, Wall } from './types';
 import {
   add, closestOnSegment, dist, edges, len, norm, perp, pointInPolygon, rectCorners, scale, signedArea, sub,
@@ -120,6 +121,7 @@ export function outlines(layout: Layout, el: Element): Point[][] {
     case 'equipment': return [rectCorners(el.position, el.rotationDeg, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
     case 'area': return [el.polygon];
     case 'underlay': return [underlayCorners(el)];
+    case 'cad_underlay': return [cadCorners(el)];
     case 'mapping_study': return el.loggers.length ? uniquePoints(el.loggers.map((l) => l.position)).map((p) => rectCorners(p, 0, -300, -300, 300, 300)) : [];
     case 'column':
       return [rectCorners(el.position, 0, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
@@ -160,6 +162,7 @@ export function cornerPoints(layout: Layout, el: Element): Point[] {
     case 'road': return el.points;
     case 'mapping_study': return uniquePoints(el.loggers.map((l) => l.position));
     case 'underlay': return [];
+    case 'cad_underlay': return [];
     case 'conveyor': return el.points;
     case 'equipment': return [el.position, ...outlines(layout, el).flat()];
     case 'column': return [el.position];
@@ -181,6 +184,7 @@ export function snapSegments(layout: Layout, el: Element): [Point, Point][] {
     case 'door': return [];
     case 'mapping_study': return [];
     case 'underlay': return [];
+    case 'cad_underlay': return [];
     case 'conveyor': return el.conveyorType === 'spiral' ? [] : el.points.slice(1).map((p, i) => [el.points[i], p] as [Point, Point]);
     default: return outlines(layout, el).flatMap((poly) => edges(poly));
   }

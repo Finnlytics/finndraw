@@ -34,5 +34,6 @@ export const ID_PREFIX = {
   equipment: 'eqp',
   area: 'are',
   underlay: 'pic',
+  cad_underlay: 'cad',
   logger: 'lg',
 } as const;

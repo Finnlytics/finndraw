@@ -346,7 +346,8 @@
             "conveyor",
             "equipment",
             "area",
-            "underlay"
+            "underlay",
+            "cad_underlay"
           ]
         }
       },
@@ -577,6 +578,18 @@
           },
           "then": {
             "$ref": "#/$defs/underlay"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cad_underlay"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/cad_underlay"
           }
         }
       ]
@@ -2083,6 +2096,214 @@
         "mmPerPx": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
+        }
+      }
+    },
+    "cad_underlay": {
+      "description": "Lines from a CAD drawing (a DXF file) to trace over. Drawing only: checks and FinnWMS leave it out. Geometry is in the drawing's own units from source.origin; that point sits at position, each unit is mmPerUnit millimetres, and it turns by rotationDeg about position.",
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "source",
+        "position",
+        "rotationDeg",
+        "mmPerUnit",
+        "layers",
+        "paths"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "cad_underlay"
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "units",
+            "unitsFrom",
+            "origin"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^x-": {}
+          },
+          "properties": {
+            "fileName": {
+              "type": "string"
+            },
+            "units": {
+              "type": "string"
+            },
+            "unitsFrom": {
+              "enum": [
+                "file",
+                "guess",
+                "person"
+              ]
+            },
+            "origin": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "rotationDeg": {
+          "$ref": "#/$defs/angle"
+        },
+        "mmPerUnit": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            },
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "hidden": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "layer",
+              "points"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            },
+            "properties": {
+              "layer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "closed": {
+                "type": "boolean"
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "description": "x and y pairs, in drawing units from the origin"
+              }
+            }
+          }
+        },
+        "circles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "layer",
+              "center",
+              "radius"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            },
+            "properties": {
+              "layer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "center": {
+                "$ref": "#/$defs/point"
+              },
+              "radius": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "texts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "layer",
+              "at",
+              "text",
+              "height"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            },
+            "properties": {
+              "layer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "at": {
+                "$ref": "#/$defs/point"
+              },
+              "text": {
+                "type": "string"
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0
+              },
+              "rotationDeg": {
+                "type": "number"
+              },
+              "align": {
+                "enum": [
+                  "start",
+                  "middle",
+                  "end"
+                ]
+              }
+            }
+          }
         },
         "opacity": {
           "type": "number",

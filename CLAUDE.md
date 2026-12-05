@@ -9,10 +9,10 @@ with research on standard sizes in `../platform/finndraw/research/`.
 
 | Path | What's there |
 |---|---|
-| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), writing layout files (`serialise.ts`), generated 3D solids, units |
+| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), writing layout files (`serialise.ts`), generated 3D solids, units |
 | `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
 | `components/` | The component library, one JSON file per component, by family, and glTF models beside the components that use them |
-| `samples/` | The samples, made by `scripts/make-sample.ts`: a small cold chain warehouse, and the Sawley RDC (`scripts/sawley-rdc.ts`), a large grocery distribution centre estimated from aerial imagery of a real one. Keep its name generic: no retailer's name or branding in the repo |
+| `samples/` | The samples, made by `scripts/make-sample.ts`: a small cold chain warehouse, and the Sawley RDC (`scripts/sawley-rdc.ts`), a large grocery distribution centre estimated from aerial imagery of a real one. Keep its name generic: no retailer's name or branding in the repo. `samples/dxf/` has small DXF files for the tests, written by `scripts/make-dxf.ts` |
 | `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys, pictures, readings import, heat map), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `picture.ts` (reading a picture in the browser), `camera.ts` and `scene3d.ts` (three.js) |
 | `src/ui/` | React components: the app shell, plan view (SVG, with pictures under it and the heat map over it), 3D view, sidebar, properties, study results and the readings import dialog, status bar, help |
 | `src/components/ui/` | shadcn primitives copied from the logistics frontend |
@@ -58,11 +58,12 @@ Run one heavy command (install, build, test run) at a time.
   complies with a standard. Every check has a test in `src/model/checks.test.ts`.
 - **Editing in 3D** goes through the same model operations and `MoveDrag` as the plan; the 3D view
   only turns pointer positions into plan points. Drawing and reshaping stay in the plan.
-- **Nothing leaves the browser.** Pictures and logger readings are read in the browser and kept in
-  the person's layout file; the hosted app is static. Don't add anything that uploads them.
-- **Big data in the layout.** Pictures (an `underlay`'s `dataUrl`) and mapping `results` can be
-  megabytes. Undo keeps each picture once (`snapshot()` in `editor.ts`), `layoutText` writes lists
-  of numbers on one line, the MCP server's replies leave them out (`forReply`), and
+- **Nothing leaves the browser.** Pictures, DXF drawings and logger readings are read in the
+  browser and kept in the person's layout file; the hosted app is static. Don't add anything that uploads them.
+- **Big data in the layout.** Pictures (an `underlay`'s `dataUrl`), CAD drawings (a
+  `cad_underlay`'s `paths`, `circles` and `texts`) and mapping `results` can be megabytes. Undo
+  keeps each picture and drawing once (`snapshot()` in `editor.ts`), `MoveDrag` copies them
+  shallowly, `layoutText` writes lists of numbers on one line, the MCP server's replies leave them out (`forReply`), and
   `layoutWithoutExtras` drops them for FinnWMS, which keeps layouts up to 5 MB.
 - **Styling** follows the logistics frontend's design system: Tailwind with the semantic tokens in
   `src/styles.css`, shadcn primitives, lucide icons. Never hardcode a colour; drawing colours are

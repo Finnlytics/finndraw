@@ -100,7 +100,43 @@ The picture never leaves your browser: it's read and scaled there and kept in th
 as WebP or PNG, whichever is smaller, keeping each picture under about 1.1 MB (1.5 MB of base64 in
 the file). Untick "Keep the picture in the file" for a lighter file: the layout then keeps only the
 file name, size and placement, and FinnDraw asks for the picture again when the file is opened.
-The checks, the 3D view and FinnWMS leave pictures out. PDF plans need saving as an image first.
+The checks, the 3D model and FinnWMS leave pictures out. PDF plans need saving as an image first.
+
+## Tracing over a CAD drawing
+
+If the site has CAD drawings, use them: they're to scale already. DWG, AutoCAD's own format, is
+closed, so export a DXF from your CAD tool (AutoCAD, BricsCAD, DraftSight, LibreCAD, Revit and
+most others save as DXF; choose an ASCII DXF). Then File, then "Trace over a picture or DXF" (or I,
+or drop the file on the plan). The file is read in your browser; nothing is uploaded.
+
+1. **Units.** FinnDraw reads them from the file's header (`$INSUNITS`). When the file doesn't say,
+   it guesses from the drawing's size (a building is metres to kilometres across) and from
+   `$MEASUREMENT` (imperial or metric), and says so. You can change them.
+2. **The scale is checked** two ways before it goes on the plan: the drawing's size at those units
+   (a 4 cm or 400 km building is wrong), and its dimensions. Where a dimension shows a figure,
+   FinnDraw compares it with the distance between the points it measures. Figures in millimetres on
+   a drawing in metres still match; figures that don't match in any unit are flagged, with the
+   units they'd suggest.
+3. **Layers.** Each layer becomes lines to trace over, walls, columns, or is left out. Layer names
+   suggest it (`A-WALL` makes walls, `S-COLS` or `Columns` makes columns, `Defpoints` and layers
+   switched off in the drawing are left out). A wall drawn as its two faces (parallel lines 50 to
+   700 mm apart) becomes one wall along the middle, as thick as the gap; a long single line becomes
+   a 200 mm wall. Each block, closed outline or circle up to 2 m across on a column layer becomes a
+   column its size.
+
+The drawing goes on the plan as a `cad_underlay` element, its bottom left corner at 0,0 on an empty
+site. Its lines snap as you draw over them (line ends, corners and the lines themselves). Select it
+to set the scale from two points and a known length, straighten it, hide layers, change how solid
+it looks, and lock it. The checks, the 3D model and FinnWMS leave it out.
+
+FinnDraw reads LINE, LWPOLYLINE, POLYLINE (not meshes), CIRCLE, ARC, ELLIPSE, SPLINE, TEXT, MTEXT,
+ATTRIB, LEADER, INSERT (blocks, nested, with arrays and mirrored blocks) and DIMENSION (drawn from
+its block). Curves become short straight lines. Paper space, hatches, images and 3D solids are left
+out, and the import says how many of each. The reader is FinnDraw's own
+([`src/model/dxf.ts`](src/model/dxf.ts)), not a library: those entities are a small part of DXF,
+and the npm DXF parsers were either unmaintained (`dxf-parser`'s last release was in 2022) or
+brought rendering code FinnDraw doesn't need. Three small test drawings are in
+[`samples/dxf/`](samples/dxf/), written by [`scripts/make-dxf.ts`](scripts/make-dxf.ts).
 
 ## Checks against the standards
 
@@ -215,10 +251,13 @@ The rules that matter:
   `conveyor` (roller or belt along points, or a spiral), `equipment` (packing benches, chargers,
   tanks: a box or cylinder by its centre), `area` (floor that isn't stock: MHE charging, ante room,
   office, plant), `mapping_study` (temperature loggers for a zone, with their readings in
-  `results` once it has run) and `underlay` (a picture to
+  `results` once it has run), `underlay` (a picture to
   trace over: its `image` with `fileName`, `mediaType`, `widthPx`, `heightPx` and an optional base64
   `dataUrl`, the `position` of its bottom left corner, `rotationDeg`, `mmPerPx`, `opacity`, `locked`
-  and `hidden`; drawing only). A reader should skip element types it doesn't know: new ones are
+  and `hidden`; drawing only) and `cad_underlay` (lines from a DXF drawing to trace over: `source`
+  with the file name, units and the drawing's own `origin`, `position`, `rotationDeg`,
+  `mmPerUnit`, `layers`, and `paths` (flat lists of x and y), `circles` and `texts` in drawing
+  units from the origin; drawing only). A reader should skip element types it doesn't know: new ones are
   added within v1.
 - **For the checks**, `site.region` (`na`, `eu`, `uk`, `apac`, `latam`, `mena`) picks regional
   figures, a building's `sprinklers` (with `deflectorHeightMm` and `inRack`) turns on the sprinkler
@@ -312,10 +351,11 @@ The tools:
 | `list_elements`, `get_element` | What's in a layout (a picture's data and long readings are left out of replies) |
 | `validate`, `describe_checks` | The problems found, what each check looked at, and each figure's source and whether it's confirmed |
 | `plan_mapping_study`, `import_mapping_results`, `mapping_results` | Plan a temperature mapping study from the WHO guidance, read logger CSV files into it, and summarise the readings |
+| `import_dxf` | Read a DXF drawing into the layout as lines to trace over, and walls and columns from the layers named; `dryRun` reports its units, scale check and layers first |
 | `list_components` | The component library, with defaults for each part |
 | `export_wms` | What FinnWMS would import: zones, aisles, bins, docks and yard slots |
 
-Pictures to trace over are left to the editor. Relative file paths resolve against the folder the
+Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. Relative file paths resolve against the folder the
 server was started in. A change that would break the schema is refused and the file is left as it
 was.
 

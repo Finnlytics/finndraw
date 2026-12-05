@@ -1,0 +1,304 @@
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1015
+  9
+$MEASUREMENT
+ 70
+1
+  0
+ENDSEC
+  0
+SECTION
+  2
+TABLES
+  0
+TABLE
+  2
+LAYER
+ 70
+4
+  0
+LAYER
+  2
+YARD
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+KERBS
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+NOTES
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+DIMS
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+ENDTAB
+  0
+ENDSEC
+  0
+SECTION
+  2
+BLOCKS
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+POLYLINE
+  8
+YARD
+ 66
+1
+ 10
+0
+ 20
+0
+ 30
+0
+ 70
+1
+  0
+VERTEX
+  8
+YARD
+ 10
+0
+ 20
+0
+ 30
+0
+  0
+VERTEX
+  8
+YARD
+ 10
+80
+ 20
+0
+ 30
+0
+  0
+VERTEX
+  8
+YARD
+ 10
+80
+ 20
+40
+ 30
+0
+ 42
+0.414214
+  0
+VERTEX
+  8
+YARD
+ 10
+70
+ 20
+50
+ 30
+0
+  0
+VERTEX
+  8
+YARD
+ 10
+0
+ 20
+50
+ 30
+0
+  0
+SEQEND
+  8
+YARD
+  0
+ELLIPSE
+  8
+KERBS
+ 10
+40
+ 20
+25
+ 30
+0
+ 11
+8
+ 21
+0
+ 31
+0
+ 40
+0.5
+ 41
+0
+ 42
+6.283185
+  0
+SPLINE
+  8
+KERBS
+ 70
+8
+ 71
+3
+ 72
+8
+ 73
+4
+ 74
+0
+ 40
+0
+ 40
+0
+ 40
+0
+ 40
+0
+ 40
+1
+ 40
+1
+ 40
+1
+ 40
+1
+ 10
+10
+ 20
+10
+ 30
+0
+ 10
+15
+ 20
+20
+ 30
+0
+ 10
+25
+ 20
+5
+ 30
+0
+ 10
+30
+ 20
+15
+ 30
+0
+  0
+MTEXT
+  8
+NOTES
+ 10
+5
+ 20
+45
+ 30
+0
+ 40
+1.2
+ 71
+7
+  1
+{\fArial|b0;YARD}\PGATE IN
+  0
+DIMENSION
+  8
+DIMS
+  2
+*D0
+ 10
+80
+ 20
+-2
+ 30
+0
+ 70
+1
+  1
+80000
+ 13
+0
+ 23
+-3
+ 33
+0
+ 14
+80
+ 24
+-3
+ 34
+0
+ 42
+80
+  0
+DIMENSION
+  8
+DIMS
+  2
+*D0
+ 10
+-3
+ 20
+51
+ 30
+0
+ 70
+1
+  1
+50000
+ 13
+-3
+ 23
+0
+ 33
+0
+ 14
+-3
+ 24
+50
+ 34
+0
+ 42
+50
+  0
+ENDSEC
+  0
+EOF

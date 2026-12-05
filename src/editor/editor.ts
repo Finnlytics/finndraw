@@ -13,6 +13,8 @@ import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
 import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
 import type { Element, Layout, MappingStudy, Point, Underlay } from '@/model/types';
 import { fitScale, turnUnderlay } from '@/model/underlay';
+import { type DxfDrawing, readDxf } from '@/model/dxf';
+import { type LayerUse, cadImport, turnCad } from '@/model/cad';
 import { type Units, formatLength } from '@/model/units';
 import type { CheckSummary } from '@/model/checks';
 import { type Issue, checkLayout, validateSchema } from '@/model/validate';
@@ -227,27 +229,50 @@ export class Editor {
   // --- history -------------------------------------------------------------
 
   /**
-   * Undo keeps whole-layout snapshots, so pictures (a megabyte or so each) are kept once here and
-   * the snapshots carry a short key instead.
+   * Undo keeps whole-layout snapshots, so pictures (a megabyte or so each) and CAD drawings' lines
+   * are kept once here and the snapshots carry a short key instead.
    */
   private picKeys = new Map<string, string>();
   private picByKey = new Map<string, string>();
 
+  private bigByKey = new Map<string, unknown>();
+  private bigKeys = new WeakMap<object, string>();
+
   private snapshot() {
-    return JSON.stringify(this.layout, (k, v) => {
-      if (k !== 'dataUrl' || typeof v !== 'string') return v;
-      let key = this.picKeys.get(v);
-      if (!key) {
-        key = `fdpic:${this.picKeys.size}`;
-        this.picKeys.set(v, key);
-        this.picByKey.set(key, v);
+    const ed = this, big = this.bigKeys, byKey = this.bigByKey;
+    return JSON.stringify(this.layout, function (this: Record<string, unknown>, k, v) {
+      // A CAD drawing's lines (megabytes on a big drawing) are kept once, by reference.
+      if ((k === 'paths' || k === 'circles' || k === 'texts') && Array.isArray(v) && this.type === 'cad_underlay') {
+        let key = big.get(v);
+        if (!key) {
+          key = `fdcad:${byKey.size}`;
+          big.set(v, key);
+          byKey.set(key, v);
+        }
+        return key;
       }
-      return key;
+      return ed.pictureKey(k, v);
     });
   }
 
+  private pictureKey(k: string, v: unknown) {
+    if (k !== 'dataUrl' || typeof v !== 'string') return v;
+    let key = this.picKeys.get(v);
+    if (!key) {
+      key = `fdpic:${this.picKeys.size}`;
+      this.picKeys.set(v, key);
+      this.picByKey.set(key, v);
+    }
+    return key;
+  }
+
   private restore(s: string) {
-    this.layout = JSON.parse(s, (k, v) => (k === 'dataUrl' && typeof v === 'string' && v.startsWith('fdpic:') ? this.picByKey.get(v) : v));
+    this.layout = JSON.parse(s, (k, v) => {
+      if (typeof v !== 'string') return v;
+      if (k === 'dataUrl' && v.startsWith('fdpic:')) return this.picByKey.get(v);
+      if ((k === 'paths' || k === 'circles' || k === 'texts') && v.startsWith('fdcad:')) return this.bigByKey.get(v);
+      return v;
+    });
     this.selection = this.selection.filter((id) => this.element(id));
     this.markDirty();
     this.changed();
@@ -455,6 +480,8 @@ export class Editor {
   async addPicture(file?: File | null) {
     const f = file ?? await pickPictureFile();
     if (!f) return;
+    if (/\.dxf$/i.test(f.name)) return this.addDrawing(f);
+    if (/\.dwg$/i.test(f.name)) return this.flash('DWG is a closed format FinnDraw can\'t read: save the drawing as DXF from your CAD tool and add that');
     try {
       const pic = await readPicture(f);
       const { center, width, zoom } = this.plan;
@@ -513,9 +540,58 @@ export class Editor {
     });
   }
 
+  // --- CAD drawings to trace over --------------------------------------------
+
+  /** A DXF file read and waiting for the person to choose its units and layers in the import dialog. */
+  cadPending: { fileName: string; drawing: DxfDrawing } | null = null;
+
+  /** Read a DXF file in the browser and open the import dialog. Nothing is uploaded. */
+  async addDrawing(file: File) {
+    try {
+      const drawing = readDxf(await file.text());
+      if (!drawing.bounds) {
+        this.flash(`${file.name} has nothing FinnDraw can draw in its model space`);
+        return;
+      }
+      this.cadPending = { fileName: file.name, drawing };
+      this.emit();
+    } catch (e) {
+      this.flash((e as Error).message);
+    }
+  }
+
+  closeDrawingImport() {
+    this.cadPending = null;
+    this.emit();
+  }
+
+  /**
+   * Put the pending drawing on the plan with the units and layer choices made, as one undo step:
+   * its lines as an underlay, and walls and columns from the layers marked for them.
+   */
+  importDrawing(o: { mmPerUnit: number; unitsName: string; unitsFrom: 'file' | 'guess' | 'person'; layerUse: Record<string, LayerUse>; wallHeightMm?: number; columnHeightMm?: number }) {
+    const job = this.cadPending;
+    if (!job) return;
+    const b = job.drawing.bounds!;
+    const w = (b.max[0] - b.min[0]) * o.mmPerUnit, h = (b.max[1] - b.min[1]) * o.mmPerUnit;
+    // On an empty site the drawing's corner goes at 0,0; otherwise it's centred in the view.
+    const empty = !this.layout.elements.some((e) => e.type !== 'underlay' && e.type !== 'cad_underlay');
+    const position: Point = empty ? [0, 0] : [Math.round(this.plan.center[0] - w / 2), Math.round(this.plan.center[1] - h / 2)];
+    const out = cadImport(job.drawing, { ...o, fileName: job.fileName, position });
+    const ids = this.commit(() => [
+      ...(out.underlay ? [addElement(this.layout, out.underlay, this.library).id] : []),
+      ...out.walls.map((x) => addElement(this.layout, x, this.library).id),
+      ...out.columns.map((x) => addElement(this.layout, x, this.library).id),
+    ]);
+    this.cadPending = null;
+    this.select(ids.slice(0, 1));
+    this.zoomExtents();
+    this.flash(`Added ${job.fileName}: ${out.report.join('; ')}. Check the scale with a known length, then lock it.`);
+  }
+
   /** True for elements the plan doesn't let you pick or move: hidden or locked pictures. */
   pinned(el: Element | undefined) {
-    return el?.type === 'underlay' && (!!el.locked || !!el.hidden);
+    return (el?.type === 'underlay' || el?.type === 'cad_underlay') && (!!el.locked || !!el.hidden);
   }
 
   // --- mapping study results ------------------------------------------------
@@ -625,6 +701,7 @@ export class Editor {
         const el = this.element(id) as Element & { rotationDeg: number };
         // A picture turns about its middle, so it stays under what it shows.
         if (el.type === 'underlay') { Object.assign(el, turnUnderlay(el, deg)); continue; }
+        if (el.type === 'cad_underlay') { Object.assign(el, turnCad(el, deg)); continue; }
         el.rotationDeg = ((((el.rotationDeg + deg) % 360) + 540) % 360) - 180;
       }
     });
@@ -686,6 +763,7 @@ export class Editor {
       return false;
     }
     this.tool.cancel();
+    this.bigByKey.clear();
     this.layout = rest as unknown as Layout;
     this.fileName = fileName;
     this.selection = [];

@@ -3,9 +3,10 @@ import { ImagePlus, Snowflake, SquarePen, Warehouse } from 'lucide-react';
 import { heatGrid, heatPoints, studyRange, studySummary } from '@/model/results';
 import { STAIR_GOING_MM, buildingEdge, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
+import { cadCorners } from '@/model/cad';
 import { loggerPositions } from '@/model/mapping';
 import { rackRows, runLength } from '@/model/racking';
-import type { Element, Layout, Point, ZoneType } from '@/model/types';
+import type { CadPath, CadUnderlay, Element, Layout, Point, ZoneType } from '@/model/types';
 import { add, area, centroid, edges, rectCorners, rotate, scale, sub } from '@/model/vec2';
 import { cn } from '@/lib/utils';
 import type { Editor } from '@/editor/editor';
@@ -235,6 +236,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
         </g>
       );
     case 'underlay':
+    case 'cad_underlay':
       // Drawn by UnderlayLayer, under everything else.
       return null;
     case 'road': {
@@ -252,7 +254,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
 /** Every element, in drawing order: zones under the building's contents, the yard first. */
 const ORDER: Record<Element['type'], number> = {
   road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
-  area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11, underlay: -1,
+  area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11, underlay: -1, cad_underlay: -1,
 };
 
 
@@ -348,6 +350,57 @@ function HeatLegend() {
   );
 }
 
+/** A drawing's paths as one SVG path string per layer, worked out once per set of paths. */
+const cadPathCache = new WeakMap<CadPath[], Map<number, string>>();
+function cadLayerPaths(u: CadUnderlay): Map<number, string> {
+  const hit = cadPathCache.get(u.paths);
+  if (hit) return hit;
+  const parts = new Map<number, string[]>();
+  for (const p of u.paths) {
+    const pts = p.points;
+    let d = `M${pts[0]} ${pts[1]}`;
+    for (let i = 2; i + 1 < pts.length; i += 2) d += `L${pts[i]} ${pts[i + 1]}`;
+    if (p.closed) d += 'Z';
+    const list = parts.get(p.layer) ?? [];
+    list.push(d);
+    parts.set(p.layer, list);
+  }
+  const out = new Map([...parts].map(([k, v]) => [k, v.join('')]));
+  cadPathCache.set(u.paths, out);
+  return out;
+}
+
+/** A CAD drawing's lines, circles and texts, in its own units under one transform. */
+function CadDrawing({ u, selected }: { u: CadUnderlay; selected: boolean }) {
+  const paths = cadLayerPaths(u);
+  const show = (layer: number) => !u.layers[layer]?.hidden;
+  const t = `translate(${u.position[0]} ${u.position[1]}) rotate(${u.rotationDeg}) scale(${u.mmPerUnit})`;
+  return (
+    <g>
+      <g transform={t} opacity={u.opacity ?? 0.7} className="pointer-events-none">
+        {[...paths].filter(([layer]) => show(layer)).map(([layer, d]) => (
+          <path key={layer} d={d} className="fill-none stroke-cad" strokeWidth={1} {...NS} />
+        ))}
+        {(u.circles ?? []).filter((c) => show(c.layer)).map((c, i) => (
+          <circle key={i} cx={c.center[0]} cy={c.center[1]} r={c.radius} className="fill-none stroke-cad" strokeWidth={1} {...NS} />
+        ))}
+        {(u.texts ?? []).filter((x) => show(x.layer)).map((x, i) => (
+          <text
+            key={i}
+            transform={`translate(${x.at[0]} ${x.at[1]}) rotate(${x.rotationDeg ?? 0}) scale(1 -1)`}
+            fontSize={x.height}
+            textAnchor={x.align ?? 'start'}
+            className="fill-cad font-sans"
+          >
+            {x.text}
+          </text>
+        ))}
+      </g>
+      {selected && <polygon points={pts(cadCorners(u))} className="fill-none stroke-select" strokeWidth={2} {...NS} />}
+    </g>
+  );
+}
+
 /** Pictures to trace over, under everything else. One that isn't in the file shows where it goes. */
 const UnderlayLayer = memo(function UnderlayLayer({ ed, selection }: { ed: Editor; rev: number; selection: string }) {
   const sel = new Set(selection.split(',').filter(Boolean));
@@ -366,6 +419,7 @@ const UnderlayLayer = memo(function UnderlayLayer({ ed, selection }: { ed: Edito
           </g>
         );
       })}
+      {ofType(ed.layout, 'cad_underlay').filter((u) => !u.hidden).map((u) => <CadDrawing key={u.id} u={u} selected={sel.has(u.id)} />)}
     </>
   );
 });
@@ -628,12 +682,12 @@ export function PlanView() {
         const f = all[0];
         if (!f) return;
         e.preventDefault();
-        if (f.type.startsWith('image/')) return void ed.addPicture(f);
+        if (f.type.startsWith('image/') || /\.(dxf|dwg)$/i.test(f.name)) return void ed.addPicture(f);
         const readings = all.filter((x) => /\.(csv|txt|tsv)$/i.test(x.name));
         const study = ed.selection.map((id) => ed.element(id)).find((x) => x?.type === 'mapping_study')
           ?? (ofType(ed.layout, 'mapping_study').length === 1 ? ofType(ed.layout, 'mapping_study')[0] : undefined);
         if (readings.length && study) return void ed.startReadingsImport(study.id, readings);
-        ed.flash(readings.length ? 'Select the mapping study the readings are for, then drop them again' : 'Drop a picture to trace over, or logger readings (CSV) onto a selected mapping study');
+        ed.flash(readings.length ? 'Select the mapping study the readings are for, then drop them again' : 'Drop a picture or DXF drawing to trace over, or logger readings (CSV) onto a selected mapping study');
       }}
     >
       <svg
@@ -694,7 +748,7 @@ function EmptyHint() {
   const card = 'flex items-start gap-3 rounded-md border border-border p-3 text-left transition-colors hover:border-primary/60 hover:bg-primary/5';
   const items: { icon: typeof Warehouse; title: string; text: string; run: () => void }[] = [
     { icon: SquarePen, title: 'A blank site', text: 'Drag out the building (B), or type 72m,48m after the first corner.', run: () => ed.setTool('building') },
-    { icon: ImagePlus, title: 'Trace over a picture', text: 'A floor plan, drawing or aerial screenshot. It stays in your browser.', run: () => void ed.addPicture() },
+    { icon: ImagePlus, title: 'Trace over a plan', text: 'A DXF from your CAD tool, a picture of a plan or an aerial screenshot. It stays in your browser.', run: () => void ed.addPicture() },
     { icon: Snowflake, title: 'The cold chain sample', text: 'A small warehouse: chilled store, racking, docks, a mapping study and a yard.', run: () => ed.loadSample('cold-chain') },
     { icon: Warehouse, title: 'The Sawley RDC sample', text: 'A large grocery distribution centre laid out from aerial imagery: 80 docks, about 39,600 bins.', run: () => ed.loadSample('sawley') },
   ];

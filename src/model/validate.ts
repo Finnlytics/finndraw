@@ -137,6 +137,13 @@ export function validateLayout(data: unknown): Issue[] {
       case 'marshalling_lanes':
         linked(el.doorId, 'door', 'door', el);
         break;
+      case 'cad_underlay': {
+        const n = el.layers.length;
+        const bad = [...el.paths, ...(el.circles ?? []), ...(el.texts ?? [])].filter((x) => x.layer >= n).length;
+        if (bad) err(`${label(el)}: ${bad} lines or texts are on a layer it doesn't have`, el.id);
+        if (el.paths.some((x) => x.points.length % 2)) err(`${label(el)}: a line has an odd number of coordinates`, el.id);
+        break;
+      }
       case 'mapping_study': {
         linked(el.zoneId, 'zone', 'zone', el);
         const ids = new Set<string>();

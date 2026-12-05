@@ -1,0 +1,230 @@
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1015
+  9
+$INSUNITS
+ 70
+2
+  9
+$MEASUREMENT
+ 70
+0
+  0
+ENDSEC
+  0
+SECTION
+  2
+TABLES
+  0
+TABLE
+  2
+LAYER
+ 70
+2
+  0
+LAYER
+  2
+WALLS
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+FIXTURES
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+ENDTAB
+  0
+ENDSEC
+  0
+SECTION
+  2
+BLOCKS
+  0
+BLOCK
+  8
+0
+  2
+SHELF
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+SHELF
+  0
+LWPOLYLINE
+  8
+0
+ 90
+4
+ 70
+1
+ 10
+0
+ 20
+0
+ 10
+4
+ 20
+0
+ 10
+4
+ 20
+1.5
+ 10
+0
+ 20
+1.5
+  0
+ENDBLK
+  8
+0
+  0
+BLOCK
+  8
+0
+  2
+BAY
+ 70
+0
+ 10
+0
+ 20
+0
+ 30
+0
+  3
+BAY
+  0
+INSERT
+  8
+0
+  2
+SHELF
+ 10
+0
+ 20
+0
+ 30
+0
+ 41
+1
+ 42
+1
+ 50
+0
+  0
+INSERT
+  8
+0
+  2
+SHELF
+ 10
+4
+ 20
+0
+ 30
+0
+ 41
+1
+ 42
+1
+ 50
+0
+  0
+ENDBLK
+  8
+0
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+LWPOLYLINE
+  8
+WALLS
+ 90
+4
+ 70
+1
+ 10
+0
+ 20
+0
+ 10
+100
+ 20
+0
+ 10
+100
+ 20
+60
+ 10
+0
+ 20
+60
+  0
+ARC
+  8
+WALLS
+ 10
+10
+ 20
+0
+ 30
+0
+ 40
+3
+ 50
+0
+ 51
+90
+210
+0
+220
+0
+230
+-1
+  0
+INSERT
+  8
+FIXTURES
+  2
+BAY
+ 10
+20
+ 20
+20
+ 30
+0
+ 41
+1
+ 42
+1
+ 50
+90
+  0
+ENDSEC
+  0
+EOF

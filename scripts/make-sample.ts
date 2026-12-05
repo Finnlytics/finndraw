@@ -9,6 +9,7 @@
  * Run with: npm run sample
  */
 import { writeFileSync } from 'node:fs';
+import { writeDxfSamples } from './make-dxf';
 import { loadLibrary } from '../mcp/src/library';
 import { makeSawley } from './sawley-rdc';
 import { addElement, checkLayout, createLayout, findElement, mappingStudyInput } from '../src/model';
@@ -140,3 +141,4 @@ function write(l: typeof layout, file: string) {
 
 write(layout, 'samples/cold-chain-warehouse.finndraw.json');
 write(makeSawley(lib), 'samples/sawley-rdc.finndraw.json');
+writeDxfSamples();

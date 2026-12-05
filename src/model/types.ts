@@ -86,7 +86,8 @@ export type Element =
   | Conveyor
   | Equipment
   | Area
-  | Underlay;
+  | Underlay
+  | CadUnderlay;
 
 export type ElementType = Element['type'];
 
@@ -659,4 +660,70 @@ export interface UnderlayImage {
    * and the editor then asks for the file again.
    */
   dataUrl?: string;
+}
+
+/**
+ * Lines from a CAD drawing (a DXF file) laid under the plan to trace over. Like a picture it's for
+ * drawing only: the checks, FinnWMS and the 3D view's model leave it out. Geometry is kept in the
+ * drawing's own units, measured from `source.origin` (a corner of the drawing in its own
+ * coordinates), so the scale can be changed without touching it. The point `source.origin` sits at
+ * plan `position`, each drawing unit is `mmPerUnit` millimetres, and it turns by `rotationDeg`
+ * about `position`.
+ */
+export interface CadUnderlay extends Base {
+  type: 'cad_underlay';
+  source: CadSource;
+  position: Point;
+  rotationDeg: number;
+  mmPerUnit: number;
+  /** The drawing's layers, in the order paths refer to them. */
+  layers: CadLayer[];
+  /** Lines and polylines, with arcs and curves already turned into short straight pieces. */
+  paths: CadPath[];
+  circles?: CadCircle[];
+  texts?: CadText[];
+  /** How solid it's drawn, 0 to 1. Default 0.7. */
+  opacity?: number;
+  locked?: boolean;
+  hidden?: boolean;
+}
+
+export interface CadSource {
+  /** The name of the file it came from. */
+  fileName?: string;
+  /** The units the drawing was read in, such as "millimetres" or "feet". */
+  units: string;
+  /** Where the units came from: the file's header, a guess from the drawing's size, or the person. */
+  unitsFrom: 'file' | 'guess' | 'person';
+  /** The drawing's own coordinates of the point placed at the element's position. */
+  origin: Point;
+}
+
+export interface CadLayer {
+  name: string;
+  hidden?: boolean;
+}
+
+export interface CadPath {
+  /** Index into the element's layers. */
+  layer: number;
+  closed?: boolean;
+  /** x and y pairs one after another, in drawing units from the origin. */
+  points: number[];
+}
+
+export interface CadCircle {
+  layer: number;
+  center: Point;
+  radius: number;
+}
+
+export interface CadText {
+  layer: number;
+  at: Point;
+  text: string;
+  /** Text height in drawing units. */
+  height: number;
+  rotationDeg?: number;
+  align?: 'start' | 'middle' | 'end';
 }

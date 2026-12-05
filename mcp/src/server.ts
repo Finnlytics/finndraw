@@ -6,6 +6,7 @@ import {
   CHECKS, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
+  type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
 } from '../../src/model';
 import { loadLibrary } from './library';
 
@@ -86,6 +87,13 @@ Pictures
   rotationDeg, opacity, locked, hidden). It's drawing only: leave underlays as they are. get_element leaves out the
   picture's data.
 
+CAD drawings
+- cad_underlay: lines from a DXF file to trace over (import_dxf makes one). Geometry is in the drawing's own units
+  from source.origin; that point sits at position, each unit is mmPerUnit millimetres, turned by rotationDeg. Layers,
+  paths (flat x, y lists), circles and texts. Drawing only: the checks and FinnWMS leave it out. import_dxf can also
+  make walls (from pairs of parallel wall faces) and columns (from blocks and outlines) on layers you name. Use the
+  drawing's coordinates to place racking and doors: a drawing point q is at position + (q - origin) x mmPerUnit.
+
 Checks
 - validate lists the problems and what was checked, each with its figure's source and whether the figure is
   confirmed. describe_checks says what each check looks at. Nothing here says a layout complies with a standard:
@@ -126,6 +134,10 @@ export function forReply(el: Element): unknown {
   if (el.type === 'underlay' && el.image.dataUrl) {
     return { ...el, image: { ...el.image, dataUrl: `(picture left out, ${Math.round((el.image.dataUrl.length * 3) / 4 / 1024)} KB)` } };
   }
+  if (el.type === 'cad_underlay') {
+    const { paths, circles, texts, ...rest } = el;
+    return { ...rest, paths: `(${paths.length} lines left out)`, circles: circles?.length ?? 0, texts: (texts ?? []).slice(0, 50).map((t) => ({ text: t.text, at: t.at, layer: el.layers[t.layer]?.name })) };
+  }
   if (el.type === 'mapping_study' && el.results) {
     return { ...el, results: { start: el.results.start, series: el.results.series.map((s) => ({ loggerId: s.loggerId, source: s.source, serial: s.serial, readings: s.c.length, note: 'use mapping_results for the figures' })) } };
   }
@@ -150,6 +162,7 @@ export function summarise(el: Element): Record<string, unknown> {
     case 'conveyor': return { ...base, conveyorType: el.conveyorType, points: el.points, widthMm: el.widthMm };
     case 'mezzanine': return { ...base, position: el.position, rotationDeg: el.rotationDeg, widthMm: el.widthMm, depthMm: el.depthMm, deckHeightMm: el.deckHeightMm };
     case 'equipment': return { ...base, equipmentType: el.equipmentType, position: el.position, rotationDeg: el.rotationDeg };
+    case 'cad_underlay': return { ...base, fileName: el.source.fileName, units: el.source.units, position: el.position, mmPerUnit: el.mmPerUnit, rotationDeg: el.rotationDeg, layers: el.layers.length, lines: el.paths.length };
     case 'underlay': return { ...base, fileName: el.image.fileName, position: el.position, mmPerPx: el.mmPerPx, rotationDeg: el.rotationDeg, pictureInFile: !!el.image.dataUrl };
     default: return { ...base, position: el.position, rotationDeg: el.rotationDeg };
   }
@@ -617,6 +630,47 @@ export function createServer(o: ServerOptions = {}): McpServer {
       issues: checkLayout(l, library).issues.filter((i) => i.elementId === st.id && i.check === 'mapping.results'),
       note: 'Times are as the loggers wrote them. The range is the zone\'s own, or FinnWMS\'s default for its type.',
     });
+  }));
+
+  server.registerTool('import_dxf', {
+    description: 'Read a DXF drawing (the file CAD tools export; DWG is not readable) into the layout as lines to trace over, and optionally as walls and columns from the layers you name. Units come from the file header or a guess from its size; give units to override. With dryRun it only reports the layers, units and the scale check, so you can choose layers first.',
+    inputSchema: {
+      path: pathArg,
+      dxfPath: z.string().describe('The DXF file, absolute or relative to where the server runs'),
+      units: z.enum(CAD_UNITS.map((u) => u.name) as [string, ...string[]]).optional().describe('The drawing units, when the file is wrong or silent'),
+      layers: z.record(z.string(), z.enum(['lines', 'walls', 'columns', 'skip'])).optional().describe('What each layer becomes; unnamed layers follow their names (wall layers make walls, column layers columns)'),
+      position: point.optional().describe('Where the drawing\'s bottom left corner goes on the plan; default 0,0'),
+      dryRun: z.boolean().optional(),
+    },
+  }, wrap(({ path, dxfPath, units, layers, position, dryRun }) => {
+    const file = files.resolve(dxfPath);
+    const d = readDxf(readFileSync(file, 'utf8'));
+    const guess = drawingUnits(d);
+    const chosen = units ? CAD_UNITS.find((u) => u.name === units)! : null;
+    const mmPerUnit = chosen?.mm ?? guess.mmPerUnit;
+    const scaleCheck = checkScale(d, mmPerUnit);
+    const counts = new Map<string, number>();
+    for (const p of d.prims) counts.set(p.layer, (counts.get(p.layer) ?? 0) + 1);
+    const use = (name: string): LayerUse => (layers?.[name] as LayerUse | undefined) ?? suggestLayerUse(name, d.layers.find((l) => l.name === name)?.off);
+    const info = {
+      units: chosen ? { name: chosen.name, mmPerUnit, from: 'person' } : guess,
+      scaleCheck: scaleCheck.notes,
+      sizeMm: scaleCheck.sizeMm.map(Math.round),
+      layers: d.layers.filter((l) => counts.get(l.name)).map((l) => ({ name: l.name, things: counts.get(l.name), becomes: use(l.name), off: l.off || undefined })),
+      skipped: d.skipped,
+    };
+    if (dryRun) return text(info);
+    const out = cadImport(d, {
+      fileName: basename(file), mmPerUnit, unitsName: chosen?.name ?? guess.name, unitsFrom: chosen ? 'person' : guess.from,
+      layerUse: Object.fromEntries(info.layers.map((l) => [l.name, l.becomes])), position: position ?? [0, 0],
+    });
+    const { result, issues } = change(path, (l) => [
+      ...(out.underlay ? [addElement(l, out.underlay, library)] : []),
+      ...out.walls.map((x) => addElement(l, x, library)),
+      ...out.columns.map((x) => addElement(l, x, library)),
+    ]);
+    const els = result as Element[];
+    return text({ ...info, made: out.report, underlay: els.find((e) => e.type === 'cad_underlay') && summarise(els.find((e) => e.type === 'cad_underlay')!), walls: out.walls.length, columns: out.columns.length, issues });
   }));
 
   server.registerTool('list_components', {
