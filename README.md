@@ -25,7 +25,12 @@ npm test           # the model, component library, snapping and MCP server tests
 npm run build      # type-check, then build the static site into dist/ and the MCP server
 npm run sample     # rebuild the samples and the test DXF files from scripts/
 npm run models     # rebuild the example glTF models
+npm run check:components   # check the component library, as the tests do
+npm run bench      # time opening, checking and exporting the biggest sample
 ```
+
+FinnDraw is open source (MIT) and contributions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) covers
+running it, adding a component with its sources, adding a check, the format rules and the tests.
 
 `npm run build` makes a plain static site in `dist/` with relative paths, so it can go on Firebase
 Hosting or any other static host as it is. Nothing else is needed to host it.
@@ -142,7 +147,11 @@ the flue for back-to-back); an aisle its clear width between the racking faces e
 edges) and its length; a building its overall width and depth, every edge of an outline that isn't a
 rectangle, and its dock doors' centres running along each face with two or more doors, outside the
 building and clear of the door numbers. Pressing it again replaces those dimensions and leaves the ones
-you drew; moving the element moves its dimensions with it, and deleting it deletes them. Dimensions are
+you drew. They follow their element: moving it moves them, deleting it deletes them, and resizing,
+reshaping or turning it (more bays, a building's corner dragged, a door moved along its face) takes their
+points with it, keeping the offset and text you gave them. One that no longer applies goes (a run's bay
+chain once it has more than 30 bays, a face's door centres once it has one door). Dragging one of an
+automatic dimension's points makes it yours: it stays where you put it from then on. Dimensions are
 kept in the layout and are drawing only: the checks, the 3D view and FinnWMS leave them out.
 
 ### Printing a sheet
@@ -217,6 +226,12 @@ moved or turned (and how far), resized or reshaped (which sizes, from what to wh
 changed, with changes to the site and new revisions. Elements are matched on their ids, which never
 change, so it works between saved versions of one design; a click on an element shows it on the plan.
 "Copy the list" copies it as text.
+
+"Show on the plan" colours the changes on the plan itself, against the open layout: added in green,
+removed in red and dashed where it was, moved or turned in blue and resized or reshaped in amber (each
+with its old place dashed behind it), and otherwise changed in purple. A legend in the corner gives the
+counts, and Hide (or opening another site) takes it off. The colours are drawing tokens like the rest, in
+both themes.
 
 ## Sharing a view
 
@@ -646,9 +661,12 @@ The rules that matter:
 - **Dimensions.** A `dimension` has `dimensionType` (`aligned`, `linear` or `running`), `points` (two
   or more plan points, in order), `offsetMm` (the dimension line's distance from the first point,
   square to the direction measured: positive to the left looking along it, negative to the right), and
-  optionally `axis` (`x` or `y`, for linear), `text` (shown instead of the figure) and `forId` (the
-  element it was made for). Aligned and linear dimensions with more than two points are a chain. Its
-  fields give FinnWMS's site view no shape to draw, so it leaves them out. Drawing only.
+  optionally `axis` (`x` or `y`, for linear), `text` (shown instead of the figure), `forId` (the
+  element it was made for) and `measures` (what of that element an automatic dimension measures, so it
+  can follow it: `bays`, `length` or `depth` for a racking run, `width` or `length` for an aisle,
+  `width`, `depth`, `edge:N` or `doors:N` for a building, N counting from 0). Aligned and linear
+  dimensions with more than two points are a chain. Its fields give FinnWMS's site view no shape to
+  draw, so it leaves them out. Drawing only.
 - **Racking accessories.** A run's optional `accessories` (`decking` none, mesh, timber or steel,
   `palletSupports`, `rowSpacers`, `endProtection`, `uprightGuards`) only change the bill of materials;
   each left out takes its default for the racking type.
@@ -757,6 +775,49 @@ Within version 1 fields are only added, never removed, renamed or retyped, so a 
 fields it doesn't know. Anything that would break a reader becomes version 2. `validateWmsExport`
 in [`src/model/validate.ts`](src/model/validate.ts) checks a file against it.
 
+## Speed on a big site
+
+The Sawley RDC sample is the biggest: 247 elements, about 40,000 bins and 107,000 solids in 3D with
+loads shown. Measured on an Apple M5 Pro in Chrome 158 (a 120 Hz screen), on the built site, in December
+2026:
+
+| What | Time |
+|---|---|
+| Opening the sample | about 100 ms (was about 300 ms) |
+| Panning and zooming the plan | every frame at 120 Hz; about 5 ms of work a frame |
+| Hovering and selecting on the plan | 5 to 10 ms |
+| An edit (the checks and the FinnWMS export run again) | about 50 to 60 ms (was about 245 ms) |
+| Opening the 3D view | about 150 ms (was about 350 ms) |
+| Orbiting, zooming and selecting in 3D | every frame at 120 Hz |
+
+`npm run bench` times the model's side in Node on the same machine (Node 24): the checks about 50 to
+65 ms (with the FinnWMS export inside them), the export on its own about 40 to 46 ms, the 3D solids
+about 13 ms, the bill of materials about 5 ms, and automatic dimensions following their elements about
+5 ms with every run, aisle and building dimensioned (321 dimensions). While something is dragged, the
+checks and the export keep their last results and run again when it's dropped.
+
+What made the difference: the export found each bin's zone by testing every zone's polygon, read the
+bin address pattern for each bin and sorted the walk order on strings, and the editor worked the export
+out twice for each edit (once for the checks). Zones are now found by bounding box, smallest first, the
+pattern is read once, bins that get the same rules share them, the walk order sorts on numbers, and the
+checks use the editor's export. The export is the same, byte for byte, for every sample.
+
+## Accessibility
+
+- Everything in the header, the tools, the outliner, the properties and the dialogs can be reached and
+  worked from the keyboard. Enter, Space, Tab and the arrows belong to the button, menu or list that has
+  focus; the plan's own uses of them (finishing a shape, flipping a run, nudging) apply when focus is on
+  the plan. Escape leaves a tool, closes a drawer or clears the selection.
+- Whatever has keyboard focus shows a ring, the plan included.
+- Icon buttons have names for screen readers, and the text boxes in the properties are named by their
+  row's label.
+- Drawing colours have at least 3:1 contrast against the floor and the canvas in both themes, and
+  labels drawn in a drawing colour at least 4.5:1 against the halo behind them.
+  [`src/styles.test.ts`](src/styles.test.ts) holds every `--fd-*` token to that, so a new colour has
+  to pass it too.
+- The plan and the 3D view are pictures of the site: a screen reader gets the site's elements from the
+  outliner and the properties, and the checks list, rather than from the drawing.
+
 ## Hosting
 
 FinnDraw is hosted on Firebase, site `finnlytics-draw` in the `open-tms-marketing` project
@@ -807,8 +868,9 @@ The tools:
 Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
 file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any
 tool (a change writes it back as a plain layout file); the server never calls FinnWMS. Relative file paths resolve against the folder the
-server was started in. A change that would break the schema is refused and the file is left as it
-was.
+server was started in. A change that would break the schema, or leave the layout with an error it
+didn't have (an id that isn't there, a door on an edge the building hasn't got), is refused and the
+file is left as it was. Automatic dimensions follow what they measure, as in the editor.
 
 Things to ask Claude, then open the file in FinnDraw:
 
@@ -865,9 +927,12 @@ by pull request:
 2. Set `regions`, `defaults` (any fields of the element), `aisleWidthMm` for racking, and
    `sources`. Put each clearance or planning figure in `clearances` with its `source` and whether
    it's `confirmed` against that source, so the editor can say what to check it against.
-3. Run `npm test`. A test checks every file against
-   [`schema/component.v1.schema.json`](schema/component.v1.schema.json), that ids are unique, that
-   any pallet or leveller it names exists, and that the element it makes is a valid layout element.
+3. Run `npm run check:components` (and `npm test`). It checks every file against
+   [`schema/component.v1.schema.json`](schema/component.v1.schema.json), that it's in its family's
+   folder, that ids are unique, that every figure has a source, that any pallet or leveller it names
+   exists, that a model it names is beside it, and that the element it makes is a valid layout element.
+   `npm run check:components -- --unconfirmed` lists every figure not yet confirmed against its source.
+   [CONTRIBUTING.md](CONTRIBUTING.md) has the rest, including what `confirmed` means.
 
 Please don't claim a maker's figures without a source, and don't use a maker's name for generic
 figures. Load tables and clearances in particular need to come from the maker or the standard.
@@ -893,14 +958,15 @@ Not built yet, in no particular order:
 - The site generator: a mezzanine beside the racking rather than across the zone's whole width, loop
   sorters (cross-belt and tilt-tray), two-storey offices, and columns over a dock floor along the
   aisles' sides.
-- Dimensions that follow what they measure when it's reshaped (they move with it, but their points
-  stay put if the run gets longer: dimension it again), and dimensions in the 3D view.
+- Dimensions in the 3D view, and automatic dimensions for more element types (mezzanines, zones,
+  columns on a grid).
 - A sheet with more than one view (a plan and a detail, or a section), title blocks in a company's
   own layout, and the browser's print dialog set up for you (FinnDraw can set the page size, but the
   person still chooses Save as PDF and 100%).
 - Prices in the bill of materials, makers' part numbers, and the parts it leaves out (base plates,
   anchors, bracing, beam locks, signs).
-- Comparing two files on the plan itself (changes picked out in colour), not only as a list.
+- Comparing two files on the plan when neither is the open layout (it colours the open layout against
+  an earlier file), and in the 3D view.
 - On touch, the finger hides the point being placed; a loupe or an offset cursor would help for
   precise points. The tool options are only in the drawer on a phone.
 - A shared view with its pictures and readings (they make links too long; send the file), and the

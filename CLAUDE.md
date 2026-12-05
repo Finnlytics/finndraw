@@ -9,7 +9,7 @@ with research on standard sizes in `../platform/finndraw/research/`.
 
 | Path | What's there |
 |---|---|
-| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), swept paths (`swept.ts`) and the yard checks (`yard.ts`), writing layout files (`serialise.ts`), the round trip with FinnWMS (`finnwms.ts`: reading FinnWMS's layout answer, and FinnWMS's limits), the site generator (`generate.ts`: a site laid out from a brief, with its presets), sharing a view in a link (`share.ts`), dimensions and the automatic ones (`dimensions.ts`), printable sheets (`sheet.ts`: paper, scales, where the title block, revisions and legend go), the bill of materials (`bom.ts`), comparing two layouts (`compare.ts`), generated 3D solids, units |
+| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), swept paths (`swept.ts`) and the yard checks (`yard.ts`), writing layout files (`serialise.ts`), the round trip with FinnWMS (`finnwms.ts`: reading FinnWMS's layout answer, and FinnWMS's limits), the site generator (`generate.ts`: a site laid out from a brief, with its presets), sharing a view in a link (`share.ts`), dimensions and the automatic ones (`dimensions.ts`), printable sheets (`sheet.ts`: paper, scales, where the title block, revisions and legend go), the bill of materials (`bom.ts`), comparing two layouts and what to colour on the plan (`compare.ts`), generated 3D solids, units |
 | `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
 | `components/` | The component library, one JSON file per component, by family, and glTF models beside the components that use them |
 | `samples/` | The samples, made by `scripts/make-sample.ts`: a small cold chain warehouse, the Sawley RDC (`scripts/sawley-rdc.ts`), a large grocery distribution centre estimated from aerial imagery of a real one, a cross dock from the site generator (`scripts/cross-dock.ts`) and a hospital store (`scripts/hospital-store.ts`). Keep the Sawley sample's name generic: no retailer's name or branding in the repo. The script stops if a sample has any problem. `samples/dxf/` has small DXF files for the tests, written by `scripts/make-dxf.ts` |
@@ -29,7 +29,13 @@ npm run build        # type-check, static site in dist/, then the MCP bundle
 npm run build:mcp
 npm run sample       # rebuild the samples in samples/
 npm run models       # rebuild the example glTF models in components/
+npm run check:components   # the component library on its own (scripts/component-check.ts, shared with the tests)
+npm run bench        # time the model's work on the Sawley sample
 ```
+
+Contributors follow `CONTRIBUTING.md`; keep it, the issue templates in `.github/ISSUE_TEMPLATE/` and the
+pull request template in step with these conventions. GitHub Actions is switched off on every
+Finnlytics repo: never add a workflow.
 
 Run one heavy command (install, build, test run) at a time.
 
@@ -89,9 +95,12 @@ Run one heavy command (install, build, test run) at a time.
 - **Dimensions are drawing only.** The checks, the 3D view, the FinnWMS export and the bill of
   materials leave `dimension` elements out, and they offer no snap points. Their fields (points with
   no width, no position) give FinnWMS's site view nothing to draw, so it skips them; keep it that
-  way. Automatic dimensions carry `forId`, move with that element (`movingTogether` in `geometry.ts`)
-  and go when it's deleted. Figures are drawn in the view's own units (`DimensionMarks`), never
-  scaled with the plan.
+  way. Automatic dimensions carry `forId` and `measures`, move with that element (`movingTogether` in
+  `geometry.ts`), go when it's deleted, and follow it when it's resized: `followDimensions` in `ops.ts`
+  runs on every `commit` and `live` in the editor and every change in the MCP server, so a new way of
+  changing an element needs nothing more. A new kind of automatic dimension needs its `measures` key
+  in `dimensions.ts`. Dragging a point of one drops its `forId`. Figures are drawn in the view's own
+  units (`DimensionMarks`), never scaled with the plan.
 - **Printing.** A sheet is drawn by `SheetSvg` in paper millimetres with `data-theme="light"` (and
   `data-print="mono"` for black and white, whose greys are tokens in `styles.css`), so it prints the
   same whatever the theme. The plan inside it is drawn by the plan's own `ElementShape` and `Labels`,
@@ -103,6 +112,24 @@ Run one heavy command (install, build, test run) at a time.
   type (frames, beams, lane uprights and rails), so what's counted is what's shown in 3D; change one
   and change the other, with a hand-checked test in `bom.test.ts`. Planning figures (row spacers per
   frame line, when pallets need supports) say so in their notes. No prices.
+- **The MCP server writes only valid layouts.** `change` in `mcp/src/server.ts` refuses a change that
+  breaks the schema or adds an error `validateLayout` didn't find before (a dangling id, a door on a
+  missing edge), and leaves the file as it was.
+- **Undo and drags.** `begin` remembers the redo steps and whether the file was saved, and `abandon`
+  puts them back, so a cancelled drag changes nothing. Undo or redo during a drag, a 3D move or a
+  drawing cancels it (`cancelGesture`) and goes no further.
+- **Speed.** The Sawley sample (about 40,000 bins) is the yardstick: `npm run bench`, and the table in
+  the README's "Speed on a big site", measured again when something big changes. Work done once per
+  bin (zone lookup, rules, addresses) must stay cheap: use `zoneLocator`, `addressFormatter` and the
+  rules cache in `runBins` rather than per-bin searches. The editor hands its export to the checks
+  (`checkLayout(..., () => this.wms)`); don't derive it twice.
+- **Accessibility.** Icon buttons get an `aria-label`; text boxes in a `Row` are named by its label.
+  Keys the plan uses (Enter, Tab, arrows) go to a focused control first (`leaveToControl` in
+  `editor.ts`). Every `--fd-*` drawing colour has to pass `src/styles.test.ts` in both themes: 3:1
+  against the floor and canvas for lines, 4.5:1 against the canvas halo for label colours.
+- **Comparing on the plan.** `ed.comparing` holds an earlier layout; `comparisonMarks` in
+  `compare.ts` says what to draw and `CompareLayer` in `PlanView.tsx` draws it with the `--fd-diff-*`
+  tokens. It's never printed or saved.
 - **The viewer** (`#view`, `ed.readOnly`) changes nothing and keeps nothing: `commit`, `begin`,
   `setTool` and `autosave` refuse, the select tool only selects, and the properties sit in a
   disabled fieldset. A new way to change the layout must respect `readOnly`. A link carries the
