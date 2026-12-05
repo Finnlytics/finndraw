@@ -34,7 +34,8 @@ Units and ids
 Starting a site
 - generate_site lays out a whole site from a brief (a warehouse, cross dock or store: footprint, exact width and depth
   or positions wanted, clear height, dock doors and their faces, temperature zones and their shares, racking, aisle
-  truck, yard size, and optionally columns, offices, a pick mezzanine and a sorter),
+  truck, yard size, and optionally columns (in the racking's flues, the outside walls and over the dock floor),
+  offices and welfare sized by headcount (officeStaff, shiftStaff), a pick mezzanine and a sorter),
   using the library and the checks, and says what it couldn't fit. Presets: ${SITE_PRESETS.map((p) => p.id).join(', ')}.
   It's often quicker to generate a site close to what's wanted and change it than to draw it element by element.
   The layout keeps its brief in meta.generatedFrom. Then use the tools below to change it.
@@ -322,7 +323,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('generate_site', {
-    description: 'Lay out a whole site from a short brief and write it to a new layout file: the building sized from a footprint, its exact width and depth, or the storage positions wanted, dock doors on the faces asked for, receiving and dispatch floor, offices and welfare, temperature zones behind cold room panels, racking with aisles the truck can work, a column grid in the racking\'s flues, a pick mezzanine or a sorter if asked, and a yard with a road to every apron. It runs the checks on the result and says what it couldn\'t fit. The same brief always gives the same site. Start from a preset (presetId) and change what differs, then edit the file with the other tools.',
+    description: 'Lay out a whole site from a short brief and write it to a new layout file: the building sized from a footprint, its exact width and depth, or the storage positions wanted, dock doors on the faces asked for, receiving and dispatch floor, offices and welfare, temperature zones behind cold room panels, racking with aisles the truck can work, columns in the racking\'s flues, the outside walls and over the dock floor, a pick mezzanine or a sorter if asked, and a yard with a road to every apron. It runs the checks on the result and says what it couldn\'t fit. The same brief always gives the same site. Start from a preset (presetId) and change what differs, then edit the file with the other tools.',
     inputSchema: {
       path: pathArg,
       overwrite: z.boolean().optional().describe('Replace a file that already exists'),
@@ -344,8 +345,10 @@ export function createServer(o: ServerOptions = {}): McpServer {
       sprinklers: z.boolean().optional(),
       widthMm: z.number().min(5000).optional().describe('The building\'s exact width along the south face (x), outside the walls. Give with depthMm; together they take the place of footprintM2'),
       depthMm: z.number().min(5000).optional().describe('The building\'s exact depth, south to north (y). Give with widthMm'),
-      columns: z.boolean().optional().describe('A column grid standing in the flues of back-to-back racking (widened to keep the racking clear), spaced in whole bays so it misses the aisles. Default on, off for a store'),
+      columns: z.boolean().optional().describe('Columns: a grid standing in the flues of back-to-back racking (widened to keep the racking clear), spaced in whole bays so it misses the aisles, with columns in the outside walls in line with it (moved clear of door openings) and over the dock floor. Default on, off for a store'),
       offices: z.boolean().optional().describe('Offices and a welfare area at the end of the goods in face, with the staff entrance into the offices. Default on'),
+      officeStaff: z.number().int().min(0).max(2000).optional().describe('People working in the offices: sizes them at 10 m² a person (a planning figure). Default a size that suits the building'),
+      shiftStaff: z.number().int().min(0).max(2000).optional().describe('People on site on the busiest shift: sizes the welfare area at 2 m² a person (a planning figure). Default a size that suits the building'),
       mezzanineM2: z.number().min(0).optional().describe('A pick mezzanine of about this many m² over the ambient store at the far end of its aisles: shelving on its deck, packing benches under it, stairs at its side'),
       sortDestinations: z.number().int().min(0).optional().describe('A sliding shoe sorter along the dispatch floor with this many spurs towards the doors, each a staging bin for FinnWMS. The face is made long enough for them'),
     },

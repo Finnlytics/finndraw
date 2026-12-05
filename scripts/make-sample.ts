@@ -15,7 +15,7 @@ import { loadLibrary } from '../mcp/src/library';
 import { makeSawley } from './sawley-rdc';
 import { makeCrossDock } from './cross-dock';
 import { makeHospitalStore } from './hospital-store';
-import { addElement, checkLayout, createLayout, findElement, mappingStudyInput } from '../src/model';
+import { addAutoDimensions, addElement, checkLayout, createLayout, findElement, mappingStudyInput, SHEET_PRESETS } from '../src/model';
 import type { Point } from '../src/model';
 
 const lib = loadLibrary('components'); // run from the repo root
@@ -134,6 +134,20 @@ const chilled = findElement(layout, 'zon_chilled', 'zone')!;
 const study = mappingStudyInput(layout, chilled, { spacingMm: 10000, ceilingHeightMm: 8000, name: 'Chilled store mapping' });
 study.loggers = study.loggers.map((l) => ({ ...l, id: `lg_chl_${l.label.replace('-', '_').toLowerCase()}` }));
 add({ id: 'map_chilled', ...study });
+
+// Drawings: dimensions for the building and the first chilled run, two sheets and the first revision. Fixed ids
+// keep the file stable.
+for (const id of ['bld_main', 'rk_chl_1', 'ais_chl_01']) {
+  addAutoDimensions(layout, id).forEach((d, i) => { d.id = `dim_${id.replace(/^[a-z]+_/, '')}_${i + 1}`; });
+}
+layout.sheets = [
+  { id: 'sht_ga', title: 'General arrangement', paper: 'A3', orientation: 'landscape', scale: 0, colour: true, drawingNumber: 'NCS-GA-001', drawnBy: 'FinnDraw sample' },
+  {
+    id: 'sht_racking', title: 'Chilled store racking', paper: 'A3', orientation: 'landscape', scale: 200, colour: false, drawingNumber: 'NCS-RK-001',
+    drawnBy: 'FinnDraw sample', hiddenTypes: SHEET_PRESETS.find((p) => p.id === 'racking')!.hiddenTypes, center: [22000, 26000],
+  },
+];
+layout.revisions = [{ number: 'A', date: '2026-12-05', by: 'Sample', description: 'First issue' }];
 
 function write(l: typeof layout, file: string) {
   const { issues, checked } = checkLayout(l, lib);

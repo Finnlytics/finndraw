@@ -12,7 +12,7 @@ import { rackingPreset, ZONE_LABELS } from './defaults';
 import { deriveBins } from './derive';
 import { addElement, buildElement, createLayout, type ElementInput } from './ops';
 import { hasDecks, palletFaceMm } from './racking';
-import { ofType, STAIR_GOING_MM, STAIR_RISE_MM } from './geometry';
+import { doorPlace, ofType, STAIR_GOING_MM, STAIR_RISE_MM } from './geometry';
 import { aisleNeeded, figureFor } from './standards';
 import type { Layout, Point, RackingRun, RackingType, SiteRegion, TruckProfile } from './types';
 import { checkLayout, type Issue } from './validate';
@@ -72,6 +72,10 @@ export interface SiteBrief {
   columns?: boolean;
   /** Offices and a welfare area (canteen, lockers, toilets) at the end of the goods in face. Default on. */
   offices?: boolean;
+  /** People working in the offices: sizes the offices at OFFICE_M2_PER_PERSON each. Default a size for the building. */
+  officeStaff?: number;
+  /** People on site on the busiest shift: sizes the welfare area at WELFARE_M2_PER_PERSON each. Default a size for the building. */
+  shiftStaff?: number;
   /** A pick mezzanine of about this many m², with shelving on its deck and packing benches under it. */
   mezzanineM2?: number;
   /** A sliding shoe sorter along the dispatch floor with this many spurs on the door side. */
@@ -79,7 +83,7 @@ export interface SiteBrief {
 }
 
 /** Brief fields that stay optional once the defaults are filled in. */
-type OptionalBriefField = 'footprintM2' | 'palletPositions' | 'widthMm' | 'depthMm' | 'mezzanineM2' | 'sortDestinations';
+type OptionalBriefField = 'footprintM2' | 'palletPositions' | 'widthMm' | 'depthMm' | 'mezzanineM2' | 'sortDestinations' | 'officeStaff' | 'shiftStaff';
 
 /** A brief with every default filled in. */
 export type FullBrief = Required<Omit<SiteBrief, OptionalBriefField>> & Pick<SiteBrief, OptionalBriefField>;
@@ -221,6 +225,9 @@ export function briefProblems(brief: SiteBrief): string[] {
   }
   if (brief.mezzanineM2 !== undefined && !(Number.isFinite(brief.mezzanineM2) && brief.mezzanineM2 >= 0 && brief.mezzanineM2 <= 20000)) out.push('mezzanineM2 must be from 0 to 20,000');
   if (brief.sortDestinations !== undefined && !(Number.isInteger(brief.sortDestinations) && brief.sortDestinations >= 0 && brief.sortDestinations <= 200)) out.push('sortDestinations must be a whole number from 0 to 200');
+  for (const [v, what] of [[brief.officeStaff, 'officeStaff'], [brief.shiftStaff, 'shiftStaff']] as const) {
+    if (v !== undefined && !(Number.isInteger(v) && v >= 0 && v <= 2000)) out.push(`${what} must be a whole number from 0 to 2,000`);
+  }
   return out;
 }
 
@@ -263,6 +270,8 @@ export function normaliseBrief(brief: SiteBrief): FullBrief {
   if (!exact && out.footprintM2 === undefined && !out.palletPositions) out.footprintM2 = brief.kind === 'store' ? 600 : brief.kind === 'cross_dock' ? undefined : 10000;
   if (brief.mezzanineM2) out.mezzanineM2 = Math.round(brief.mezzanineM2);
   if (brief.sortDestinations) out.sortDestinations = brief.sortDestinations;
+  if (brief.officeStaff) out.officeStaff = brief.officeStaff;
+  if (brief.shiftStaff) out.shiftStaff = brief.shiftStaff;
   return out;
 }
 
@@ -510,7 +519,7 @@ interface Plan {
   sortFace?: BuildingFace;
 }
 
-interface Built { layout: Layout; positions: number; aisles: number; dockDoors: number; columns: number; mezzanineLocations: number; sortDestinations: number; unmet: string[] }
+interface Built { layout: Layout; positions: number; aisles: number; dockDoors: number; columns: number; wallColumns: number; dockColumns: number; mezzanineLocations: number; sortDestinations: number; unmet: string[] }
 
 /** Door centres for the region: a little over the minimum, so shelters fit. */
 const doorCentres = (region: SiteRegion) => (region === 'na' ? 4267 : 4000);
@@ -528,6 +537,25 @@ const CHARGING_MM = 8000;
  * Planning sizes: a store's, a small building's (under 3,000 m², or under 1,500 positions), and the rest.
  */
 function officeSizes(b: FullBrief): { office: number; welfare: number } {
+  const base = defaultOfficeSizes(b);
+  // By headcount, as deep as the dock floor, in half metres along the face, at least 3 m.
+  const D = stripDepth(b);
+  const along = (people: number, m2: number) => Math.max(3000, up((people * m2 * 1e6) / D, 500));
+  return {
+    office: b.officeStaff ? along(b.officeStaff, OFFICE_M2_PER_PERSON) : base.office,
+    welfare: b.shiftStaff ? along(b.shiftStaff, WELFARE_M2_PER_PERSON) : base.welfare,
+  };
+}
+
+/**
+ * Floor for each person, for sizing offices and welfare by headcount. FinnDraw's own planning figures, not from a
+ * standard: check offices against the British Council for Offices' occupancy guide (about 8 to 13 m² a workstation)
+ * and welfare against the Workplace (Health, Safety and Welfare) Regulations 1992 and the local equivalents.
+ */
+export const OFFICE_M2_PER_PERSON = 10;
+export const WELFARE_M2_PER_PERSON = 2;
+
+function defaultOfficeSizes(b: FullBrief): { office: number; welfare: number } {
   if (b.kind === 'store') return { office: 3000, welfare: 4000 };
   const area = b.widthMm && b.depthMm ? (b.widthMm * b.depthMm) / 1e6 : b.footprintM2;
   const small = area !== undefined ? area < 3000 : (b.palletPositions ?? 0) < 1500 && b.kind === 'warehouse';
@@ -734,6 +762,7 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
     : (main === 'south' || main === 'north' ? 'y' : 'x');
   const wantRacking = b.kind !== 'cross_dock' || (b.palletPositions ?? 0) > 0;
   const cols = columnPlan(b, spec, lib);
+  const gridLines: ColumnLine[] = [];
   if (b.mezzanineM2 && b.kind === 'cross_dock') unmet.push('No pick mezzanine: a cross dock has no storage floor to put it over');
   if (!wantRacking) {
     add({ type: 'zone', id: 'zon_floor', name: 'Cross dock floor', code: 'XFL', zoneType: 'staging', polygon: rectPoly(inner) });
@@ -815,6 +844,7 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
       for (const r of block.runs) add(r);
       positions += block.positions;
       aisles += block.aisles.length;
+      gridLines.push(...block.columns);
       block.columns.forEach((line, k) => {
         add({
           type: 'column_grid', id: `col_${code.toLowerCase()}_${String(k + 1).padStart(2, '0')}`, name: `${label} columns ${k + 1}`, componentId: COLUMN_COMPONENT,
@@ -844,10 +874,127 @@ function build(b: FullBrief, spec: RackSpec, plan: Plan, lib: ComponentLibrary):
     });
   }
 
+  // Columns in the outside walls and over the dock floor, in line with the grid in the flues.
+  let wallColumns = 0, dockColumns = 0;
+  if (b.columns) {
+    const placed = outsideColumns(layout, b, L, W, storageAxis, gridLines, delivery);
+    for (const c of placed) add(c);
+    wallColumns = placed.filter((c) => (c.id as string).startsWith('col_wall')).length;
+    dockColumns = placed.length - wallColumns;
+  }
+
   // The yard.
   if (b.yard !== 'none') yard(layout, b, plan, delivery, lib);
 
-  return { layout, positions, aisles, dockDoors, columns, mezzanineLocations, sortDestinations, unmet };
+  return { layout, positions, aisles, dockDoors, columns, wallColumns, dockColumns, mezzanineLocations, sortDestinations, unmet };
+}
+
+/** Columns in the outside walls keep this far from a door's opening, and from the corners. */
+const COLUMN_DOOR_CLEAR = 150;
+const COLUMN_CORNER_CLEAR = 1000;
+/** Columns over the dock floor stand at least this far in from the dock wall, clear of the levellers and the trailers' doors. */
+const DOCK_COLUMN_FROM_WALL = 6000;
+
+/**
+ * The building's columns in its outside walls and over its dock floor. In the walls they're as thick as the wall and
+ * 400 mm along it, so they stand inside the wall's line: at each corner, where the grid in the racking's flues meets
+ * the walls at the ends of the aisles, and at the grid's spacing along the walls beside them (about 12 m apart when
+ * there's no grid). A column that would stand in a door's opening moves along the wall to the nearest gap, or is left
+ * out. Over a dock floor (not a cross dock's, which is all staging lanes) the grid's lines carry on at its spacing,
+ * DOCK_COLUMN_FROM_WALL or more from the dock wall and short of the sorter's band.
+ */
+function outsideColumns(layout: Layout, b: FullBrief, L: number, W: number, axis: 'x' | 'y', lines: ColumnLine[], delivery: BuildingFace[]): ElementInput[] {
+  const out: ElementInput[] = [];
+  const ALONG = 400;
+  const openings = ofType(layout, 'door').filter((d) => d.buildingId === 'bld_main').map((d) => doorPlace(layout, d)).filter((p): p is NonNullable<ReturnType<typeof doorPlace>> => !!p);
+  /** Is a wall column centred at p, along direction dir, clear of every door opening? */
+  const clear = (p: Point, dir: Point) => openings.every((o) => {
+    if (Math.abs(o.edge.dir[0] * dir[1] - o.edge.dir[1] * dir[0]) > 1e-6) return true;
+    const off = Math.abs((p[0] - o.a[0]) * o.edge.inward[0] + (p[1] - o.a[1]) * o.edge.inward[1]);
+    if (off > WALL * 2) return true;
+    const s = (q: Point) => q[0] * dir[0] + q[1] * dir[1];
+    const lo = Math.min(s(o.a), s(o.b)) - COLUMN_DOOR_CLEAR - ALONG / 2, hi = Math.max(s(o.a), s(o.b)) + COLUMN_DOOR_CLEAR + ALONG / 2;
+    return s(p) <= lo || s(p) >= hi;
+  });
+  // u across the aisles, v along them; the walls at the ends of the aisles are at v = 0 and v = Vlen.
+  const Ulen = axis === 'y' ? L : W, Vlen = axis === 'y' ? W : L;
+  const P = (u: number, v: number): Point => (axis === 'y' ? [Math.round(u), Math.round(v)] : [Math.round(v), Math.round(u)]);
+  const faceAt = (side: 'lowU' | 'highU' | 'lowV' | 'highV'): BuildingFace => {
+    const y = axis === 'y';
+    return { lowU: y ? 'west' : 'south', highU: y ? 'east' : 'north', lowV: y ? 'south' : 'west', highV: y ? 'north' : 'east' }[side] as BuildingFace;
+  };
+  const us = [...new Set(lines.map((l) => l.u))].sort((p, q) => p - q);
+  const spacing = lines[0]?.spacing;
+  const v0 = lines[0]?.v0 ?? 0;
+  /** Grid positions along v from a to b: the grid's spacing carried on, or about 12 m apart without a grid. */
+  const vGrid = (a: number, c: number): number[] => {
+    if (spacing) {
+      const out1: number[] = [];
+      for (let k = Math.ceil((a - v0) / spacing); v0 + k * spacing <= c; k++) out1.push(v0 + k * spacing);
+      return out1;
+    }
+    const n = Math.max(1, Math.round((c - a) / 12000));
+    return Array.from({ length: n - 1 }, (_, i) => a + ((i + 1) * (c - a)) / n);
+  };
+  const uGrid = us.length ? us : (() => { const n = Math.max(1, Math.round(Ulen / 12000)); return Array.from({ length: n - 1 }, (_, i) => ((i + 1) * Ulen) / n); })();
+  /** A wall column: centred in the wall, moved along it out of any door's way, or null. */
+  const wallColumn = (side: 'lowU' | 'highU' | 'lowV' | 'highV', along: number): Point | null => {
+    const len = side === 'lowU' || side === 'highU' ? Vlen : Ulen;
+    const at1 = (t: number): Point => {
+      if (side === 'lowU') return P(WALL / 2, t);
+      if (side === 'highU') return P(Ulen - WALL / 2, t);
+      if (side === 'lowV') return P(t, WALL / 2);
+      return P(t, Vlen - WALL / 2);
+    };
+    const dir: Point = side === 'lowU' || side === 'highU' ? (axis === 'y' ? [0, 1] : [1, 0]) : (axis === 'y' ? [1, 0] : [0, 1]);
+    for (let d = 0; d <= 2000; d += 100) {
+      for (const t of d ? [along - d, along + d] : [along]) {
+        if (t < COLUMN_CORNER_CLEAR + WALL || t > len - COLUMN_CORNER_CLEAR - WALL) continue;
+        const p = at1(t);
+        if (clear(p, dir)) return p;
+      }
+    }
+    return null;
+  };
+  const tag: Record<BuildingFace, string> = { south: 's', east: 'e', north: 'n', west: 'w' };
+  const wallSize = (side: 'lowU' | 'highU' | 'lowV' | 'highV') => {
+    const alongX = (side === 'lowV' || side === 'highV') === (axis === 'y');
+    return alongX ? { widthMm: ALONG, depthMm: WALL } : { widthMm: WALL, depthMm: ALONG };
+  };
+  // The corners.
+  ([[WALL / 2, WALL / 2], [L - WALL / 2, WALL / 2], [L - WALL / 2, W - WALL / 2], [WALL / 2, W - WALL / 2]] as Point[]).forEach((p, i) => {
+    out.push({ type: 'column', id: `col_wall_corner_${i + 1}`, name: `Corner column ${i + 1}`, position: p, widthMm: WALL, depthMm: WALL, heightMm: b.clearHeightMm });
+  });
+  for (const side of ['lowU', 'highU', 'lowV', 'highV'] as const) {
+    const face = faceAt(side);
+    const ts = side === 'lowU' || side === 'highU' ? vGrid(COLUMN_CORNER_CLEAR + WALL, Vlen - COLUMN_CORNER_CLEAR - WALL) : uGrid;
+    const seen: Point[] = [];
+    let n = 0;
+    for (const t of ts) {
+      const p = wallColumn(side, t);
+      if (!p || seen.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 2000)) continue;
+      seen.push(p);
+      n++;
+      out.push({ type: 'column', id: `col_wall_${tag[face]}_${String(n).padStart(2, '0')}`, name: `Wall column ${face} ${n}`, position: p, ...wallSize(side), heightMm: b.clearHeightMm });
+    }
+  }
+  // Over the dock floor at the ends of the aisles, in line with the grid.
+  if (b.kind !== 'cross_dock' && us.length && spacing) {
+    const D = stripDepth(b);
+    for (const side of ['lowV', 'highV'] as const) {
+      const face = faceAt(side);
+      if (!delivery.includes(face)) continue;
+      const [a, c] = side === 'lowV' ? [WALL + DOCK_COLUMN_FROM_WALL, WALL + D - 1500] : [Vlen - WALL - D + 1500, Vlen - WALL - DOCK_COLUMN_FROM_WALL];
+      let n = 0;
+      for (const v of vGrid(a, c)) {
+        for (const u of us) {
+          n++;
+          out.push({ type: 'column', id: `col_dock_${tag[face]}_${String(n).padStart(2, '0')}`, name: `Dock floor column ${face} ${n}`, position: P(u, v), widthMm: ALONG, depthMm: ALONG, heightMm: b.clearHeightMm });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -1196,14 +1343,18 @@ export function generateSite(brief: SiteBrief, library: ComponentLibrary): Gener
   const footprintM2 = Math.round((plan.L * plan.W) / 1e6);
   notes.unshift(`A ${(plan.L / 1000).toLocaleString('en-GB')} by ${(plan.W / 1000).toLocaleString('en-GB')} m ${KIND_NAMES[b.kind].toLowerCase()} (${footprintM2.toLocaleString('en-GB')} m²), ${b.clearHeightMm} mm clear${b.widthMm ? ', the size the brief gave' : ''}`);
   if (b.temperatureZones.length > 1) notes.push(`Storage split across the aisles by share: ${b.temperatureZones.map((t) => `${ZONE_LABELS[t.zone].toLowerCase()} ${Math.round(t.share * 100)}%`).join(', ')}, with cold room panels between them`);
-  if (b.offices) notes.push(`Offices (${officeSizes(b).office / 1000} m along the face) and welfare (${officeSizes(b).welfare / 1000} m) at the end of the goods in face, as deep as the dock floor, with the staff entrance into the offices`);
+  if (b.offices) {
+    const by = [b.officeStaff && `offices for ${b.officeStaff} people at ${OFFICE_M2_PER_PERSON} m² each`, b.shiftStaff && `welfare for ${b.shiftStaff} on the busiest shift at ${WELFARE_M2_PER_PERSON} m² each`].filter(Boolean);
+    notes.push(`Offices (${officeSizes(b).office / 1000} m along the face) and welfare (${officeSizes(b).welfare / 1000} m) at the end of the goods in face, as deep as the dock floor, with the staff entrance into the offices${by.length ? `; sized by headcount, ${by.join(' and ')} (planning figures)` : ''}`);
+  }
   if (b.yard !== 'none') notes.push('Aprons in front of the dock doors deep enough for the region\'s design vehicle, trailer bays beyond them, a car park, a gate, and a road along the goods in apron and on round the building to every other apron');
   const cp = columnPlan(b, spec, library);
   if (cp && built.columns) {
-    notes.push(`${built.columns} columns in the flues of back-to-back runs, widened to ${cp.flueMm} mm so each row keeps 2% of its uprights clear: a line every ${cp.every} back-to-back ${cp.every === 1 ? 'run' : 'runs'} across the aisles and every ${cp.alongBays} bays (${(cp.alongBays * spec.bayWidthMm / 1000).toLocaleString('en-GB')} m) along them, so they miss the aisles. The columns in the outside walls and over the dock floor aren't drawn`);
+    notes.push(`${built.columns} columns in the flues of back-to-back runs, widened to ${cp.flueMm} mm so each row keeps 2% of its uprights clear: a line every ${cp.every} back-to-back ${cp.every === 1 ? 'run' : 'runs'} across the aisles and every ${cp.alongBays} bays (${(cp.alongBays * spec.bayWidthMm / 1000).toLocaleString('en-GB')} m) along them, so they miss the aisles`);
   } else if (b.columns) {
-    notes.push('No columns: the racking has no back-to-back runs for them to stand in, so the storage floor is a clear span');
-  } else {
+    notes.push('No columns in the storage floor: the racking has no back-to-back runs for them to stand in, so it is a clear span');
+  }
+  if (built.wallColumns) notes.push(`${built.wallColumns} columns in the outside walls, as thick as the wall: at the corners, in line with the grid${built.columns ? '' : ' (about 12 m apart, with no grid inside)'}, and moved along the wall out of any door's opening${built.dockColumns ? `; ${built.dockColumns} more over the dock floor, in line with the grid, at least ${DOCK_COLUMN_FROM_WALL / 1000} m in from the dock wall` : ''}`); else {
     notes.push('No columns: add the building\'s column grid and the checks will say where it meets racking or aisles');
   }
   if (built.mezzanineLocations) notes.push(`A pick mezzanine with ${built.mezzanineLocations.toLocaleString('en-GB')} shelf locations on its deck (each taken at ${MEZZANINE_LOAD_KG} kg, so the deck's rating holds), packing benches under it and its stairs at the side, a cross aisle from the racking`);

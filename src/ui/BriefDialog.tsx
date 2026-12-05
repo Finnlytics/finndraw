@@ -157,10 +157,16 @@ export function BriefDialog() {
           <SelectField label="Aisle truck" value={brief.truck ?? 'reach'} options={BRIEF_TRUCKS.map((t) => ({ value: t, label: TRUCK_LABELS[t] }))} onChange={(truck) => set({ truck })} />
           <SelectField label="Yard" value={brief.yard ?? 'medium'} options={YARD_SIZES.map((y) => ({ value: y, label: YARD_LABELS[y] }))} onChange={(yard) => set({ yard })} />
           <NumberBox label="Pick mezzanine" suffix="m²" value={brief.mezzanineM2 || undefined} onChange={(v) => set({ mezzanineM2: v === undefined ? undefined : Math.round(v) })} hint="Shelving on a deck over the ambient store, at the far end of its aisles, with packing benches under it. Empty for none" />
+          {(brief.offices ?? true) && (
+            <>
+              <NumberBox label="Office staff" suffix="people" value={brief.officeStaff || undefined} onChange={(v) => set({ officeStaff: v === undefined ? undefined : Math.round(v) })} hint="Sizes the offices at 10 m² a person. Empty for a size that suits the building" />
+              <NumberBox label="Busiest shift" suffix="people" value={brief.shiftStaff || undefined} onChange={(v) => set({ shiftStaff: v === undefined ? undefined : Math.round(v) })} hint="Sizes the welfare area (canteen, lockers, toilets) at 2 m² a person. Empty for a size that suits the building" />
+            </>
+          )}
           <div className="flex flex-wrap gap-x-4 gap-y-2 sm:col-span-2">
             {([
               ['sprinklers', 'Sprinklers in the roof', brief.sprinklers ?? brief.kind !== 'store'],
-              ['columns', 'Columns in the racking\'s flues', brief.columns ?? brief.kind !== 'store'],
+              ['columns', 'Columns', brief.columns ?? brief.kind !== 'store'],
               ['offices', 'Offices and welfare', brief.offices ?? true],
             ] as const).map(([k, label, on]) => (
               <div key={k} className="flex items-center gap-2">

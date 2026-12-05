@@ -156,7 +156,7 @@ export function SheetSvg({ layout, sheet, units, today, className, print }: { la
               <g key={`${r.number}${i}`}>
                 {text(L.revisions!.x + 2, y, r.number, 2.4, 'fill-foreground', 'start', 600)}
                 {text(L.revisions!.x + 11, y, longDate(r.date), 2.2)}
-                {text(L.revisions!.x + 31, y, r.by ?? '', 2.2)}
+                {text(L.revisions!.x + 31, y, (r.by ?? '').length > 7 ? `${(r.by ?? '').slice(0, 6)}…` : r.by ?? '', 2.2)}
                 {text(L.revisions!.x + 41, y, desc, 2.2)}
               </g>
             );

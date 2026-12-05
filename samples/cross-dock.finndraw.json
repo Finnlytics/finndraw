@@ -1153,6 +1153,270 @@
       "aisleId": "ais_01"
     },
     {
+      "widthMm": 300,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_corner_1",
+      "name": "Corner column 1",
+      "position": [
+        150,
+        150
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_corner_2",
+      "name": "Corner column 2",
+      "position": [
+        84850,
+        150
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_corner_3",
+      "name": "Corner column 3",
+      "position": [
+        84850,
+        47850
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_corner_4",
+      "name": "Corner column 4",
+      "position": [
+        150,
+        47850
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_s_01",
+      "name": "Wall column south 1",
+      "position": [
+        11571,
+        150
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_s_02",
+      "name": "Wall column south 2",
+      "position": [
+        23643,
+        150
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_s_03",
+      "name": "Wall column south 3",
+      "position": [
+        35614,
+        150
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_s_04",
+      "name": "Wall column south 4",
+      "position": [
+        47586,
+        150
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_s_05",
+      "name": "Wall column south 5",
+      "position": [
+        60157,
+        150
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_s_06",
+      "name": "Wall column south 6",
+      "position": [
+        71929,
+        150
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_n_01",
+      "name": "Wall column north 1",
+      "position": [
+        13071,
+        47850
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_n_02",
+      "name": "Wall column north 2",
+      "position": [
+        23143,
+        47850
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_n_03",
+      "name": "Wall column north 3",
+      "position": [
+        35114,
+        47850
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_n_04",
+      "name": "Wall column north 4",
+      "position": [
+        47086,
+        47850
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_n_05",
+      "name": "Wall column north 5",
+      "position": [
+        59057,
+        47850
+      ]
+    },
+    {
+      "widthMm": 400,
+      "depthMm": 300,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_n_06",
+      "name": "Wall column north 6",
+      "position": [
+        71929,
+        47850
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 400,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_w_01",
+      "name": "Wall column west 1",
+      "position": [
+        150,
+        12000
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 400,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_w_02",
+      "name": "Wall column west 2",
+      "position": [
+        150,
+        24000
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 400,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_w_03",
+      "name": "Wall column west 3",
+      "position": [
+        150,
+        36000
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 400,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_e_01",
+      "name": "Wall column east 1",
+      "position": [
+        84850,
+        12000
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 400,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_e_02",
+      "name": "Wall column east 2",
+      "position": [
+        84850,
+        24000
+      ]
+    },
+    {
+      "widthMm": 300,
+      "depthMm": 400,
+      "heightMm": 9000,
+      "type": "column",
+      "id": "col_wall_e_03",
+      "name": "Wall column east 3",
+      "position": [
+        84850,
+        36000
+      ]
+    },
+    {
       "rotationDeg": -180,
       "count": 23,
       "bayWidthMm": 3500,

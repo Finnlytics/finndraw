@@ -164,6 +164,51 @@ describe('laying out a site from a brief', () => {
     expect(ofType(generateSite({ ...SITE_PRESETS[0].brief, offices: false }, lib).layout, 'area').some((a) => a.areaType === 'office')).toBe(false);
   });
 
+  it('stands columns in the outside walls, clear of the doors, and over the dock floor in line with the grid', () => {
+    const g = generateSite(SITE_PRESETS.find((p) => p.id === 'large-ambient-rdc')!.brief, lib);
+    const [L, W] = g.summary.buildingMm;
+    const cols = ofType(g.layout, 'column');
+    const wall = cols.filter((c) => c.id.startsWith('col_wall'));
+    const dock = cols.filter((c) => c.id.startsWith('col_dock'));
+    expect(wall.length).toBeGreaterThan(20);
+    // Each wall column is within the wall's thickness of the outline.
+    for (const c of wall) {
+      const fromEdge = Math.min(c.position[0], L - c.position[0], c.position[1], W - c.position[1]);
+      expect(fromEdge + Math.min(c.widthMm, c.depthMm) / 2).toBeLessThanOrEqual(300);
+    }
+    // None stands in a door's opening.
+    const doors = ofType(g.layout, 'door').filter((d) => d.buildingId === 'bld_main' && d.edge === 0);
+    for (const c of wall.filter((x) => x.position[1] < 300)) {
+      for (const d of doors) expect(Math.abs(c.position[0] - d.offsetMm), `${c.id} and ${d.doorNumber ?? d.id}`).toBeGreaterThanOrEqual(d.widthMm / 2 + 200);
+    }
+    // Over the dock floor: in line with the grid's columns, at least 6 m in from the dock wall.
+    const gridXs = new Set(ofType(g.layout, 'column_grid').map((c) => c.origin[0]));
+    expect(dock.length).toBeGreaterThan(0);
+    for (const c of dock) {
+      expect(gridXs.has(c.position[0])).toBe(true);
+      expect(Math.min(c.position[1], W - c.position[1])).toBeGreaterThanOrEqual(6000 + 300);
+    }
+    expect(g.issues).toEqual([]);
+    expect(g.notes.join(' ')).toMatch(/columns in the outside walls/);
+    // A cross dock's floor is staging lanes: wall columns only.
+    const x = generateSite(SITE_PRESETS.find((p) => p.id === 'cross-dock')!.brief, lib);
+    expect(ofType(x.layout, 'column').some((c) => c.id.startsWith('col_dock'))).toBe(false);
+    expect(ofType(x.layout, 'column').some((c) => c.id.startsWith('col_wall'))).toBe(true);
+  });
+
+  it('sizes offices and welfare by headcount when the brief gives it', () => {
+    const base = SITE_PRESETS[0].brief;
+    const g = generateSite({ ...base, officeStaff: 30, shiftStaff: 120 }, lib);
+    const along = (t: string) => { const a = ofType(g.layout, 'area').find((x) => x.areaType === t)!; const xs = a.polygon.map((p) => p[0]); return Math.max(...xs) - Math.min(...xs); };
+    // 30 people at 10 m² over a 15 m deep dock floor is 20 m along the face; 120 at 2 m² is 16 m.
+    expect(along('office')).toBe(20000);
+    expect(along('welfare')).toBe(16000);
+    expect(g.issues).toEqual([]);
+    expect(g.unmet).toEqual([]);
+    expect(g.notes.join(' ')).toMatch(/sized by headcount/);
+    expect(briefProblems({ ...base, officeStaff: -1 })).toContain('officeStaff must be a whole number from 0 to 2,000');
+  });
+
   it('runs a road to every apron: a cross dock\'s outbound too, and a face beside goods in', () => {
     const x = generateSite(SITE_PRESETS.find((p) => p.id === 'cross-dock')!.brief, lib);
     const [road] = ofType(x.layout, 'road');

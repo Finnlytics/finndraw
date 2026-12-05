@@ -2464,11 +2464,273 @@
       "zoneId": "zon_chilled",
       "ceilingHeightMm": 8000,
       "durationHours": 72
+    },
+    {
+      "dimensionType": "running",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          6000,
+          0
+        ],
+        [
+          10500,
+          0
+        ],
+        [
+          15000,
+          0
+        ],
+        [
+          19500,
+          0
+        ],
+        [
+          42000,
+          0
+        ],
+        [
+          46500,
+          0
+        ],
+        [
+          51000,
+          0
+        ],
+        [
+          55500,
+          0
+        ]
+      ],
+      "offsetMm": -3000,
+      "type": "dimension",
+      "name": "Main building doors, face 1",
+      "forId": "bld_main",
+      "id": "dim_main_1"
+    },
+    {
+      "dimensionType": "linear",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          72000,
+          0
+        ]
+      ],
+      "offsetMm": -9000,
+      "type": "dimension",
+      "name": "Main building width",
+      "axis": "x",
+      "forId": "bld_main",
+      "id": "dim_main_2"
+    },
+    {
+      "dimensionType": "linear",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          48000
+        ]
+      ],
+      "offsetMm": 9000,
+      "type": "dimension",
+      "name": "Main building depth",
+      "axis": "y",
+      "forId": "bld_main",
+      "id": "dim_main_3"
+    },
+    {
+      "dimensionType": "aligned",
+      "points": [
+        [
+          9500,
+          16200
+        ],
+        [
+          12300,
+          16200
+        ],
+        [
+          15100,
+          16200
+        ],
+        [
+          17900,
+          16200
+        ],
+        [
+          20700,
+          16200
+        ],
+        [
+          23500,
+          16200
+        ],
+        [
+          26300,
+          16200
+        ],
+        [
+          29100,
+          16200
+        ],
+        [
+          31900,
+          16200
+        ],
+        [
+          34700,
+          16200
+        ]
+      ],
+      "offsetMm": -1500,
+      "type": "dimension",
+      "name": "CHL run 1 bays",
+      "forId": "rk_chl_1",
+      "id": "dim_chl_1_1"
+    },
+    {
+      "dimensionType": "aligned",
+      "points": [
+        [
+          9500,
+          16200
+        ],
+        [
+          34700,
+          16200
+        ]
+      ],
+      "offsetMm": -3000,
+      "type": "dimension",
+      "name": "CHL run 1 length",
+      "forId": "rk_chl_1",
+      "id": "dim_chl_1_2"
+    },
+    {
+      "dimensionType": "aligned",
+      "points": [
+        [
+          9500,
+          16200
+        ],
+        [
+          9500,
+          17300
+        ],
+        [
+          9500,
+          17600
+        ],
+        [
+          9500,
+          18700
+        ]
+      ],
+      "offsetMm": 1500,
+      "type": "dimension",
+      "name": "CHL run 1 depth",
+      "forId": "rk_chl_1",
+      "id": "dim_chl_1_3"
+    },
+    {
+      "dimensionType": "aligned",
+      "points": [
+        [
+          22100,
+          13000
+        ],
+        [
+          22100,
+          16200
+        ]
+      ],
+      "offsetMm": 0,
+      "type": "dimension",
+      "name": "Aisle 01 width",
+      "forId": "ais_chl_01",
+      "id": "dim_chl_01_1"
+    },
+    {
+      "dimensionType": "aligned",
+      "points": [
+        [
+          9000,
+          14600
+        ],
+        [
+          35200,
+          14600
+        ]
+      ],
+      "offsetMm": 800,
+      "type": "dimension",
+      "name": "Aisle 01 length",
+      "forId": "ais_chl_01",
+      "id": "dim_chl_01_2"
     }
   ],
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T20:32:05.172Z"
-  }
+    "updatedAt": "2026-12-05T22:23:35.310Z"
+  },
+  "sheets": [
+    {
+      "id": "sht_ga",
+      "title": "General arrangement",
+      "paper": "A3",
+      "orientation": "landscape",
+      "scale": 0,
+      "colour": true,
+      "drawingNumber": "NCS-GA-001",
+      "drawnBy": "FinnDraw sample"
+    },
+    {
+      "id": "sht_racking",
+      "title": "Chilled store racking",
+      "paper": "A3",
+      "orientation": "landscape",
+      "scale": 200,
+      "colour": false,
+      "drawingNumber": "NCS-RK-001",
+      "drawnBy": "FinnDraw sample",
+      "hiddenTypes": [
+        "zone",
+        "area",
+        "conveyor",
+        "equipment",
+        "road",
+        "gate",
+        "parking",
+        "trailer_bays",
+        "marshalling_lanes",
+        "kerb",
+        "swept_path",
+        "mapping_study"
+      ],
+      "center": [
+        22000,
+        26000
+      ]
+    }
+  ],
+  "revisions": [
+    {
+      "number": "A",
+      "date": "2026-12-05",
+      "by": "Sample",
+      "description": "First issue"
+    }
+  ]
 }
