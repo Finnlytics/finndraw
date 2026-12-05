@@ -4,7 +4,7 @@
  */
 import { type ComponentLibrary, findComponent } from './components';
 import { rackingPreset } from './defaults';
-import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, runBase, stripQuads, uniquePoints } from './geometry';
+import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, runBase, sorterDestinations, stripQuads, uniquePoints } from './geometry';
 import { BEAM_MM, MOBILE_BASE_MM, UPRIGHT_MM, deckThickness, hasDecks, hasLanes, rackCells, rackRows, runLength } from './racking';
 import type { Door, Element, Layout, Point, Side, ZoneType } from './types';
 import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
@@ -12,6 +12,10 @@ import { sweptPath } from './swept';
 
 /** How far a carton flow bed falls from the back to the pick face, drawn in steps. A planning value. */
 const CARTON_FALL_MM = 90;
+/** How far a sorter's chute falls from the sorter's bed, drawn in steps. A drawing value, not a design. */
+const CHUTE_FALL_MM = 450;
+/** A pick-to-light module, as Banner's PTL110 (110 by 35 by 33 mm), mounted on the front of each level. */
+const PICK_LIGHT_MM: [number, number, number] = [110, 35, 33];
 
 export type Material =
   | 'floor' | 'wall' | 'column' | 'rack_upright' | 'rack_beam' | 'rack_deck' | 'pallet' | 'load'
@@ -245,6 +249,16 @@ function conveyorSolids(c: Extract<Element, { type: 'conveyor' }>, out: Solid[])
     }
     run += L;
   }
+  // A sorter's chutes and spurs: falling away from the bed in three steps, about CHUTE_FALL_MM in all.
+  for (const d of sorterDestinations(c)) {
+    const len = c.sorter!.chuteLengthMm, w = c.sorter!.chuteWidthMm;
+    const top = z0 + ((z1 - z0) * Math.min(d.alongMm, total)) / total - 60;
+    for (let k = 0; k < 3; k++) {
+      const centre = add(d.base, scale(d.out, ((k + 0.5) * len) / 3));
+      const z = Math.max(top - ((k + 1) * CHUTE_FALL_MM) / 3, 0);
+      out.push(box(c.id, 'conveyor', centre, z, [w, len / 3, 40], deg(Math.atan2(d.out[1], d.out[0])) - 90));
+    }
+  }
 }
 
 function rackSolids(run: Extract<Element, { type: 'racking_run' }>, out: Solid[], o: SceneOptions) {
@@ -321,6 +335,17 @@ function rackSolids(run: Extract<Element, { type: 'racking_run' }>, out: Solid[]
         const y = row.face === 'front' ? row.y0 + 700 : row.y1 - 700;
         out.push(box(run.id, 'equipment', toW(UPRIGHT_MM / 2 + w / per / 2, y), lvl.heightMm - BEAM_MM - 60, [Math.min(1000, w / per - 200), 1200, 180], run.rotationDeg));
       }
+    }
+  }
+  // Pick-to-light modules: one on the front of each lit level, in the middle of each position.
+  if (run.pickToLight) {
+    const lit = new Set(run.pickToLight.levels ?? run.levels.map((_, i) => i + 1));
+    for (const c of rackCells(run)) {
+      if (!lit.has(c.level)) continue;
+      const face = c.face === 'front' ? -1 : 1;
+      const at = add(c.center, rotate([0, face * (c.size[1] / 2 + PICK_LIGHT_MM[1] / 2)], run.rotationDeg));
+      const z = Math.max(c.z - (decks ? deck : BEAM_MM) / 2 - PICK_LIGHT_MM[2] / 2, 0);
+      out.push(box(run.id, 'equipment', at, z, PICK_LIGHT_MM, run.rotationDeg));
     }
   }
   if (o.loads === false) return;

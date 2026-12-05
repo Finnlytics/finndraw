@@ -3,7 +3,7 @@ import { BASE_BIN_RULES, rackingPreset, zoneSettings } from './defaults';
 import { doorPlace, findElement, ofType, runBase, zoneAt } from './geometry';
 import { type Face, faceProbe, rackCells, throughLanes } from './racking';
 import type {
-  BinRules, BinType, DockShelter, Door, Layout, Leveller, Point, RackingRun, TemperatureRange, TemperatureZone, VehicleRestraint, WmsZoneType,
+  BinRules, BinType, DockShelter, Door, Layout, Leveller, PickToLight, Point, RackingRun, TemperatureRange, TemperatureZone, VehicleRestraint, WmsZoneType,
 } from './types';
 import { add, area, centroid, deg, pointInPolygon, scale, tidy, tidyPoint } from './vec2';
 import { outlines } from './geometry';
@@ -88,6 +88,8 @@ export interface WmsBin {
   size: [number, number, number];
   rotationDeg: number;
   source: { elementId: string; elementType: string; face?: Face; bay?: number; level?: number; position?: number };
+  /** A pick-to-light or put-to-light module at the bin. Added within wms-export v1, so a reader may not know it. */
+  light?: PickToLight['lightType'];
 }
 
 export interface WmsDock {
@@ -171,6 +173,7 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
   }
   const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
   const base = runBase(layout, run);
+  const lit = run.pickToLight && new Set(run.pickToLight.levels ?? run.levels.map((_, i) => i + 1));
   const out: WmsBin[] = [];
   for (const c of rackCells(run)) {
     const zone = runZone ?? zoneAt(layout, c.center);
@@ -217,6 +220,7 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
       size: [tidy(c.size[0]), tidy(c.size[1]), tidy(c.size[2])],
       rotationDeg: run.rotationDeg,
       source: { elementId: run.id, elementType: run.type, face: c.face, bay: c.bay, level: c.level, position: c.position },
+      ...(lit?.has(c.level) && { light: run.pickToLight!.lightType }),
     });
   }
   return out;

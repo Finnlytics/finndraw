@@ -1,0 +1,64 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "conveyor.sorter-sliding-shoe.global",
+  "family": "conveyor",
+  "name": "Sliding shoe sorter",
+  "description": "A straight sorter for cartons and totes: shoes slide across the slats and push each item off at an angle onto a take-away spur. 864 mm (34 in) wide, a dozen spurs on the right at 2 m centres. Makers quote up to about 18,000 cartons an hour. The spurs' centres, length and width are planning values; take them from the maker's layout.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "conveyor",
+  "defaults": {
+    "conveyorType": "belt",
+    "widthMm": 864,
+    "heightMm": 800,
+    "sorter": {
+      "sorterType": "sliding_shoe",
+      "destinations": 12,
+      "destinationSide": "right",
+      "destinationSpacingMm": 2000,
+      "chuteLengthMm": 3000,
+      "chuteWidthMm": 760,
+      "ratePerHour": 18000
+    }
+  },
+  "clearances": [
+    {
+      "name": "width",
+      "valueMm": 864,
+      "source": "34 in, one of the standard widths makers list (22, 28 and 34 in for Honeywell Intelligrated's UniSort XV and IntelliSort HS, 21 and 33 in for Bastian's shoe sorter), read in search summaries of their catalogues",
+      "confirmed": false
+    },
+    {
+      "name": "spur centres",
+      "valueMm": 2000,
+      "source": "Planning value; no maker's figure found",
+      "confirmed": false,
+      "note": "Check against the sorter maker's layout"
+    },
+    {
+      "name": "spur length",
+      "valueMm": 3000,
+      "source": "Planning value",
+      "confirmed": false
+    },
+    {
+      "name": "spur width",
+      "valueMm": 760,
+      "source": "Planning value: a 30 in take-away conveyor",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Bastian Solutions, Conveyor Shoe Sorter spec sheet: 21 and 33 in widths, up to 600 ft/min and 18,000 cartons an hour (search summary; the sheet itself didn't load)",
+      "url": "https://www.bastiansolutions.com/assets/1/6/Bastian_Solutions_Conveyor_Shoe_Sorter_Spec_Sheet.pdf",
+      "confirmed": false
+    },
+    {
+      "title": "Honeywell Intelligrated IntelliSort HS 2.0 catalogue: 22, 28, 34 and 38 in widths, over 350 cartons a minute (search summary)",
+      "url": "https://pdf.directindustry.com/pdf/carat-usa/intellisort-hs-20/58734-1123742.html",
+      "confirmed": false
+    }
+  ]
+}

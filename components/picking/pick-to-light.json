@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "picking.pick-to-light.global",
+  "family": "picking",
+  "name": "Pick-to-light",
+  "description": "A light, a button and a small display on the front of each position: the light shows where to pick, the display how many, and the button confirms it. One module a position on every level. Use it on shelving and carton flow pick faces; FinnWMS gets the bins marked as lit.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "lightType": "pick_to_light",
+    "display": "alphanumeric"
+  },
+  "clearances": [
+    {
+      "name": "module length",
+      "valueMm": 110,
+      "source": "Banner PTL110S: 110.0 by 35.0 by 33.1 mm (search summary of the part listing)",
+      "confirmed": false,
+      "note": "One module for each position, on the front of the level"
+    },
+    {
+      "name": "module depth",
+      "valueMm": 35,
+      "source": "As the module length",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Banner Engineering, PTL110 series pick-to-light: optical or touch sensing, an optional 3-digit alphanumeric display, M12 connectors (product page read)",
+      "url": "https://www.bannerengineering.com/us/en/products/lighting-and-indicators/pick-to-light/ptl110-series.html",
+      "confirmed": true
+    },
+    {
+      "title": "Banner Engineering, PTL110S part listing: 110.0 by 35.0 by 33.1 mm, IP54, 10 to 30 V DC (search summary)",
+      "url": "https://www.bannerengineering.com/in/en/products/part.805488.html",
+      "confirmed": false
+    }
+  ]
+}

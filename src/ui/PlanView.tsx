@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ImagePlus, Snowflake, SquarePen, Warehouse } from 'lucide-react';
 import { heatGrid, heatPoints, heatScale } from '@/model/results';
-import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, sorterDestinations, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
 import { cadCorners } from '@/model/cad';
 import { sweptLegs, sweptPath } from '@/model/swept';
@@ -115,6 +115,8 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
           {lanes.length > 0 && <path d={pathOf(lanes, false)} className="fill-none stroke-rack-upright/35" strokeWidth={0.5} {...NS} />}
           {rails.length > 0 && <path d={pathOf(rails, false)} className="fill-none stroke-rack-beam/60" strokeWidth={0.75} strokeDasharray="6 4" {...NS} />}
           <path d={pathOf(fronts, false)} className="fill-none stroke-rack-beam" strokeWidth={2} {...NS} />
+          {/* Pick-to-light: a dotted line along the lit faces. */}
+          {el.pickToLight && <path d={pathOf(fronts, false)} className="fill-none stroke-equipment" strokeWidth={3} strokeDasharray="1 5" strokeLinecap="round" {...NS} />}
         </g>
       );
     }
@@ -213,10 +215,12 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
         );
       }
       const d = `M${el.points.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
+      const chutes = sorterDestinations(el).map((x) => x.polygon);
       return (
         <g className={g}>
+          {chutes.length > 0 && <path d={pathOf(chutes)} className={cn('fill-conveyor/15', edge ?? 'stroke-conveyor/60')} strokeWidth={1} {...NS} />}
           <path d={pathOf(stripQuads(el.points, el.widthMm))} className={cn('fill-conveyor/30', edge ?? 'stroke-conveyor')} strokeWidth={w} {...NS} />
-          <path d={d} className="fill-none stroke-conveyor/70" strokeWidth={1} strokeDasharray={el.conveyorType === 'roller' ? '2 3' : undefined} {...NS} />
+          <path d={d} className="fill-none stroke-conveyor/70" strokeWidth={1} strokeDasharray={el.conveyorType === 'roller' ? '2 3' : el.sorter ? '10 3 2 3' : undefined} {...NS} />
         </g>
       );
     }

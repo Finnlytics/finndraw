@@ -2,7 +2,7 @@
  * Operations on a layout, shared by the editor and the MCP server. Each one changes the layout in
  * place and returns what it made. None of them knows about React or three.js.
  */
-import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from './components';
+import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, pickLightFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from './components';
 import { rackingPreset } from './defaults';
 import { clampDoorOffset, doorEdge, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
@@ -154,7 +154,8 @@ export function buildElement(layout: Layout, input: ElementInput, library: Compo
     if (vc) fromComp.vehicle = vehicleFrom(vc);
   }
   // A door can name its shelter and restraint by component, from the library or the caller.
-  for (const [key, field, from] of [['shelterComponentId', 'dockShelter', shelterFrom], ['restraintComponentId', 'restraint', restraintFrom]] as const) {
+  // So can a racking run its pick-to-light modules.
+  for (const [key, field, from] of [['shelterComponentId', 'dockShelter', shelterFrom], ['restraintComponentId', 'restraint', restraintFrom], ['pickToLightComponentId', 'pickToLight', pickLightFrom]] as const) {
     const cid = (input[key] ?? fromComp[key]) as string | undefined;
     if (typeof cid === 'string') {
       const c = findComponent(library, cid);
@@ -169,7 +170,7 @@ export function buildElement(layout: Layout, input: ElementInput, library: Compo
     delete fromComp.levellerComponentId;
   }
   const typed = { ...input, ...fromComp, ...stripUndefined(input) } as ElementInput;
-  const { truckComponentId: _t, vehicleComponentId: _v, shelterComponentId: _s, restraintComponentId: _r, ...given } = stripUndefined(input);
+  const { truckComponentId: _t, vehicleComponentId: _v, shelterComponentId: _s, restraintComponentId: _r, pickToLightComponentId: _p, ...given } = stripUndefined(input);
   const el = {
     ...typeDefaults(input.type, typed),
     ...fromComp,

@@ -3,7 +3,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
-  CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_TYPES, rackingPreset,
+  CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_TYPES, SORTER_TYPES, rackingPreset,
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
@@ -66,7 +66,10 @@ Storage
   deep lanes (one pallet bin per lane and level, palletsDeep pallets); drive_through lanes are loaded from an aisle
   behind and picked from the front, so give it an aisle at each end; mobile is selective racking on bases (the first
   level at about 150 mm, on the base), its runs drawn close together with one working aisle, so give each run an
-  aisleCode. Use the racking components (list_components family racking) for sensible figures. A reader that
+  aisleCode. Use the racking components (list_components family racking) for sensible figures. pickToLight
+  ({ lightType pick_to_light or put_to_light, display none, digits or alphanumeric, levels }) puts a module on the
+  front of each position on those levels (all when levels is left out); the FinnWMS export marks those bins with
+  light. add_racking_run takes it as pickToLightComponentId. A reader that
   doesn't know a racking type draws it as the nearest it does (FinnWMS since open_tms #217).
 - aisle: a centreline from start to end with widthMm and a code. Bin addresses use the code of the aisle in front of
   each row (linked with aisleId and backAisleId, or found just in front of the row). truck (a truck profile, or
@@ -78,7 +81,11 @@ Equipment and areas
   deckThicknessMm, loadKgPerM2 (the deck's rated load), columnSpacingMm, stairs [{ side front|back|left|right,
   offsetMm along that side, widthMm }].
 - conveyor: roller or belt along points (two or more) with widthMm, heightMm and endHeightMm for an incline, or a
-  spiral at points[0] with diameterMm, rising from heightMm to endHeightMm.
+  spiral at points[0] with diameterMm, rising from heightMm to endHeightMm. sorter makes it a sorter: { sorterType
+  sliding_shoe, cross_belt, tilt_tray or pop_up_wheel, destinations (chutes or spurs, both sides together),
+  destinationSide left, right or both (looking the way goods travel), destinationSpacingMm (centres on one side),
+  chuteLengthMm, chuteWidthMm, firstDestinationMm, ratePerHour }. Draw a loop sorter with its last point on its
+  first. Destinations that don't fit along the line are left out. FinnWMS doesn't get them as bins yet.
 - equipment: position is its centre, widthMm by depthMm by heightMm, shape box or cylinder, equipmentType
   packing_bench (becomes a pack_station bin, with code), charger, sprinkler_tank, plant, workstation, bollard,
   barrier or other. Bollards and barriers are obstacles in the yard checks like any equipment.
@@ -133,8 +140,8 @@ Checks
   confirmed. describe_checks says what each check looks at. Nothing here says a layout complies with a standard:
   report what was checked and what was flagged.
 - list_components has library parts with sensible defaults (racking, doors, levellers, dock shelters and seals,
-  vehicle restraints, pallets, trucks, vehicles, yard, walls, mezzanines, conveyors, cold room parts, equipment
-  and areas): pass componentId when adding.
+  vehicle restraints, pick-to-light, pallets, trucks, vehicles, yard, walls, mezzanines, conveyors and sorters,
+  cold room parts, equipment and areas): pass componentId when adding.
 
 FinnWMS
 - FinnWMS sets a facility up from export_wms's file (the FinnWMS export) and, optionally, the layout without
@@ -341,6 +348,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       bayNumbering: z.object({ start: z.number().int(), step: z.number().int().positive() }).optional().describe('e.g. {start:1, step:2} for odd numbers'),
       backBayNumbering: z.object({ start: z.number().int(), step: z.number().int().positive() }).optional(),
       loadWeightKg: z.number().positive().optional(),
+      pickToLightComponentId: z.string().optional().describe('Pick-to-light or put-to-light modules on the front: picking.pick-to-light.global or picking.put-to-light.global'),
       name: z.string().optional(),
     },
   }, wrap(({ path, lengthMm, levelHeightsMm, ...rest }) => {
@@ -562,7 +570,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }, wrap(({ path, ...rest }) => add(path, { type: 'mezzanine', ...rest })));
 
   server.registerTool('add_conveyor', {
-    description: 'Add a conveyor: roller or belt along points, rising from heightMm to endHeightMm for an incline, or a spiral standing at points[0] with diameterMm.',
+    description: 'Add a conveyor: roller or belt along points, rising from heightMm to endHeightMm for an incline, or a spiral standing at points[0] with diameterMm. A sorter is a conveyor with sorter set: use componentId conveyor.sorter-sliding-shoe.global, conveyor.sorter-cross-belt.global or conveyor.sorter-tilt-tray.global, or give sorter yourself.',
     inputSchema: {
       path: pathArg,
       conveyorType: z.enum(['roller', 'belt', 'spiral']).optional(),
@@ -572,6 +580,11 @@ export function createServer(o: ServerOptions = {}): McpServer {
       endHeightMm: z.number().min(0).optional(),
       diameterMm: z.number().positive().optional(),
       direction: z.enum(['forward', 'reverse']).optional(),
+      sorter: z.object({
+        sorterType: z.enum(SORTER_TYPES), destinations: z.number().int().min(0), destinationSide: z.enum(['left', 'right', 'both']),
+        destinationSpacingMm: z.number().positive(), chuteLengthMm: z.number().positive(), chuteWidthMm: z.number().positive(),
+        firstDestinationMm: z.number().min(0).optional(), ratePerHour: z.number().min(0).optional(),
+      }).optional().describe('Sort destinations (chutes or spurs) along the line, on the side or sides given looking the way goods travel'),
       componentId: z.string().optional(),
       name: z.string().optional(),
     },
@@ -828,7 +841,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('list_components', {
-    description: 'List library components with their defaults: racking (selective, drive-in and drive-through, push-back on carts and rollers, pallet flow, carton flow, shuttle, mobile, cantilever, shelving, VNA), doors, levellers, dock shelters and seals, vehicle restraints, pallets, trucks, vehicles, yard, structure and walls, mezzanines, conveyors, cold room panels and doors, equipment (benches, chargers, tanks, bollards, barriers) and areas. Pass a componentId when adding elements.',
+    description: 'List library components with their defaults: racking (selective, drive-in and drive-through, push-back on carts and rollers, pallet flow, carton flow, shuttle, mobile, cantilever, shelving, VNA), doors, levellers, dock shelters and seals, vehicle restraints, pallets, trucks, vehicles, yard, structure and walls, mezzanines, conveyors and sorters (sliding shoe, cross-belt, tilt-tray), pick-to-light and put-to-light modules (family picking), cold room panels and doors, equipment (benches, chargers, tanks, bollards, barriers) and areas. Pass a componentId when adding elements.',
     inputSchema: {
       family: z.enum(COMPONENT_FAMILIES).optional(),
       region: z.string().optional().describe('global, na, eu, uk...'),

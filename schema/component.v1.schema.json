@@ -37,7 +37,8 @@
         "area",
         "vehicle",
         "shelter",
-        "restraint"
+        "restraint",
+        "picking"
       ]
     },
     "name": {

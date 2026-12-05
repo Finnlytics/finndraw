@@ -1,0 +1,56 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "conveyor.sorter-tilt-tray.global",
+  "family": "conveyor",
+  "name": "Tilt-tray sorter",
+  "description": "A loop sorter whose trays tilt to slide the item into a chute. Draw it as a loop, its last point on its first. Makers quote items up to about 1000 mm wide at up to 3 m/s. Forty chutes, twenty each side at 1.2 m centres; the sorter's width and the chutes are planning values.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "conveyor",
+  "defaults": {
+    "conveyorType": "belt",
+    "widthMm": 1000,
+    "heightMm": 900,
+    "sorter": {
+      "sorterType": "tilt_tray",
+      "destinations": 40,
+      "destinationSide": "both",
+      "destinationSpacingMm": 1200,
+      "chuteLengthMm": 2500,
+      "chuteWidthMm": 900
+    }
+  },
+  "clearances": [
+    {
+      "name": "largest item across a tray",
+      "valueMm": 1000,
+      "source": "BEUMER Group, BG Sorter ET datasheet: maximum item width 1000 mm, length 1920 mm, up to 3 m/s (search summary)",
+      "confirmed": false
+    },
+    {
+      "name": "chute centres",
+      "valueMm": 1200,
+      "source": "Planning value; no maker's figure found",
+      "confirmed": false
+    },
+    {
+      "name": "chute length",
+      "valueMm": 2500,
+      "source": "Planning value",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "BEUMER Group, BG Sorter ET datasheet (search summary)",
+      "url": "https://www.beumergroup.com/app/uploads/2024/05/BG_Sorter_ET.pdf",
+      "confirmed": false
+    },
+    {
+      "title": "Tilt tray sorter, Wikipedia: a continuous loop of trays that tilt at a chute",
+      "url": "https://en.wikipedia.org/wiki/Tilt_tray_sorter",
+      "confirmed": true
+    }
+  ]
+}

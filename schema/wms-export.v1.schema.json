@@ -114,7 +114,8 @@
             "level": { "type": "integer" },
             "position": { "type": "integer" }
           }
-        }
+        },
+        "light": { "type": "string", "description": "pick_to_light or put_to_light when the bin has a module. Added within version 1: optional, and a reader may ignore it. Open ended" }
       }
     },
     "leveller": {

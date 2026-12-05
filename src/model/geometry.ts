@@ -124,7 +124,10 @@ export function outlines(layout: Layout, el: Element): Point[][] {
       return legs.flatMap((l, i) => stripQuads(i === 0 ? l.points : [legs[i - 1].points[legs[i - 1].points.length - 1], ...l.points], 1000));
     }
     case 'mezzanine': return [rectCorners(el.position, el.rotationDeg, 0, 0, el.widthMm, el.depthMm), ...mezzanineStairs(el).map((st) => st.footprint)];
-    case 'conveyor': return el.conveyorType === 'spiral' ? [circlePoly(el.points[0], (el.diameterMm ?? 2000) / 2)] : stripQuads(el.points, el.widthMm);
+    case 'conveyor':
+      return el.conveyorType === 'spiral'
+        ? [circlePoly(el.points[0], (el.diameterMm ?? 2000) / 2)]
+        : [...stripQuads(el.points, el.widthMm), ...sorterDestinations(el).map((d) => d.polygon)];
     case 'equipment': return [rectCorners(el.position, el.rotationDeg, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
     case 'area': return [el.polygon];
     case 'underlay': return [underlayCorners(el)];
@@ -341,4 +344,58 @@ export function mezzanineStairs(m: Extract<Element, { type: 'mezzanine' }>): { s
     const footLocal: Point = st.side === 'front' ? [o + w / 2, -run] : st.side === 'back' ? [o + w / 2, m.depthMm + run] : st.side === 'left' ? [-run, o + w / 2] : [m.widthMm + run, o + w / 2];
     return { side: st.side, footprint, foot: add(m.position, r(footLocal)), up: r(upLocal), steps, widthMm: w, along: r(alongLocal) };
   });
+}
+
+/** A sort destination of a sorter: a chute or spur standing out from the conveyor's edge. */
+export interface SortDestination {
+  /** From 1, in order along the line (left before right at the same place). */
+  index: number;
+  side: 'left' | 'right';
+  /** Along the line from its first point, to the destination's centre. */
+  alongMm: number;
+  /** Where it meets the sorter's edge, and the way it points out from it. */
+  base: Point;
+  out: Point;
+  /** The way goods travel along the sorter there. */
+  along: Point;
+  polygon: Point[];
+}
+
+/** How many sort destinations a sorter asks for. */
+export function sortDestinationsWanted(c: Extract<Element, { type: 'conveyor' }>): number {
+  return Math.max(0, Math.floor(c.sorter?.destinations ?? 0));
+}
+
+/**
+ * The sort destinations along a sorter conveyor: `destinations` of them, set out at the spacing from the first one,
+ * on the side or sides given (looking the way goods travel). Any that would fall past the end of the line are left
+ * out, so the count drawn can be fewer than asked for.
+ */
+export function sorterDestinations(c: Extract<Element, { type: 'conveyor' }>): SortDestination[] {
+  const s = c.sorter;
+  if (!s || c.conveyorType === 'spiral' || c.points.length < 2) return [];
+  const pts = c.direction === 'reverse' ? [...c.points].reverse() : c.points;
+  const lengths = pts.slice(1).map((p, i) => dist(pts[i], p));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const spacing = Math.max(s.destinationSpacingMm, 1);
+  const sides: ('left' | 'right')[] = s.destinationSide === 'both' ? ['left', 'right'] : [s.destinationSide];
+  const out: SortDestination[] = [];
+  const wanted = sortDestinationsWanted(c);
+  for (let k = 0; out.length < wanted; k++) {
+    const at = (s.firstDestinationMm ?? spacing) + k * spacing;
+    if (at > total - s.chuteWidthMm / 2 + 1) break;
+    // The segment the destination's centre falls on.
+    let i = 0, from = 0;
+    while (i < lengths.length - 1 && from + lengths[i] < at) from += lengths[i++];
+    const dir = norm(sub(pts[i + 1], pts[i]));
+    const mid = add(pts[i], scale(dir, at - from));
+    for (const side of sides) {
+      if (out.length >= wanted) break;
+      const n: Point = side === 'left' ? perp(dir) : scale(perp(dir), -1);
+      const base = add(mid, scale(n, c.widthMm / 2));
+      const half = scale(dir, s.chuteWidthMm / 2), reach = scale(n, s.chuteLengthMm);
+      out.push({ index: out.length + 1, side, alongMm: at, base, out: n, along: dir, polygon: [sub(base, half), add(base, half), add(add(base, half), reach), add(sub(base, half), reach)] });
+    }
+  }
+  return out;
 }

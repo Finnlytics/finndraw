@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import schema from '../../schema/wms-export.v1.schema.json';
 import {
-  type Door, type Layout, type Point, RACKING_TYPES, type RackingRun, addElement, createLayout, deckThickness, deriveWms,
-  rackingPreset, rackingShape, sceneSolids, SHELF_DECK_MM, validateSchema, validateWmsExport,
+  type Conveyor, type Door, type Layout, type Point, RACKING_TYPES, type RackingRun, addElement, createLayout, deckThickness, deriveWms,
+  rackingPreset, rackingShape, sceneSolids, SHELF_DECK_MM, sorterDestinations, validateSchema, validateWmsExport,
 } from './index';
 
 const lib = loadLibrary('components');
@@ -126,5 +126,66 @@ describe('dock shelters and restraints in the FinnWMS export', () => {
     expect(validateWmsExport(exp)).toEqual([]);
     strict(exp);
     expect(strict.errors ?? []).toEqual([]);
+  });
+});
+
+describe('sortation', () => {
+  const sorterSite = (componentId: string, points: Point[]) => {
+    const l = createLayout({ name: 'Sortation' });
+    addElement(l, { type: 'building', id: 'b', outline: rect(0, 0, 80000, 50000), heightMm: 12000 });
+    const c = addElement(l, { type: 'conveyor', id: 'c', componentId, points }, lib) as Conveyor;
+    return { l, c };
+  };
+
+  it('sets a sliding shoe sorter\'s spurs out on its right at their centres, and drops any that don\'t fit', () => {
+    const { l, c } = sorterSite('conveyor.sorter-sliding-shoe.global', [[5000, 20000], [35000, 20000]]);
+    expect(c.sorter).toMatchObject({ sorterType: 'sliding_shoe', destinations: 12, destinationSide: 'right' });
+    expect(validateSchema(l)).toEqual([]);
+    const d = sorterDestinations(c);
+    expect(d).toHaveLength(12);
+    // Travelling east, right is south: each spur starts at the sorter's south edge and reaches 3 m out.
+    expect(d[0]).toMatchObject({ index: 1, side: 'right', alongMm: 2000 });
+    expect(d[0].base[1]).toBeCloseTo(20000 - 864 / 2);
+    expect(Math.min(...d[0].polygon.map((p) => p[1]))).toBeCloseTo(20000 - 864 / 2 - 3000);
+    expect(d[1].alongMm - d[0].alongMm).toBe(2000);
+    // Reversed, goods travel west, so the spurs go to the north.
+    c.direction = 'reverse';
+    expect(sorterDestinations(c)[0].base[1]).toBeGreaterThan(20000);
+    // A shorter line takes fewer.
+    c.direction = undefined;
+    c.points = [[5000, 20000], [15000, 20000]];
+    expect(sorterDestinations(c)).toHaveLength(4);
+  });
+
+  it('puts a loop sorter\'s chutes on both sides, draws them falling away in 3D and outlines them with the conveyor', () => {
+    const { l, c } = sorterSite('conveyor.sorter-cross-belt.global', [[10000, 10000], [40000, 10000], [40000, 30000], [10000, 30000], [10000, 10000]]);
+    const d = sorterDestinations(c);
+    expect(d).toHaveLength(40);
+    expect(d.filter((x) => x.side === 'left')).toHaveLength(20);
+    const chutes = sceneSolids(l).filter((s) => s.elementId === 'c' && s.kind === 'box' && s.size[2] === 40);
+    expect(chutes).toHaveLength(40 * 3);
+    const zs = chutes.slice(0, 3).map((s) => (s.kind === 'box' ? s.center[2] : 0));
+    expect(zs[0]).toBeGreaterThan(zs[2]);
+    // The FinnWMS export has no bins from a sorter yet, and stays valid.
+    expect(deriveWms(l).bins.some((b) => b.source.elementId === 'c')).toBe(false);
+    expect(validateWmsExport(JSON.parse(JSON.stringify(deriveWms(l))))).toEqual([]);
+  });
+});
+
+describe('pick-to-light', () => {
+  it('puts a module on the front of each position on the lit levels and marks those bins for FinnWMS', () => {
+    const { l, run } = withRun('racking.carton-flow.global', { pickToLightComponentId: 'picking.pick-to-light.global' });
+    expect(run.pickToLight).toMatchObject({ lightType: 'pick_to_light', display: 'alphanumeric', componentId: 'picking.pick-to-light.global' });
+    expect(validateSchema(l)).toEqual([]);
+    expect(solidsOf(l, 'equipment')).toHaveLength(4 * 4 * 6);
+    let bins = deriveWms(l).bins.filter((b) => b.source.elementId === 'r');
+    expect(bins.every((b) => b.light === 'pick_to_light')).toBe(true);
+    run.pickToLight = { ...run.pickToLight!, levels: [2, 3] };
+    bins = deriveWms(l).bins.filter((b) => b.source.elementId === 'r');
+    expect(bins.filter((b) => b.light).map((b) => b.level).every((x) => x === 2 || x === 3)).toBe(true);
+    expect(bins.filter((b) => b.light)).toHaveLength(4 * 2 * 6);
+    expect(solidsOf(l, 'equipment')).toHaveLength(4 * 2 * 6);
+    const exp = JSON.parse(JSON.stringify(deriveWms(l)));
+    expect(validateWmsExport(exp)).toEqual([]);
   });
 });

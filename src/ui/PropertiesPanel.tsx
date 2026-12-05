@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, ImagePlus, Plus, RefreshCw, RotateCw, Ruler, Thermometer, Trash, Undo2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { findComponent, palletFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from '@/model/components';
+import { findComponent, palletFrom, pickLightFrom, restraintFrom, shelterFrom, truckFrom, vehicleFrom } from '@/model/components';
 import { pathLength, steeringLockDeg, sweptLegs, sweptPath } from '@/model/swept';
 import { bayArrival, designVehicle, dockArrival, driverSeat, endsReversing, reverseSide, sweptHits } from '@/model/yard';
 import { startReverse } from '@/editor/tools';
@@ -10,11 +10,11 @@ import { aisleLoad, runLoadKg } from '@/model/checks';
 import { addLoggerPosition, loggerPositions, removeLoggerPosition, setPositionHeights, setPositionPurpose, studyCeiling } from '@/model/mapping';
 import { type CheckRef, aisleNeeded, whoLoggerHeights } from '@/model/standards';
 import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/model/defaults';
-import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType } from '@/model/geometry';
+import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType, sorterDestinations } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
   AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay, type CadUnderlay, type SweptPath,
-  TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
+  SORTER_TYPES, type Sorter, TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
 } from '@/model/types';
 import { editLength, formatArea, parseLength } from '@/model/units';
 import { area, centroid, dist } from '@/model/vec2';
@@ -446,6 +446,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           {el.conveyorType === 'spiral' && <LengthField label="Diameter" value={el.diameterMm} onChange={(v) => v > 0 && set({ diameterMm: v })} />}
           <SelectField label="Direction" value={el.direction ?? 'forward'} options={[{ value: 'forward', label: 'Along the points' }, { value: 'reverse', label: 'Back along them' }]} onChange={(v) => set({ direction: v })} />
           {el.conveyorType !== 'spiral' && <Stat label="Length" value={ed.fmt(el.points.slice(1).reduce((acc, p, i) => acc + dist(el.points[i], p), 0))} />}
+          {el.conveyorType !== 'spiral' && <SorterFields el={el} set={set} />}
         </>
       );
     case 'equipment':
@@ -518,7 +519,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           </Row>
           <p className="text-[11px] text-muted-foreground">Clear heights: {clear.map((c) => ed.fmt(c)).join(', ')}</p>
           <NumberField label="Per level" value={el.positionsPerLevel} integer min={1} onChange={(v) => v && set({ positionsPerLevel: v })} hint="Pallets or locations side by side in a bay on each level" />
-          <NumberField label="Pallets deep" value={el.palletsDeep} integer min={1} onChange={(v) => set({ palletsDeep: v })} />
+          <NumberField label={el.rackingType === 'carton_flow' ? 'Cartons deep' : 'Pallets deep'} value={el.palletsDeep} integer min={1} onChange={(v) => set({ palletsDeep: v })} />
           <SelectField
             label="Pallet"
             value={el.pallet?.id ?? '_none'}
@@ -530,6 +531,28 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           )}
           <LengthField label="Load height" value={el.loadHeightMm} onChange={(v) => set({ loadHeightMm: v })} />
           <NumberField label="Load weight, kg" value={el.loadWeightKg} min={0} onChange={(v) => set({ loadWeightKg: v })} hint="Per pallet. A parameter of the load, not the pallet type" />
+          <SelectField
+            label="Pick-to-light"
+            value={el.pickToLight?.componentId ?? (el.pickToLight ? '_own' : '_none')}
+            options={[
+              { value: '_none', label: 'None' },
+              ...ed.library.filter((c) => c.family === 'picking').map((c) => ({ value: c.id, label: c.name })),
+              ...(el.pickToLight && !el.pickToLight.componentId ? [{ value: '_own', label: cap(el.pickToLight.lightType.replace(/_/g, ' ')) }] : []),
+            ]}
+            onChange={(v) => {
+              if (v === '_none') set({ pickToLight: undefined });
+              else { const c = findComponent(ed.library, v); if (c) set({ pickToLight: { ...pickLightFrom(c), levels: el.pickToLight?.levels } }); }
+            }}
+          />
+          {el.pickToLight && (
+            <Row label="Lit levels" hint="Levels with lights, from 1, separated by commas; empty for every level">
+              <LevelsInput label="Lit levels" text={(el.pickToLight.levels ?? []).join(', ')} onCommit={(t) => {
+                const ls = t.split(/[,;\s]+/).filter(Boolean).map(Number);
+                if (ls.some((n) => !Number.isInteger(n) || n < 1 || n > el.levels.length)) return false;
+                set({ pickToLight: { ...el.pickToLight!, levels: ls.length ? [...new Set(ls)].sort((a, b) => a - b) : undefined } });
+              }} />
+            </Row>
+          )}
           <SelectField
             label="Front aisle"
             value={el.aisleId ?? '_auto'}
@@ -668,10 +691,10 @@ function NumberInline({ value, onChange, label }: { value: number; onChange: (v:
   );
 }
 
-function LevelsInput({ text, onCommit }: { text: string; onCommit: (t: string) => boolean | void }) {
+function LevelsInput({ text, onCommit, label = 'Level heights' }: { text: string; onCommit: (t: string) => boolean | void; label?: string }) {
   return (
     <input
-      aria-label="Level heights"
+      aria-label={label}
       defaultValue={text}
       key={text}
       className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -920,6 +943,35 @@ function SweptBody({ el, set }: { el: SweptPath; set: Setter }) {
       <p className="text-[11px] text-muted-foreground">
         The middle of the steering axle follows the path, driving forwards; the rest of the vehicle follows it at low speed. Reversing, the back of the vehicle follows the dash-dot line and the trailer follows it; the tractor's line reversing is an approximation. Dashed outlines show where it stopped to change direction. The shaded area is where its body goes. Check important manoeuvres with swept path software.
       </p>
+    </>
+  );
+}
+
+/** A conveyor's sorter: its type and its sort destinations (chutes or spurs), or a button to make it one. */
+function SorterFields({ el, set }: { el: Extract<Element, { type: 'conveyor' }>; set: Setter }) {
+  const s = el.sorter;
+  if (!s) {
+    return (
+      <Button size="sm" variant="outline" onClick={() => set({ sorter: { sorterType: 'sliding_shoe', destinations: 8, destinationSide: 'right', destinationSpacingMm: 2000, chuteLengthMm: 3000, chuteWidthMm: 760 } })}>
+        <Plus />Make it a sorter
+      </Button>
+    );
+  }
+  const put = (patch: Partial<Sorter>) => set({ sorter: { ...s, ...patch, componentId: undefined } });
+  const drawn = sorterDestinations(el).length;
+  return (
+    <>
+      <SelectField label="Sorter" value={s.sorterType} options={opts(SORTER_TYPES, (v) => cap(v.replace(/_/g, ' ')))} onChange={(v) => put({ sorterType: v })} />
+      <NumberField label="Destinations" value={s.destinations} integer min={0} onChange={(v) => v !== undefined && put({ destinations: v })} hint="Chutes or spurs, both sides together" />
+      <SelectField label="On the" value={s.destinationSide} options={[{ value: 'right', label: 'Right' }, { value: 'left', label: 'Left' }, { value: 'both', label: 'Both sides' }]} onChange={(v) => put({ destinationSide: v })} />
+      <LengthField label="Centres" value={s.destinationSpacingMm} onChange={(v) => v > 0 && put({ destinationSpacingMm: v })} hint="Between destinations on the same side" />
+      <LengthField label="First at" value={s.firstDestinationMm} onChange={(v) => put({ firstDestinationMm: v || undefined })} hint="Along the line from its start; empty is one spacing in" />
+      <LengthField label="Chute length" value={s.chuteLengthMm} onChange={(v) => v > 0 && put({ chuteLengthMm: v })} />
+      <LengthField label="Chute width" value={s.chuteWidthMm} onChange={(v) => v > 0 && put({ chuteWidthMm: v })} />
+      <NumberField label="Rate an hour" value={s.ratePerHour} min={0} onChange={(v) => put({ ratePerHour: v })} hint="For reference; not checked" />
+      {drawn < s.destinations && <p className="text-xs text-warning">Only {drawn} of {s.destinations} fit along the line at these centres.</p>}
+      <Button size="sm" variant="outline" onClick={() => set({ sorter: undefined })}><X />Not a sorter</Button>
+      <p className="text-[11px] text-muted-foreground">Looking the way goods travel. The chutes' sizes are planning values; take them from the sorter maker's layout. FinnWMS doesn't get sort destinations as bins yet.</p>
     </>
   );
 }

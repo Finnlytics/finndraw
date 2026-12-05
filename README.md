@@ -337,7 +337,8 @@ The rules that matter:
   edge with `buildingId`, `edge` and `offsetMm` along it, or in a wall element with `wallId`),
   `zone`, `racking_run`, `aisle`, for the yard `gate`, `parking`, `trailer_bays`,
   `marshalling_lanes` and `road`, `mezzanine` (a deck with its height, load rating and stairs),
-  `conveyor` (roller or belt along points, or a spiral), `equipment` (packing benches, chargers,
+  `conveyor` (roller or belt along points, or a spiral; with `sorter`, a sorter and its chutes, see
+  below), `equipment` (packing benches, chargers,
   tanks: a box or cylinder by its centre), `area` (floor that isn't stock: MHE charging, ante room,
   office, plant), `mapping_study` (temperature loggers for a zone, with their readings in
   `results` once it has run), `underlay` (a picture to
@@ -395,6 +396,23 @@ The rules that matter:
 - Fields starting `x-` are extensions: kept, not read. A breaking change to the format means a new
   version, and readers keep reading the old one beside it.
 
+### Sortation and pick-to-light
+
+A conveyor with `sorter` is a sorter: `sorterType` (`sliding_shoe`, `cross_belt`, `tilt_tray`,
+`pop_up_wheel`), `destinations` (chutes or spurs, both sides together), `destinationSide` (`left`,
+`right` or `both`, looking the way goods travel), `destinationSpacingMm` (centres on one side),
+`chuteLengthMm`, `chuteWidthMm`, and optionally `firstDestinationMm` and `ratePerHour` (for
+reference, not checked). The destinations are set out along the line from the first, and any that
+don't fit are left out (the properties say how many fit). Draw a loop sorter (cross-belt, tilt-tray)
+with its last point on its first. The plan draws the chutes beside the sorter and the 3D view draws
+them falling away from it. The chutes count as part of the conveyor in the checks.
+
+A racking run's `pickToLight` (`lightType` `pick_to_light` or `put_to_light`, `display` `none`,
+`digits` or `alphanumeric`, and `levels`, the lit levels from 1, all when left out) puts a module on
+the front of each position on those levels: a dotted line along the lit faces on the plan, a small
+box (Banner's PTL110 size, 110 by 35 by 33 mm) on each position in 3D, and `light` on those bins in
+the FinnWMS export.
+
 ### Racking types
 
 Each type draws differently in 3D and on the plan, and gives FinnWMS its own kind of bins:
@@ -451,7 +469,8 @@ with FinnWMS's tables:
   `singleLot`, `singleExpiry`, position and size. Rules come from the zone, then the run, then the
   level, then overrides for chosen bays and levels. Dock doors and marshalling lanes give bins too,
   and a zone with nothing in it (a quarantine cage) gets one floor bin. Each packing bench is a
-  `pack_station` bin.
+  `pack_station` bin. A bin with a pick-to-light or put-to-light module carries `light`
+  (`pick_to_light` or `put_to_light`), an optional field added within version 1.
 - **docks** and **yard slots** (parking and trailer bays, for FinnYMS later). A dock carries its
   door number, leveller and `shelter`, and, when the door says what they are, `dockShelter`
   (`shelterType`, `projectionMm`, `widthMm`, `componentId`) and `restraint` (`restraintType`,
@@ -531,13 +550,18 @@ Things to ask Claude, then open the file in FinnDraw:
 
 The component library is JSON in [`components/`](components/), one file per component, in a folder
 for its family: `racking`, `doors`, `levellers`, `shelters` (dock shelters and seals),
-`restraints` (vehicle restraints), `pallets`, `trucks`, `vehicles`, `yard`, `structure` (walls and
-columns), `mezzanines`, `conveyors`, `cold-room` (panels, cold room doors, ante rooms),
+`restraints` (vehicle restraints), `picking` (pick-to-light and put-to-light), `pallets`, `trucks`,
+`vehicles`, `yard`, `structure` (walls and columns), `mezzanines`, `conveyors` (with the sorters),
+`cold-room` (panels, cold room doors, ante rooms),
 `equipment` (benches, chargers, tanks, bollards, barriers) and `areas`.
 
 Racking includes selective (EU, UK and North American), drive-in and drive-through, push-back on
 carts and on rollers, pallet flow, carton flow, pallet shuttle, mobile (EU and North American),
-cantilever, longspan shelving and very narrow aisle, each on its own racking type. Where figures differ by region there's a component for each (mezzanine
+cantilever, longspan shelving and very narrow aisle, each on its own racking type. Sortation has a
+sliding shoe sorter, a cross-belt sorter and a tilt-tray sorter, and picking has pick-to-light and
+put-to-light modules; their sources are makers' published figures (BEUMER's cross-belt brochure was
+read, the rest came through search summaries, so they're unconfirmed), and the chutes' and spurs'
+sizes are planning values. Where figures differ by region there's a component for each (mezzanine
 loads and stairs, packing benches, charging areas); most new figures are unconfirmed planning
 figures and say what to check them against. Each one is a
 parametric family member with defaults for the element it makes, and says where its figures came
@@ -561,8 +585,11 @@ figures. Load tables and clearances in particular need to come from the maker or
 Not built yet, in no particular order:
 
 - glTF models for more than equipment (doors, levellers, racking frames), and more models.
-- Sortation and pick-to-light from the research backlog, and makers' figures for the planning values
-  (shelters in Europe, restraints, carton flow, shuttle and mobile racking).
+- Makers' figures for the planning values (shelters in Europe, restraints, carton flow, shuttle and
+  mobile racking, sorters' chutes and spurs), and reading the shoe sorter and pick-to-light sheets
+  themselves rather than search summaries.
+- A sorter's destinations as FinnWMS bins (staging bins for sort to order or route), once FinnWMS
+  has a use for them, and induction points.
 - Reversing with the tractor's steering worked out over time (a controller driving the model
   backwards), so the steering can be checked.
 - FinnWMS showing dock shelters and restraints (they're in the export since this round; FinnWMS

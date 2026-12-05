@@ -1,0 +1,69 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "conveyor.sorter-cross-belt.global",
+  "family": "conveyor",
+  "name": "Cross-belt sorter",
+  "description": "A loop sorter: each carriage carries a short belt running across the sorter, which turns to put the item into a chute. Draw it as a loop, its last point on its first. Takes items up to 1500 by 1000 mm and 50 kg on a carriage at up to 3 m/s. Forty chutes, twenty each side at 1.2 m centres; the sorter's width and the chutes are planning values.",
+  "regions": [
+    "global"
+  ],
+  "elementType": "conveyor",
+  "defaults": {
+    "conveyorType": "belt",
+    "widthMm": 1200,
+    "heightMm": 900,
+    "sorter": {
+      "sorterType": "cross_belt",
+      "destinations": 40,
+      "destinationSide": "both",
+      "destinationSpacingMm": 1200,
+      "chuteLengthMm": 2500,
+      "chuteWidthMm": 1000
+    }
+  },
+  "clearances": [
+    {
+      "name": "largest item across one belt",
+      "valueMm": 1000,
+      "source": "BEUMER Group, BG Sorter CB brochure: maximum item length 1500 mm and width 1000 mm on one belt, 50 kg a carriage, up to 3 m/s",
+      "confirmed": true
+    },
+    {
+      "name": "carriage pitch",
+      "valueMm": 800,
+      "source": "800 mm for double belt carriages (BEUMER BG Sorter CB, 600 mm single belt), 700 or 800 mm (Körber VarioSort), 500 or 800 mm (Okura), read in search summaries",
+      "confirmed": false,
+      "note": "Not used in the drawing; for the rate"
+    },
+    {
+      "name": "sorter width",
+      "valueMm": 1200,
+      "source": "Planning value: room for the 1000 mm belt and the frame",
+      "confirmed": false
+    },
+    {
+      "name": "chute centres",
+      "valueMm": 1200,
+      "source": "Planning value; no maker's figure found",
+      "confirmed": false
+    },
+    {
+      "name": "chute length",
+      "valueMm": 2500,
+      "source": "Planning value",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "BEUMER Group, BG Sorter CB: flexibility in cross-belt sorting (brochure, specifications read)",
+      "url": "https://www.beumergroup.com/uploads/tx_bbbrochures/BG_Sorter_CB.pdf",
+      "confirmed": true
+    },
+    {
+      "title": "Körber VarioSort Parcel datasheet: 700 and 800 mm carriage pitch (search summary)",
+      "url": "https://koerber-supplychain.com/fileadmin/koerbersupplychain/Homepage/Downloads_NEU/Parcel_Logistics/Koerber_VarioSort_Parcel_datasheet.pdf",
+      "confirmed": false
+    }
+  ]
+}

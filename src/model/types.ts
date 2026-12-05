@@ -421,6 +421,21 @@ export interface RackingRun extends Base {
   mezzanineId?: string;
   binRules?: BinRules;
   binOverrides?: BinOverride[];
+  /** Lights on the pick face (or put face), one for each position on the levels that have them. */
+  pickToLight?: PickToLight;
+}
+
+export const PICK_LIGHT_TYPES = ['pick_to_light', 'put_to_light'] as const;
+export type PickLightType = (typeof PICK_LIGHT_TYPES)[number];
+
+/** Pick-to-light or put-to-light modules along a run's front: a light, button and display for each position. */
+export interface PickToLight {
+  lightType: PickLightType;
+  /** What the module shows: just a light and button, digits (a quantity) or letters and digits. */
+  display: 'none' | 'digits' | 'alphanumeric';
+  /** The levels with lights, from 1. Leave out for every level. */
+  levels?: number[];
+  componentId?: string;
 }
 
 /** An aisle: a strip of floor along its centreline from start to end. */
@@ -633,6 +648,33 @@ export interface Conveyor extends Base {
   diameterMm?: number;
   /** Which way goods travel: along the points (forward) or back. */
   direction?: 'forward' | 'reverse';
+  /** A sorter: the conveyor sorts onto chutes or spurs along it. */
+  sorter?: Sorter;
+}
+
+export const SORTER_TYPES = ['sliding_shoe', 'cross_belt', 'tilt_tray', 'pop_up_wheel'] as const;
+export type SorterType = (typeof SORTER_TYPES)[number];
+
+/**
+ * A sorter along a conveyor's points, with its sort destinations (chutes or spurs) set out at a spacing along the line,
+ * on one side or both. Draw a loop sorter (cross-belt, tilt-tray) with its last point on its first.
+ */
+export interface Sorter {
+  sorterType: SorterType;
+  /** How many sort destinations, on both sides together. */
+  destinations: number;
+  /** Which side of the line they're on, looking the way goods travel along the points. */
+  destinationSide: 'left' | 'right' | 'both';
+  /** Centre to centre along the line, between destinations on the same side. */
+  destinationSpacingMm: number;
+  /** How far each chute or spur reaches out from the sorter's edge. */
+  chuteLengthMm: number;
+  chuteWidthMm: number;
+  /** The first destination's centre, along the line from its first point. Default one spacing in. */
+  firstDestinationMm?: number;
+  /** A planned rate in items an hour, for reference: FinnDraw doesn't check it. */
+  ratePerHour?: number;
+  componentId?: string;
 }
 
 export const EQUIPMENT_TYPES = ['packing_bench', 'charger', 'sprinkler_tank', 'plant', 'workstation', 'bollard', 'barrier', 'other'] as const;

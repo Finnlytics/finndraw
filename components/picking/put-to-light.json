@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "picking.put-to-light.global",
+  "family": "picking",
+  "name": "Put-to-light (put wall)",
+  "description": "The same modules on a put wall: the light shows which order's cubby an item goes in and the button confirms it. One module a position on every level.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "lightType": "put_to_light",
+    "display": "alphanumeric"
+  },
+  "clearances": [
+    {
+      "name": "module length",
+      "valueMm": 110,
+      "source": "Banner PTL110S: 110.0 by 35.0 by 33.1 mm (search summary of the part listing)",
+      "confirmed": false,
+      "note": "One module for each position, on the front of the level"
+    },
+    {
+      "name": "module depth",
+      "valueMm": 35,
+      "source": "As the module length",
+      "confirmed": false
+    }
+  ],
+  "sources": [
+    {
+      "title": "Banner Engineering, PTL110 series pick-to-light: optical or touch sensing, an optional 3-digit alphanumeric display, M12 connectors (product page read)",
+      "url": "https://www.bannerengineering.com/us/en/products/lighting-and-indicators/pick-to-light/ptl110-series.html",
+      "confirmed": true
+    },
+    {
+      "title": "Banner Engineering, PTL110S part listing: 110.0 by 35.0 by 33.1 mm, IP54, 10 to 30 V DC (search summary)",
+      "url": "https://www.bannerengineering.com/in/en/products/part.805488.html",
+      "confirmed": false
+    }
+  ]
+}

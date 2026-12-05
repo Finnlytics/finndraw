@@ -1255,6 +1255,40 @@
         "mezzanineId": {
           "$ref": "#/$defs/id",
           "description": "The mezzanine the run stands on: its levels are measured from the top of the deck"
+        },
+        "pickToLight": {
+          "description": "Pick-to-light or put-to-light modules along the run's front, one for each position on the levels that have them.",
+          "type": "object",
+          "required": [
+            "lightType",
+            "display"
+          ],
+          "properties": {
+            "lightType": {
+              "enum": [
+                "pick_to_light",
+                "put_to_light"
+              ]
+            },
+            "display": {
+              "enum": [
+                "none",
+                "digits",
+                "alphanumeric"
+              ]
+            },
+            "levels": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "description": "Levels with lights, from 1; leave out for every level"
+            },
+            "componentId": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -1925,6 +1959,67 @@
             "forward",
             "reverse"
           ]
+        },
+        "sorter": {
+          "description": "A sorter: the conveyor sorts onto chutes or spurs along it. Draw a loop sorter with its last point on its first.",
+          "type": "object",
+          "required": [
+            "sorterType",
+            "destinations",
+            "destinationSide",
+            "destinationSpacingMm",
+            "chuteLengthMm",
+            "chuteWidthMm"
+          ],
+          "properties": {
+            "sorterType": {
+              "enum": [
+                "sliding_shoe",
+                "cross_belt",
+                "tilt_tray",
+                "pop_up_wheel"
+              ]
+            },
+            "destinations": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Sort destinations on both sides together"
+            },
+            "destinationSide": {
+              "enum": [
+                "left",
+                "right",
+                "both"
+              ],
+              "description": "Looking the way goods travel along the points"
+            },
+            "destinationSpacingMm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Centre to centre along the line, between destinations on the same side"
+            },
+            "chuteLengthMm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "chuteWidthMm": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "firstDestinationMm": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The first destination's centre along the line; default one spacing in"
+            },
+            "ratePerHour": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Planned items an hour, for reference"
+            },
+            "componentId": {
+              "type": "string"
+            }
+          }
         }
       },
       "allOf": [
