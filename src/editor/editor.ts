@@ -1,0 +1,656 @@
+/*
+ * The editor's state: the layout, selection, tools, undo and redo, files and the keyboard.
+ * Snapshot undo and redo, autosave, the File System Access API save and open with a download
+ * fallback, and the measurements box keyboard handling are adapted from Roughcut
+ * (https://github.com/Haziba/roughcut, src/app/editor.ts). Copyright (c) 2026 Harry Boyes.
+ * MIT licence, see THIRD_PARTY_NOTICES.md.
+ */
+import { type ComponentLibrary } from '@/model/components';
+import { deriveWms } from '@/model/derive';
+import { elementPoints, translateElement } from '@/model/geometry';
+import { createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
+import type { Element, Layout, Point } from '@/model/types';
+import { type Units, formatLength } from '@/model/units';
+import { type Issue, validateLayout, validateSchema } from '@/model/validate';
+import { bounds } from '@/model/vec2';
+import { newInference } from './inference';
+import { LIBRARY } from './library';
+import { type SnapTargets, snapTargets } from './snap';
+import { type Overlay, type Tool, type ToolName, emptyOverlay, makeTool } from './tools';
+
+const AUTOSAVE_KEY = 'finndraw:autosave';
+const PREFS_KEY = 'finndraw:prefs';
+
+export const TOOL_KEYS: Record<string, ToolName> = {
+  ' ': 'select', v: 'select', b: 'building', w: 'wall', c: 'columns', d: 'door', z: 'zone', r: 'racking', a: 'aisle',
+  o: 'road', g: 'gate', p: 'parking', t: 'trailer_bays', m: 'marshalling',
+};
+
+/** Keys that start a measurements box entry, and keys that can continue one. */
+const VCB_START = /^[0-9.\-]$/;
+const VCB_CHARS = /^[0-9.,;'"/\- xbmcinft]$/i;
+
+interface FileHandle {
+  name: string;
+  createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }>;
+  getFile(): Promise<File>;
+}
+type PickerWindow = Window & {
+  showSaveFilePicker?: (o: object) => Promise<FileHandle>;
+  showOpenFilePicker?: (o: object) => Promise<FileHandle[]>;
+};
+const PICKER_TYPES = [{ description: 'FinnDraw layout', accept: { 'application/json': ['.json'] } }];
+
+export type ViewMode = 'plan' | '3d' | 'split';
+
+export interface ToolOptions {
+  rackingComponentId: string;
+  doorComponentId: string;
+  zoneType: import('@/model/types').ZoneType;
+  parkingComponentId: string;
+  trailerComponentId: string;
+  /** Add an aisle in front of a new racking run when there isn't one. */
+  makeAisles: boolean;
+  /** Place runs and rows facing the other way. */
+  flip: boolean;
+  aisleWidthMm: number;
+  roadWidthMm: number;
+  wallType: 'partition' | 'fire' | 'insulated' | 'mesh';
+}
+
+export class Editor {
+  library: ComponentLibrary = LIBRARY;
+  layout: Layout = createLayout({ name: 'Untitled site' });
+  selection: string[] = [];
+  hoverId: string | null = null;
+  units: Units = 'metric';
+  view: ViewMode = 'split';
+  showLoads = true;
+
+  toolName: ToolName = 'select';
+  tool!: Tool;
+  options: ToolOptions = {
+    rackingComponentId: 'racking.selective-pallet.eu',
+    doorComponentId: 'door.dock.eu',
+    zoneType: 'ambient',
+    parkingComponentId: 'yard.parking-car.global',
+    trailerComponentId: 'yard.trailer-bays.eu',
+    makeAisles: true,
+    flip: false,
+    aisleWidthMm: 3200,
+    roadWidthMm: 7300,
+    wallType: 'partition',
+  };
+
+  overlay: Overlay = emptyOverlay();
+  hint = '';
+  measure = '';
+  vcbText = '';
+  message = '';
+  cursor: Point | null = null;
+  inf = newInference();
+  axisLock: Point | null = null;
+  /** Alt held: snapping off. */
+  noSnap = false;
+
+  /** The plan view's camera: the plan point at the centre of the view, and screen pixels per millimetre. */
+  plan = { center: [20000, 15000] as Point, zoom: 0.02, width: 800, height: 600 };
+  /** Asks the 3D view to frame the layout. */
+  frame3d = 0;
+
+  fileName = 'untitled.finndraw.json';
+  private handle: FileHandle | null = null;
+  dirty = false;
+  private autosaveDirty = false;
+  private undoStack: string[] = [];
+  private redoStack: string[] = [];
+  /** Bumped on every change to the layout, so views know to redraw. */
+  rev = 0;
+
+  version = 0;
+  private listeners = new Set<() => void>();
+  private targetsCache: { rev: number; key: string; t: SnapTargets } | null = null;
+  private issuesCache: { rev: number; issues: Issue[] } | null = null;
+  private wmsCache: { rev: number; w: ReturnType<typeof deriveWms> } | null = null;
+
+  constructor() {
+    try {
+      const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) ?? 'null');
+      if (prefs) {
+        this.units = prefs.units ?? this.units;
+        this.view = prefs.view ?? this.view;
+        this.showLoads = prefs.showLoads ?? this.showLoads;
+      }
+      const saved = localStorage.getItem(AUTOSAVE_KEY);
+      if (saved) {
+        const { layout, fileName } = JSON.parse(saved);
+        if (!validateSchema(layout).length) {
+          this.layout = layout;
+          this.fileName = fileName ?? this.fileName;
+        }
+      }
+    } catch {
+      // Corrupt or blocked storage: start empty.
+    }
+    this.setTool('select');
+    setInterval(() => this.autosave(), 3000);
+  }
+
+  // --- change notification -------------------------------------------------
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => { this.listeners.delete(fn); };
+  };
+  getVersion = () => this.version;
+
+  emit() {
+    this.version++;
+    for (const fn of this.listeners) fn();
+  }
+
+  /** The layout changed. */
+  changed() {
+    this.rev++;
+    this.emit();
+  }
+
+  // --- derived data, cached per revision -----------------------------------
+
+  targets(exclude?: Set<string>): SnapTargets {
+    const key = exclude ? [...exclude].sort().join(',') : '';
+    if (this.targetsCache?.rev === this.rev && this.targetsCache.key === key) return this.targetsCache.t;
+    const t = snapTargets(this.layout, this.library, exclude);
+    this.targetsCache = { rev: this.rev, key, t };
+    return t;
+  }
+
+  get issues(): Issue[] {
+    if (this.issuesCache?.rev !== this.rev) this.issuesCache = { rev: this.rev, issues: validateLayout(this.layout) };
+    return this.issuesCache.issues;
+  }
+
+  get wms() {
+    if (this.wmsCache?.rev !== this.rev) this.wmsCache = { rev: this.rev, w: deriveWms(this.layout) };
+    return this.wmsCache.w;
+  }
+
+  element(id: string | null | undefined): Element | undefined {
+    return id ? this.layout.elements.find((e) => e.id === id) : undefined;
+  }
+
+  // --- history -------------------------------------------------------------
+
+  private snapshot() {
+    return JSON.stringify(this.layout);
+  }
+
+  private restore(s: string) {
+    this.layout = JSON.parse(s);
+    this.selection = this.selection.filter((id) => this.element(id));
+    this.markDirty();
+    this.changed();
+  }
+
+  /**
+   * Run a layout edit as one undoable step.
+   * Undo keeps whole-layout snapshots, as Roughcut does; fine at warehouse sizes.
+   */
+  commit<T>(fn: () => T): T {
+    this.pushUndo();
+    const out = fn();
+    touch(this.layout);
+    this.selection = this.selection.filter((id) => this.element(id));
+    this.markDirty();
+    this.changed();
+    return out;
+  }
+
+  /** Start a change made over several moves, such as a drag. Finish with end() or cancel with abandon(). */
+  begin() {
+    this.pushUndo();
+  }
+
+  /** Show a change in progress without a new undo step. */
+  live() {
+    this.changed();
+  }
+
+  end() {
+    touch(this.layout);
+    this.markDirty();
+    this.changed();
+  }
+
+  abandon() {
+    const s = this.undoStack.pop();
+    if (s) this.restore(s);
+  }
+
+  private pushUndo() {
+    this.undoStack.push(this.snapshot());
+    if (this.undoStack.length > 200) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  get canUndo() { return this.undoStack.length > 0; }
+  get canRedo() { return this.redoStack.length > 0; }
+
+  undo() {
+    const s = this.undoStack.pop();
+    if (!s) return;
+    this.tool.cancel();
+    this.redoStack.push(this.snapshot());
+    this.restore(s);
+  }
+
+  redo() {
+    const s = this.redoStack.pop();
+    if (!s) return;
+    this.tool.cancel();
+    this.undoStack.push(this.snapshot());
+    this.restore(s);
+  }
+
+  private markDirty() {
+    this.dirty = true;
+    this.autosaveDirty = true;
+  }
+
+  // --- tools ---------------------------------------------------------------
+
+  setTool(name: ToolName) {
+    this.tool?.cancel();
+    this.toolName = name;
+    this.tool = makeTool(name, this);
+    this.inf = newInference();
+    this.axisLock = null;
+    this.vcbText = '';
+    this.measure = '';
+    this.hint = this.tool.hint;
+    this.overlay = emptyOverlay();
+    this.emit();
+  }
+
+  setOption<K extends keyof ToolOptions>(k: K, v: ToolOptions[K]) {
+    this.options = { ...this.options, [k]: v };
+    this.tool.refresh();
+    this.emit();
+  }
+
+  setHint(h: string) {
+    this.hint = h;
+    this.emit();
+  }
+
+  setMeasure(mm: number | string) {
+    this.measure = typeof mm === 'number' ? formatLength(mm, this.units) : mm;
+  }
+
+  fmt(mm: number) {
+    return formatLength(mm, this.units);
+  }
+
+  setUnits(u: Units) {
+    this.units = u;
+    this.savePrefs();
+    this.emit();
+  }
+
+  setView(v: ViewMode) {
+    this.view = v;
+    this.savePrefs();
+    this.emit();
+  }
+
+  setShowLoads(on: boolean) {
+    this.showLoads = on;
+    this.savePrefs();
+    this.changed();
+  }
+
+  private savePrefs() {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ units: this.units, view: this.view, showLoads: this.showLoads }));
+    } catch {
+      // Not saved; it's only a preference.
+    }
+  }
+
+  // --- selection and element commands --------------------------------------
+
+  select(ids: string[] | string | null, toggle = false) {
+    const list = ids === null ? [] : Array.isArray(ids) ? ids : [ids];
+    if (toggle) {
+      const s = new Set(this.selection);
+      for (const id of list) {
+        if (s.has(id)) s.delete(id);
+        else s.add(id);
+      }
+      this.selection = [...s];
+    } else {
+      this.selection = list;
+    }
+    this.emit();
+  }
+
+  setHover(id: string | null) {
+    if (this.hoverId === id) return;
+    this.hoverId = id;
+    this.emit();
+  }
+
+  update(id: string, patch: Record<string, unknown>) {
+    this.commit(() => updateElement(this.layout, id, patch));
+  }
+
+  updateLayout(fn: (l: Layout) => void) {
+    this.commit(() => fn(this.layout));
+  }
+
+  deleteSelection() {
+    const ids = this.selection.filter((id) => this.element(id));
+    if (!ids.length) return;
+    this.commit(() => {
+      for (const id of ids) if (this.element(id)) removeElement(this.layout, id);
+    });
+    this.selection = [];
+    this.emit();
+  }
+
+  duplicateSelection() {
+    const ids = this.selection.filter((id) => this.element(id)?.type !== 'door');
+    if (!ids.length) return;
+    const copies = this.commit(() => ids.map((id) => {
+      const c = duplicateElement(this.layout, id);
+      translateElement(this.layout, c, [1000, -1000]);
+      return c.id;
+    }));
+    this.select(copies);
+  }
+
+  nudge(d: Point) {
+    const ids = this.selection;
+    if (!ids.length) return;
+    this.commit(() => {
+      for (const id of ids) {
+        const el = this.element(id);
+        if (el) translateElement(this.layout, el, d);
+      }
+    });
+  }
+
+  /** Turn the selected runs, rows and gates a quarter turn about their position. */
+  rotateSelection(deg = 90) {
+    const ids = this.selection.filter((id) => {
+      const el = this.element(id);
+      return el && 'rotationDeg' in el;
+    });
+    if (!ids.length) return;
+    this.commit(() => {
+      for (const id of ids) {
+        const el = this.element(id) as Element & { rotationDeg: number };
+        el.rotationDeg = ((((el.rotationDeg + deg) % 360) + 540) % 360) - 180;
+      }
+    });
+  }
+
+  // --- view ----------------------------------------------------------------
+
+  /** Frame everything (or the selection) in both views. */
+  zoomExtents(selectionOnly = false) {
+    const els = selectionOnly && this.selection.length ? this.selection.map((id) => this.element(id)!).filter(Boolean) : this.layout.elements;
+    const b = bounds(els.flatMap((e) => elementPoints(this.layout, e)));
+    if (b) {
+      const w = Math.max(b.max[0] - b.min[0], 5000), h = Math.max(b.max[1] - b.min[1], 5000);
+      this.plan.center = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
+      this.plan.zoom = Math.min(this.plan.width / (w * 1.15), this.plan.height / (h * 1.15));
+    } else {
+      this.plan.center = [20000, 15000];
+      this.plan.zoom = Math.min(this.plan.width / 50000, this.plan.height / 40000);
+    }
+    this.frame3d++;
+    this.emit();
+  }
+
+  // --- files ---------------------------------------------------------------
+
+  private text() {
+    return `${JSON.stringify({ $schema: 'https://raw.githubusercontent.com/Finnlytics/finndraw/main/schema/layout.v1.schema.json', ...this.layout }, null, 2)}\n`;
+  }
+
+  /** Replace the layout with one from a file or the sample. Returns false and says why if it isn't a layout. */
+  load(data: unknown, fileName: string): boolean {
+    const { $schema: _s, ...rest } = (data ?? {}) as Record<string, unknown>;
+    const problems = validateSchema(rest);
+    if (problems.length) {
+      this.flash(`That isn't a FinnDraw layout: ${problems[0].message}`);
+      return false;
+    }
+    this.tool.cancel();
+    this.layout = rest as unknown as Layout;
+    this.fileName = fileName;
+    this.selection = [];
+    this.undoStack = [];
+    this.redoStack = [];
+    this.dirty = false;
+    this.autosaveDirty = true;
+    this.changed();
+    this.zoomExtents();
+    return true;
+  }
+
+  private autosave() {
+    if (!this.autosaveDirty) return;
+    try {
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ layout: this.layout, fileName: this.fileName }));
+      this.autosaveDirty = false;
+    } catch {
+      // Storage full or blocked; saving to a file still works.
+    }
+  }
+
+  newLayout() {
+    if (this.dirty && !confirm('Discard unsaved changes?')) return;
+    this.load(createLayout({ name: 'Untitled site' }), 'untitled.finndraw.json');
+    this.handle = null;
+  }
+
+  async loadSample() {
+    if (this.dirty && !confirm('Discard unsaved changes?')) return;
+    const { default: sample } = await import('../../samples/cold-chain-warehouse.finndraw.json');
+    if (this.load(structuredClone(sample), 'cold-chain-warehouse.finndraw.json')) {
+      this.handle = null;
+      this.flash('Opened the cold chain warehouse sample');
+    }
+  }
+
+  async save(saveAs = false) {
+    const w = window as PickerWindow;
+    const text = this.text();
+    try {
+      if (w.showSaveFilePicker) {
+        if (saveAs || !this.handle) {
+          this.handle = await w.showSaveFilePicker({ suggestedName: this.fileName, types: PICKER_TYPES });
+        }
+        const s = await this.handle.createWritable();
+        await s.write(text);
+        await s.close();
+        this.fileName = this.handle.name;
+      } else {
+        download(this.fileName, text);
+      }
+      this.dirty = false;
+      this.flash(`Saved ${this.fileName}`);
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') this.flash(`Save failed: ${(e as Error).message}`);
+    }
+  }
+
+  async open() {
+    if (this.dirty && !confirm('Discard unsaved changes?')) return;
+    const w = window as PickerWindow;
+    try {
+      let file: File;
+      let handle: FileHandle | null = null;
+      if (w.showOpenFilePicker) {
+        const [h] = await w.showOpenFilePicker({ types: PICKER_TYPES });
+        file = await h.getFile();
+        handle = h;
+      } else {
+        file = await new Promise<File>((resolve, reject) => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = '.json,application/json';
+          input.onchange = () => (input.files?.[0] ? resolve(input.files[0]) : reject(new Error('No file')));
+          input.click();
+        });
+      }
+      if (this.load(JSON.parse(await file.text()), file.name)) {
+        this.handle = handle;
+        this.flash(`Opened ${file.name}`);
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') this.flash(`Open failed: ${(e as Error).message}`);
+    }
+  }
+
+  exportLayout() {
+    download(this.fileName.endsWith('.json') ? this.fileName : `${this.fileName}.json`, this.text());
+  }
+
+  exportWms() {
+    const base = this.fileName.replace(/(\.finndraw)?\.json$/, '');
+    download(`${base}.wms.json`, `${JSON.stringify(this.wms, null, 2)}\n`);
+    this.flash(`Exported ${this.wms.bins.length} bins for FinnWMS`);
+  }
+
+  flash(msg: string) {
+    this.message = msg;
+    this.emit();
+    setTimeout(() => {
+      if (this.message === msg) {
+        this.message = '';
+        this.emit();
+      }
+    }, 3500);
+  }
+
+  // --- keyboard ------------------------------------------------------------
+
+  onKeyDown = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]')) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const k = e.key.toLowerCase();
+
+    if (mod) {
+      const run = (fn: () => void) => { e.preventDefault(); fn(); };
+      if (k === 'z' && e.shiftKey) return run(() => this.redo());
+      if (k === 'z' || k === 'y') return run(() => (k === 'y' ? this.redo() : this.undo()));
+      if (k === 's') return run(() => this.save(e.shiftKey));
+      if (k === 'o') return run(() => this.open());
+      if (k === 'd') return run(() => this.duplicateSelection());
+      if (k === 'a') return run(() => this.select(this.layout.elements.map((el) => el.id)));
+      return;
+    }
+    if (e.key === 'Alt') {
+      this.noSnap = true;
+      this.tool.refresh();
+      return;
+    }
+
+    // Measurements box: digits start an entry, then only measurement characters go in until
+    // Enter. Any other letter abandons the entry and runs its shortcut.
+    if (this.tool.takesVcb() && (this.vcbText ? VCB_CHARS.test(e.key) : VCB_START.test(e.key))) {
+      e.preventDefault();
+      this.vcbText += e.key;
+      this.emit();
+      return;
+    }
+    if (this.vcbText && e.key.length === 1) {
+      this.vcbText = '';
+      this.emit();
+    }
+    if (e.key === 'Backspace' && this.vcbText) {
+      this.vcbText = this.vcbText.slice(0, -1);
+      this.emit();
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (this.vcbText) {
+        const text = this.vcbText;
+        this.vcbText = '';
+        if (this.tool.onVcb(text)) this.measure = text;
+        else this.flash(`Can't use "${text}" here`);
+        this.emit();
+      } else {
+        this.tool.onEnter();
+      }
+      return;
+    }
+    if (e.key === 'Tab' && this.toolName !== 'select') {
+      e.preventDefault();
+      this.setOption('flip', !this.options.flip);
+      return;
+    }
+
+    if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      if (this.toolName === 'select') {
+        const step = e.shiftKey ? 1000 : 100;
+        const d: Record<string, Point> = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+        this.nudge(d[e.key]);
+        return;
+      }
+      // Right and Left lock to x, Up to y, Down to the remembered edge.
+      const want: Point | null = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? [1, 0] : e.key === 'ArrowUp' ? [0, 1]
+        : this.inf.refEdge ? normalise(this.inf.refEdge.b, this.inf.refEdge.a) : null;
+      const same = want && this.axisLock && Math.abs(want[0] - this.axisLock[0]) < 1e-9 && Math.abs(want[1] - this.axisLock[1]) < 1e-9;
+      this.axisLock = same ? null : want;
+      this.tool.refresh();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      this.inf = newInference();
+      this.axisLock = null;
+      if (this.vcbText) this.vcbText = '';
+      else if (this.tool.busy()) this.tool.cancel();
+      else if (this.toolName !== 'select') this.setTool('select');
+      else if (this.selection.length) this.select(null);
+      this.emit();
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') return this.deleteSelection();
+    if (k === 'q') return this.rotateSelection(e.shiftKey ? -90 : 90);
+    if (k === 'f') return this.zoomExtents(e.shiftKey);
+    if (k === 'l') return this.setShowLoads(!this.showLoads);
+    if (TOOL_KEYS[k]) {
+      e.preventDefault();
+      this.setTool(TOOL_KEYS[k]);
+    }
+  };
+
+  onKeyUp = (e: KeyboardEvent) => {
+    if (e.key === 'Alt') {
+      this.noSnap = false;
+      this.tool.refresh();
+    }
+  };
+}
+
+function normalise(b: Point, a: Point): Point {
+  const d: Point = [b[0] - a[0], b[1] - a[1]];
+  const l = Math.hypot(d[0], d[1]) || 1;
+  return [d[0] / l, d[1] / l];
+}
+
+export function download(name: string, text: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

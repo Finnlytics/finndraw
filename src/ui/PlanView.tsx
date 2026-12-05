@@ -1,0 +1,471 @@
+import { memo, useEffect, useRef, useState } from 'react';
+import { buildingEdge, doorPlace, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { rackRows, runLength } from '@/model/racking';
+import type { Element, Layout, Point, ZoneType } from '@/model/types';
+import { add, area, centroid, edges, rectCorners, rotate, scale, sub } from '@/model/vec2';
+import { cn } from '@/lib/utils';
+import type { Editor } from '@/editor/editor';
+import { gridStep } from '@/editor/snap';
+import { type LineTone, type Overlay, type PtrEvt, vertices } from '@/editor/tools';
+import { useEditor } from './useEditor';
+
+/** Classes per zone type. Written out in full so Tailwind finds them. */
+const ZONE_CLASS: Record<ZoneType, { fill: string; stroke: string; text: string }> = {
+  ambient: { fill: 'fill-zone-ambient/15', stroke: 'stroke-zone-ambient', text: 'fill-zone-ambient' },
+  chilled: { fill: 'fill-zone-chilled/15', stroke: 'stroke-zone-chilled', text: 'fill-zone-chilled' },
+  frozen: { fill: 'fill-zone-frozen/15', stroke: 'stroke-zone-frozen', text: 'fill-zone-frozen' },
+  quarantine: { fill: 'fill-zone-quarantine/15', stroke: 'stroke-zone-quarantine', text: 'fill-zone-quarantine' },
+  returns: { fill: 'fill-zone-returns/15', stroke: 'stroke-zone-returns', text: 'fill-zone-returns' },
+  unknown_goods: { fill: 'fill-zone-unknown/15', stroke: 'stroke-zone-unknown', text: 'fill-zone-unknown' },
+  restricted: { fill: 'fill-zone-restricted/15', stroke: 'stroke-zone-restricted', text: 'fill-zone-restricted' },
+  staging: { fill: 'fill-zone-staging/15', stroke: 'stroke-zone-staging', text: 'fill-zone-staging' },
+  cross_dock: { fill: 'fill-zone-crossdock/15', stroke: 'stroke-zone-crossdock', text: 'fill-zone-crossdock' },
+  hazardous: { fill: 'fill-zone-hazardous/15', stroke: 'stroke-zone-hazardous', text: 'fill-zone-hazardous' },
+  pick: { fill: 'fill-zone-pick/15', stroke: 'stroke-zone-pick', text: 'fill-zone-pick' },
+  bulk: { fill: 'fill-zone-bulk/15', stroke: 'stroke-zone-bulk', text: 'fill-zone-bulk' },
+  receiving: { fill: 'fill-zone-receiving/15', stroke: 'stroke-zone-receiving', text: 'fill-zone-receiving' },
+  packing: { fill: 'fill-zone-packing/15', stroke: 'stroke-zone-packing', text: 'fill-zone-packing' },
+  dispatch: { fill: 'fill-zone-dispatch/15', stroke: 'stroke-zone-dispatch', text: 'fill-zone-dispatch' },
+};
+
+const DOOR_CLASS = { dock: 'fill-door-dock', roller_shutter: 'fill-door-roller', personnel: 'fill-door-personnel' };
+
+const TONE_CLASS: Record<LineTone, string> = {
+  x: 'stroke-axis-x', y: 'stroke-axis-y', inference: 'stroke-accent', plain: 'stroke-foreground', guide: 'stroke-guide',
+  track: 'stroke-muted-foreground', preview: 'stroke-primary',
+};
+
+const MARKER_CLASS: Record<string, string> = {
+  endpoint: 'fill-snap-endpoint', midpoint: 'fill-snap-midpoint', intersection: 'fill-snap-endpoint', edge: 'fill-snap-edge',
+  guide: 'fill-guide', track: 'fill-accent', close: 'fill-primary',
+};
+
+const pts = (p: Point[]) => p.map((q) => `${q[0]},${q[1]}`).join(' ');
+const pathOf = (polys: Point[][], closed = true) =>
+  polys.map((p) => `M${p.map((q) => `${q[0]} ${q[1]}`).join(' L')}${closed ? ' Z' : ''}`).join(' ');
+
+const NS = { vectorEffect: 'non-scaling-stroke' } as const;
+
+/** One element drawn on the plan, in plan millimetres. */
+function ElementShape({ layout, el, state }: { layout: Layout; el: Element; state: 'normal' | 'selected' | 'hover' | 'ghost' }) {
+  const sel = state === 'selected', hov = state === 'hover', ghost = state === 'ghost';
+  const edge = sel ? 'stroke-select' : hov ? 'stroke-select/70' : undefined;
+  const w = sel ? 2.5 : hov ? 2 : 1;
+  const g = cn(ghost && 'opacity-60');
+  switch (el.type) {
+    case 'building': {
+      const t = el.wallThicknessMm;
+      const quads = edges(el.outline).map(([a, b], i) => {
+        const e = buildingEdge(el, i);
+        if (!e) return [a, b, b, a] as Point[];
+        return [a, b, add(b, scale(e.inward, t)), add(a, scale(e.inward, t))] as Point[];
+      });
+      return (
+        <g className={g}>
+          <polygon points={pts(el.outline)} className={cn('fill-floor/30', edge ?? 'stroke-wall')} strokeWidth={w} {...NS} />
+          <path d={pathOf(quads)} className="fill-wall stroke-none" />
+        </g>
+      );
+    }
+    case 'zone': {
+      const c = ZONE_CLASS[el.zoneType];
+      return <polygon points={pts(el.polygon)} className={cn(c.fill, edge ?? c.stroke, g)} strokeWidth={w} strokeDasharray={sel ? undefined : '6 4'} {...NS} />;
+    }
+    case 'racking_run': {
+      const L = runLength(el);
+      const toW = (x: number, y: number) => add(el.position, rotate([x, y], el.rotationDeg));
+      const rows = rackRows(el);
+      const rects = rows.map((r) => [toW(0, r.y0), toW(L, r.y0), toW(L, r.y1), toW(0, r.y1)]);
+      const dividers: Point[][] = [];
+      for (const r of rows) for (let b = 1; b < el.bays; b++) dividers.push([toW(b * el.bayWidthMm, r.y0), toW(b * el.bayWidthMm, r.y1)]);
+      const fronts: Point[][] = rows.map((r) => (r.face === 'front' ? [toW(0, r.y0), toW(L, r.y0)] : [toW(0, r.y1), toW(L, r.y1)]));
+      return (
+        <g className={g}>
+          <path d={pathOf(rects)} className={cn('fill-rack-upright/20', edge ?? 'stroke-rack-upright')} strokeWidth={w} {...NS} />
+          <path d={pathOf(dividers, false)} className="fill-none stroke-rack-upright/60" strokeWidth={0.75} {...NS} />
+          <path d={pathOf(fronts, false)} className="fill-none stroke-rack-beam" strokeWidth={2} {...NS} />
+        </g>
+      );
+    }
+    case 'aisle': {
+      const q = stripQuads([el.start, el.end], el.widthMm);
+      return (
+        <g className={g}>
+          <path d={pathOf(q)} className={cn('fill-aisle/10', edge ?? 'stroke-aisle/60')} strokeWidth={w} strokeDasharray={sel ? undefined : '3 5'} {...NS} />
+          <line x1={el.start[0]} y1={el.start[1]} x2={el.end[0]} y2={el.end[1]} className="stroke-aisle/50" strokeWidth={1} strokeDasharray="12 8" {...NS} />
+        </g>
+      );
+    }
+    case 'door': {
+      const p = doorPlace(layout, el);
+      if (!p) return null;
+      const t = Math.max(p.building.wallThicknessMm, 200);
+      const frame = [sub(p.a, scale(p.edge.inward, t * 0.25)), sub(p.b, scale(p.edge.inward, t * 0.25)), add(p.b, scale(p.edge.inward, t)), add(p.a, scale(p.edge.inward, t))];
+      const lev = el.leveller;
+      const levPoly = lev && (() => {
+        const half = scale(p.edge.dir, lev.widthMm / 2);
+        const c0 = add(p.center, scale(p.edge.inward, t)), c1 = add(c0, scale(p.edge.inward, lev.lengthMm));
+        return [sub(c0, half), add(c0, half), add(c1, half), sub(c1, half)];
+      })();
+      return (
+        <g className={g}>
+          {levPoly && <polygon points={pts(levPoly)} className={cn('fill-leveller/70', edge ?? 'stroke-leveller')} strokeWidth={w} {...NS} />}
+          <polygon points={pts(frame)} className={cn(DOOR_CLASS[el.doorType], edge ?? 'stroke-none')} strokeWidth={w} {...NS} />
+        </g>
+      );
+    }
+    case 'wall': {
+      const q = stripQuads([el.start, el.end], el.thicknessMm);
+      const mesh = el.wallType === 'mesh';
+      return <path d={pathOf(q)} className={cn(mesh ? 'fill-none' : 'fill-wall', edge ?? 'stroke-wall', g)} strokeWidth={mesh ? 1.5 : w} strokeDasharray={mesh ? '2 3' : undefined} {...NS} />;
+    }
+    case 'column':
+    case 'column_grid': {
+      const list: Point[][] = [];
+      if (el.type === 'column') list.push(rectCorners(el.position, 0, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2));
+      else {
+        for (let i = 0; i < el.countX; i++) {
+          for (let j = 0; j < el.countY; j++) {
+            const c = add(el.origin, rotate([i * el.spacingXMm, j * el.spacingYMm], el.rotationDeg));
+            list.push(rectCorners(c, el.rotationDeg, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2));
+          }
+        }
+      }
+      return <path d={pathOf(list)} className={cn('fill-column', edge ?? 'stroke-column', g)} strokeWidth={sel || hov ? 3 : 1} {...NS} />;
+    }
+    case 'gate': {
+      const b = add(el.position, rotate([el.widthMm, 0], el.rotationDeg));
+      const post = (c: Point) => rectCorners(c, el.rotationDeg, -250, -250, 250, 250);
+      return (
+        <g className={g}>
+          <path d={pathOf(outlines(layout, el))} className={cn('fill-gate/10', edge ?? 'stroke-none')} strokeWidth={w} {...NS} />
+          <line x1={el.position[0]} y1={el.position[1]} x2={b[0]} y2={b[1]} className="stroke-gate" strokeWidth={3} {...NS} />
+          <path d={pathOf([post(el.position), post(b)])} className="fill-gate" />
+        </g>
+      );
+    }
+    case 'parking':
+    case 'trailer_bays':
+    case 'marshalling_lanes': {
+      const lane = el.type === 'marshalling_lanes';
+      const cells = lane
+        ? rowCells(el.position, el.rotationDeg, el.count, el.laneWidthMm, el.laneLengthMm)
+        : rowCells(el.position, el.rotationDeg, el.count, el.bayWidthMm, el.bayDepthMm);
+      return (
+        <g className={g}>
+          <path d={pathOf(cells)} className={cn(lane ? 'fill-zone-staging/10' : 'fill-parking/40', 'stroke-marking/80')} strokeWidth={1} strokeDasharray={lane ? '4 3' : undefined} {...NS} />
+          {(sel || hov) && <path d={pathOf(outlines(layout, el))} className={cn('fill-none', edge)} strokeWidth={w} {...NS} />}
+        </g>
+      );
+    }
+    case 'road': {
+      const d = `M${el.points.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
+      return (
+        <g className={g}>
+          <path d={d} className={cn('fill-none', sel ? 'stroke-select/80' : hov ? 'stroke-select/50' : 'stroke-road')} strokeWidth={el.widthMm} strokeLinejoin="round" />
+          <path d={d} className="fill-none stroke-marking/70" strokeWidth={1.5} strokeDasharray="10 10" {...NS} />
+        </g>
+      );
+    }
+  }
+}
+
+/** Every element, in drawing order: zones under the building's contents, the yard first. */
+const ORDER: Record<Element['type'], number> = {
+  road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
+  wall: 8, column: 9, column_grid: 9, door: 10,
+};
+
+const ElementsLayer = memo(function ElementsLayer({ layout, selection, hover }: { layout: Layout; rev: number; selection: string; hover: string | null }) {
+  const sel = new Set(selection.split(',').filter(Boolean));
+  const sorted = [...layout.elements].sort((a, b) => ORDER[a.type] - ORDER[b.type]);
+  return (
+    <>
+      {layout.site.boundary && (
+        <polygon points={pts(layout.site.boundary)} className="fill-none stroke-muted-foreground/50" strokeWidth={1} strokeDasharray="8 6" {...NS} />
+      )}
+      {sorted.map((el) => (
+        <ElementShape key={el.id} layout={layout} el={el} state={sel.has(el.id) ? 'selected' : hover === el.id ? 'hover' : 'normal'} />
+      ))}
+    </>
+  );
+});
+
+interface Cam { cx: number; cy: number; z: number; w: number; h: number }
+const toScreen = (c: Cam, p: Point): Point => [(p[0] - c.cx) * c.z + c.w / 2, c.h / 2 - (p[1] - c.cy) * c.z];
+const toWorld = (c: Cam, x: number, y: number): Point => [(x - c.w / 2) / c.z + c.cx, (c.h / 2 - y) / c.z + c.cy];
+
+/** Names on the plan, in screen space so they stay upright and readable. */
+function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
+  const out: { key: string; p: Point; text: string; cls: string; size: number }[] = [];
+  for (const el of layout.elements) {
+    const polys = outlines(layout, el);
+    const a = polys.reduce((s, p) => s + area(p), 0) * cam.z * cam.z;
+    if (el.type === 'zone') {
+      if (a > 3000) out.push({ key: el.id, p: centroid(el.polygon), text: el.name, cls: ZONE_CLASS[el.zoneType].text, size: 12 });
+    } else if (el.type === 'aisle') {
+      if (el.widthMm * cam.z > 9) out.push({ key: el.id, p: el.start, text: el.code, cls: 'fill-aisle', size: 11 });
+    } else if (el.type === 'door') {
+      const p = doorPlace(layout, el);
+      if (p && el.doorNumber && el.widthMm * cam.z > 14) out.push({ key: el.id, p: sub(p.center, scale(p.edge.inward, 1500)), text: el.doorNumber, cls: 'fill-foreground', size: 10 });
+    } else if (el.type === 'racking_run') {
+      const L = runLength(el);
+      if (L * cam.z > 80 && cam.z > 0.03 && el.name) out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-foreground/80', size: 10 });
+    } else if (el.type === 'building' || el.type === 'trailer_bays' || el.type === 'parking' || el.type === 'marshalling_lanes' || el.type === 'gate') {
+      if (a > 6000 && el.name && el.type !== 'building') out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-muted-foreground', size: 11 });
+    }
+  }
+  return (
+    <g className="pointer-events-none select-none">
+      {out.map((l) => {
+        const [x, y] = toScreen(cam, l.p);
+        return (
+          <text key={l.key} x={x} y={y} className={cn(l.cls, 'stroke-canvas/70 font-sans font-medium')} fontSize={l.size} textAnchor="middle" dominantBaseline="middle" paintOrder="stroke" strokeWidth={3}>
+            {l.text}
+          </text>
+        );
+      })}
+    </g>
+  );
+}
+
+function Grid({ cam }: { cam: Cam }) {
+  const step = Math.max(gridStep(cam.z) * 5, 1000);
+  const major = step * 10;
+  const [x0, y1] = toWorld(cam, 0, 0), [x1, y0] = toWorld(cam, cam.w, cam.h);
+  const lines: { x?: number; y?: number; major: boolean }[] = [];
+  if ((x1 - x0) / step < 400) {
+    for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) lines.push({ x, major: Math.abs(x % major) < 1 });
+    for (let y = Math.floor(y0 / step) * step; y <= y1; y += step) lines.push({ y, major: Math.abs(y % major) < 1 });
+  }
+  return (
+    <g className="pointer-events-none">
+      {lines.map((l, i) => {
+        const cls = l.major ? 'stroke-grid-major' : 'stroke-grid-minor';
+        if (l.x !== undefined) {
+          const sx = toScreen(cam, [l.x, 0])[0];
+          return <line key={i} x1={sx} x2={sx} y1={0} y2={cam.h} className={cls} strokeWidth={1} />;
+        }
+        const sy = toScreen(cam, [0, l.y!])[1];
+        return <line key={i} y1={sy} y2={sy} x1={0} x2={cam.w} className={cls} strokeWidth={1} />;
+      })}
+      {(() => {
+        const [ox, oy] = toScreen(cam, [0, 0]);
+        return (
+          <>
+            <line x1={ox} y1={oy} x2={ox + 40} y2={oy} className="stroke-axis-x" strokeWidth={2} />
+            <line x1={ox} y1={oy} x2={ox} y2={oy - 40} className="stroke-axis-y" strokeWidth={2} />
+          </>
+        );
+      })()}
+    </g>
+  );
+}
+
+function OverlayLayer({ overlay, layout, cam }: { overlay: Overlay; layout: Layout; cam: Cam }) {
+  return (
+    <>
+      <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`} className="pointer-events-none">
+        {overlay.ghosts.map((el, i) => <ElementShape key={`g${i}`} layout={layout} el={el} state="ghost" />)}
+        {overlay.polys.map((p, i) => (
+          <polyline key={`p${i}`} points={pts(p.closed ? [...p.points, p.points[0]] : p.points)} className="fill-primary/10 stroke-primary" strokeWidth={1.5} {...NS} />
+        ))}
+        {overlay.lines.map((l, i) => (
+          <line key={`l${i}`} x1={l.a[0]} y1={l.a[1]} x2={l.b[0]} y2={l.b[1]} className={TONE_CLASS[l.tone]} strokeWidth={l.tone === 'guide' ? 1 : 1.5} strokeDasharray={l.dashed ? '5 4' : undefined} {...NS} />
+        ))}
+      </g>
+      <g className="pointer-events-none">
+        {overlay.markers.map((m, i) => {
+          const [x, y] = toScreen(cam, m.p);
+          const r = m.kind === 'track' ? 3.5 : 5;
+          return m.kind === 'midpoint'
+            ? <rect key={`m${i}`} x={x - r} y={y - r} width={r * 2} height={r * 2} className={MARKER_CLASS[m.kind]} transform={`rotate(45 ${x} ${y})`} />
+            : <circle key={`m${i}`} cx={x} cy={y} r={r} className={cn(MARKER_CLASS[m.kind] ?? 'fill-primary', 'stroke-background')} strokeWidth={1.5} />;
+        })}
+        {overlay.box && (() => {
+          const [ax, ay] = toScreen(cam, overlay.box.a), [bx, by] = toScreen(cam, overlay.box.b);
+          return <rect x={Math.min(ax, bx)} y={Math.min(ay, by)} width={Math.abs(bx - ax)} height={Math.abs(by - ay)} className="fill-primary/10 stroke-primary" strokeDasharray={overlay.box.crossing ? '5 4' : undefined} />;
+        })()}
+      </g>
+    </>
+  );
+}
+
+function Handles({ ed, cam }: { ed: Editor; cam: Cam }) {
+  if (ed.toolName !== 'select') return null;
+  const list = ed.selection.flatMap((id) => {
+    const el = ed.element(id);
+    return el ? vertices(el).map((v) => v.p) : [];
+  });
+  return (
+    <g className="pointer-events-none">
+      {list.map((p, i) => {
+        const [x, y] = toScreen(cam, p);
+        return <rect key={i} x={x - 4} y={y - 4} width={8} height={8} className="fill-background stroke-select" strokeWidth={1.5} />;
+      })}
+    </g>
+  );
+}
+
+export function PlanView() {
+  const ed = useEditor();
+  const host = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const [size, setSize] = useState({ w: 800, h: 600 });
+  const pan = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const el = host.current!;
+    const obs = new ResizeObserver(() => {
+      const w = el.clientWidth || 1, h = el.clientHeight || 1;
+      const first = ed.plan.width === 800 && ed.plan.height === 600;
+      ed.plan.width = w;
+      ed.plan.height = h;
+      setSize({ w, h });
+      if (first) ed.zoomExtents();
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [ed]);
+
+  const cam: Cam = { cx: ed.plan.center[0], cy: ed.plan.center[1], z: ed.plan.zoom, w: size.w, h: size.h };
+
+  const evt = (e: React.PointerEvent | React.MouseEvent | PointerEvent): PtrEvt => {
+    const r = svg.current!.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const p = toWorld({ cx: ed.plan.center[0], cy: ed.plan.center[1], z: ed.plan.zoom, w: r.width, h: r.height }, x, y);
+    return { p, x, y, shift: e.shiftKey, alt: e.altKey };
+  };
+
+  // Wheel: pinch or mouse wheel zooms at the cursor, two-finger scroll pans (as Roughcut).
+  useEffect(() => {
+    const el = svg.current!;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const wd = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
+      const mouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && wd !== 0 && wd % 120 === 0);
+      const c = { cx: ed.plan.center[0], cy: ed.plan.center[1], z: ed.plan.zoom, w: r.width, h: r.height };
+      if (e.ctrlKey || mouseWheel) {
+        const anchor = toWorld(c, x, y);
+        const z = Math.max(0.0005, Math.min(2, ed.plan.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0015))));
+        ed.plan.zoom = z;
+        ed.plan.center = [anchor[0] - (x - r.width / 2) / z, anchor[1] + (y - r.height / 2) / z];
+      } else {
+        ed.plan.center = [ed.plan.center[0] + e.deltaX / ed.plan.zoom, ed.plan.center[1] - e.deltaY / ed.plan.zoom];
+      }
+      ed.tool.refresh();
+      ed.emit();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [ed]);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    svg.current!.focus();
+    svg.current!.setPointerCapture(e.pointerId);
+    if (e.button === 1 || e.button === 2) {
+      e.preventDefault();
+      pan.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (e.button === 0) ed.tool.onDown(evt(e));
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (pan.current) {
+      const dx = e.clientX - pan.current.x, dy = e.clientY - pan.current.y;
+      pan.current = { x: e.clientX, y: e.clientY };
+      ed.plan.center = [ed.plan.center[0] - dx / ed.plan.zoom, ed.plan.center[1] + dy / ed.plan.zoom];
+      ed.emit();
+      return;
+    }
+    const ev = evt(e);
+    ed.cursor = ev.p;
+    ed.tool.onMove(ev);
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    svg.current!.releasePointerCapture(e.pointerId);
+    if (pan.current) {
+      pan.current = null;
+      return;
+    }
+    if (e.button === 0) ed.tool.onUp(evt(e));
+  };
+
+  const tip = ed.overlay.tip;
+  const tipAt = tip && toScreen(cam, tip.p);
+  const cursor = ed.toolName === 'select' ? (ed.hoverId ? 'cursor-pointer' : 'cursor-default') : 'cursor-crosshair';
+
+  return (
+    <div ref={host} className="relative h-full w-full overflow-hidden bg-canvas">
+      <svg
+        ref={svg}
+        tabIndex={0}
+        width={size.w}
+        height={size.h}
+        className={cn('block select-none outline-none', cursor)}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerLeave={() => { ed.cursor = null; ed.setHover(null); }}
+        onDoubleClick={(e) => ed.tool.onDouble(evt(e))}
+        onContextMenu={(e) => e.preventDefault()}
+        role="application"
+        aria-label="Site plan"
+      >
+        <Grid cam={cam} />
+        <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
+          <ElementsLayer layout={ed.layout} rev={ed.rev} selection={ed.selection.join(',')} hover={ed.hoverId} />
+        </g>
+        <Labels layout={ed.layout} cam={cam} />
+        <Handles ed={ed} cam={cam} />
+        <OverlayLayer overlay={ed.overlay} layout={ed.layout} cam={cam} />
+      </svg>
+      {tip && tipAt && (
+        <div
+          className="pointer-events-none absolute left-0 top-0 rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
+          style={{ transform: `translate(${tipAt[0] + 14}px, ${tipAt[1] + 14}px)` }}
+        >
+          {tip.text}
+        </div>
+      )}
+      <ScaleBar zoom={cam.z} />
+      {!ed.layout.elements.length && <EmptyHint />}
+    </div>
+  );
+}
+
+function ScaleBar({ zoom }: { zoom: number }) {
+  const ed = useEditor();
+  const target = 120 / zoom;
+  const nice = [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000].find((v) => v >= target * 0.6) ?? 200000;
+  return (
+    <div className="pointer-events-none absolute bottom-3 left-3 flex flex-col items-start gap-1 text-[11px] text-muted-foreground">
+      <span>{ed.fmt(nice)}</span>
+      <div className="h-1.5 border-x border-b border-muted-foreground" style={{ width: `${nice * zoom}px` }} />
+    </div>
+  );
+}
+
+function EmptyHint() {
+  const ed = useEditor();
+  return (
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+      <div className="pointer-events-auto max-w-sm rounded-lg border border-border bg-card/95 p-5 text-sm text-card-foreground shadow-lg">
+        <p className="mb-2 font-semibold">Start a site</p>
+        <p className="mb-3 text-muted-foreground">
+          Press <kbd className="rounded border border-border px-1">B</kbd> and drag out a building, or open the sample cold chain warehouse to see what FinnDraw does.
+        </p>
+        <div className="flex gap-2">
+          <button type="button" className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90" onClick={() => ed.loadSample()}>
+            Open the sample
+          </button>
+          <button type="button" className="rounded-md border border-input px-3 py-1.5 text-xs font-medium hover:bg-accent/10" onClick={() => ed.setTool('building')}>
+            Draw a building
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

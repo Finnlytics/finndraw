@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react';
+import {
+  Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, Keyboard, Map as MapIcon, Menu, Redo2, Save, Undo2, Warehouse,
+} from 'lucide-react';
+import { Logo } from '@/components/brand/Logo';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+import type { ViewMode } from '@/editor/editor';
+import { HelpDialog } from './HelpDialog';
+import { PlanView } from './PlanView';
+import { PropertiesPanel } from './PropertiesPanel';
+import { Sidebar } from './Sidebar';
+import { StatusBar } from './StatusBar';
+import { View3D } from './View3D';
+import { useEditor } from './useEditor';
+import { useThemeMode } from './useTheme';
+
+const iconButton = 'inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground disabled:pointer-events-none disabled:opacity-40';
+
+const VIEWS: { value: ViewMode; label: string; icon: typeof MapIcon }[] = [
+  { value: 'plan', label: 'Plan', icon: MapIcon },
+  { value: 'split', label: 'Split', icon: Columns2 },
+  { value: '3d', label: '3D', icon: Box },
+];
+
+export function App() {
+  const ed = useEditor();
+  const theme = useThemeMode();
+  const [help, setHelp] = useState(false);
+  const ThemeIcon = theme.Icon;
+
+  useEffect(() => {
+    window.addEventListener('keydown', ed.onKeyDown);
+    window.addEventListener('keyup', ed.onKeyUp);
+    const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (ed.dirty) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      window.removeEventListener('keydown', ed.onKeyDown);
+      window.removeEventListener('keyup', ed.onKeyUp);
+      window.removeEventListener('beforeunload', beforeUnload);
+    };
+  }, [ed]);
+
+  useEffect(() => {
+    document.title = `${ed.layout.name} · FinnDraw`;
+  }, [ed.layout.name]);
+
+  return (
+    <div className="flex h-full flex-col bg-background font-sans text-foreground">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur md:px-4">
+        <Logo size="sm" className="mr-2" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground">
+              <Menu className="h-4 w-4" />
+              File
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-64">
+            <DropdownMenuItem onClick={() => ed.newLayout()}><FilePlus />New site</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.open()}><FolderOpen />Open<DropdownMenuShortcut>⌘O</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.loadSample()}><Warehouse />Open the sample warehouse</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => ed.save()}><Save />Save<DropdownMenuShortcut>⌘S</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.save(true)}><Save />Save as<DropdownMenuShortcut>⇧⌘S</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => ed.exportLayout()}><FileBraces />Download the layout JSON</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => ed.exportWms()}><Download />Export for FinnWMS (zones, aisles, bins)</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <div className="hidden min-w-0 items-center gap-2 sm:flex">
+          <span className="truncate text-sm font-medium">{ed.layout.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{ed.fileName}</span>
+          {ed.dirty && <span className="h-2 w-2 shrink-0 rounded-full bg-warning" title="Not saved to a file yet (it's kept in this browser)" />}
+        </div>
+
+        <div className="ml-auto flex items-center gap-1">
+          <button type="button" className={iconButton} onClick={() => ed.undo()} disabled={!ed.canUndo} title="Undo (Ctrl or Cmd+Z)" aria-label="Undo"><Undo2 className="h-4 w-4" /></button>
+          <button type="button" className={iconButton} onClick={() => ed.redo()} disabled={!ed.canRedo} title="Redo (Ctrl or Cmd+Shift+Z)" aria-label="Redo"><Redo2 className="h-4 w-4" /></button>
+
+          <div className="mx-1 hidden rounded-md border border-border p-0.5 sm:flex" role="group" aria-label="View">
+            {VIEWS.map((v) => {
+              const Icon = v.icon;
+              return (
+                <button
+                  key={v.value}
+                  type="button"
+                  onClick={() => ed.setView(v.value)}
+                  aria-pressed={ed.view === v.value}
+                  className={cn('inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors', ed.view === v.value ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground')}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button type="button" className={cn(iconButton, ed.showLoads && 'text-primary')} onClick={() => ed.setShowLoads(!ed.showLoads)} title="Show pallets and loads in 3D (L)" aria-pressed={ed.showLoads} aria-label="Show loads"><Boxes className="h-4 w-4" /></button>
+          <button type="button" className="inline-flex h-9 items-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted/40 hover:text-foreground" onClick={() => ed.setUnits(ed.units === 'metric' ? 'imperial' : 'metric')} title="Units">
+            {ed.units === 'metric' ? 'mm' : 'ft-in'}
+          </button>
+          <button type="button" className={iconButton} onClick={() => setHelp(true)} title="Keys and mouse" aria-label="Keys and mouse"><Keyboard className="h-4 w-4" /></button>
+          <button type="button" className={iconButton} onClick={theme.cycle} title={`Theme: ${theme.label}`} aria-label={`Theme: ${theme.label}`}><ThemeIcon className="h-4 w-4" /></button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <main className="flex min-w-0 flex-1">
+          {(ed.view === 'plan' || ed.view === 'split') && (
+            <div className={cn('min-w-0 flex-1', ed.view === 'split' && 'border-r border-border')}>
+              <PlanView />
+            </div>
+          )}
+          {(ed.view === '3d' || ed.view === 'split') && (
+            <div className="min-w-0 flex-1">
+              <View3D />
+            </div>
+          )}
+        </main>
+        <PropertiesPanel />
+      </div>
+      <StatusBar />
+      <HelpDialog open={help} onOpenChange={setHelp} />
+    </div>
+  );
+}

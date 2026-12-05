@@ -1,0 +1,295 @@
+/*
+ * The 3D view: turns the model's generated solids into three.js meshes, with Roughcut's orbit
+ * camera and its trackpad and mouse handling (https://github.com/Haziba/roughcut,
+ * src/app/viewport.ts). Copyright (c) 2026 Harry Boyes. MIT licence, see THIRD_PARTY_NOTICES.md.
+ */
+import * as THREE from 'three';
+import { type Material, type Solid, sceneSolids } from '@/model/scene';
+import type { Layout } from '@/model/types';
+import { elementPoints } from '@/model/geometry';
+import { bounds } from '@/model/vec2';
+import { OrbitCamera, type V3 } from './camera';
+
+/** Read a colour token (an "h s% l%" triple) from the page's CSS. */
+export function token(name: string, fallback = '0 0% 50%'): THREE.Color {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+  const [h, s, l] = raw.split(/\s+/);
+  return new THREE.Color().setStyle(`hsl(${h}, ${s}, ${l})`);
+}
+
+const MATERIAL_TOKEN: Record<string, string> = {
+  floor: '--fd-floor', wall: '--fd-wall', column: '--fd-column', rack_upright: '--fd-rack-upright', rack_beam: '--fd-rack-beam',
+  rack_deck: '--fd-rack-deck', pallet: '--fd-pallet', load: '--fd-load', door_dock: '--fd-door-dock', door_roller: '--fd-door-roller',
+  door_personnel: '--fd-door-personnel', leveller: '--fd-leveller', shelter: '--fd-column', aisle: '--fd-aisle', road: '--fd-road',
+  marking: '--fd-marking', parking: '--fd-parking', gate: '--fd-gate',
+};
+
+const ZONE_TOKEN: Record<string, string> = {
+  unknown_goods: 'unknown', cross_dock: 'crossdock',
+};
+
+function materialToken(m: Material): string {
+  if (m.startsWith('zone_')) {
+    const z = m.slice(5);
+    return `--fd-zone-${ZONE_TOKEN[z] ?? z}`;
+  }
+  return MATERIAL_TOKEN[m] ?? '--fd-wall';
+}
+
+const OPACITY: Partial<Record<string, number>> = { wall: 0.5, aisle: 0.35 };
+
+const v3 = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
+
+export class Scene3D {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(35, 1, 50, 5e6);
+  cam = new OrbitCamera();
+  private light = new THREE.DirectionalLight('#ffffff', 1.4);
+  private hemi = new THREE.HemisphereLight('#ffffff', '#888888', 1.3);
+  private content = new THREE.Group();
+  private ground: THREE.Mesh;
+  private grid: THREE.GridHelper | null = null;
+  private pickables: THREE.Object3D[] = [];
+  private unitBox = new THREE.BoxGeometry(1, 1, 1);
+  width = 1;
+  height = 1;
+  private drag: { mode: 'orbit' | 'pan'; x: number; y: number; moved: boolean } | null = null;
+  private raf = 0;
+  private resizeObs: ResizeObserver;
+
+  constructor(private host: HTMLElement, private onPick: (id: string | null, shift: boolean) => void) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    host.appendChild(this.renderer.domElement);
+    this.renderer.domElement.className = 'block h-full w-full outline-none';
+    this.camera.up.set(0, 0, 1);
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial());
+    this.scene.add(this.hemi, this.light, this.light.target, this.ground, this.content);
+    this.resizeObs = new ResizeObserver(() => this.resize());
+    this.resizeObs.observe(host);
+    this.bindInput();
+    this.applyTheme();
+    this.resize();
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    this.resizeObs.disconnect();
+    this.clear();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  resize() {
+    this.width = this.host.clientWidth || 1;
+    this.height = this.host.clientHeight || 1;
+    this.renderer.setSize(this.width, this.height);
+    this.camera.aspect = this.width / this.height;
+    this.camera.updateProjectionMatrix();
+    this.render();
+  }
+
+  applyTheme() {
+    this.renderer.setClearColor(token('--fd-canvas'));
+    (this.ground.material as THREE.MeshLambertMaterial).color = token('--fd-ground');
+  }
+
+  render() {
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame(() => this.draw());
+  }
+
+  private draw() {
+    this.camera.position.copy(v3(this.cam.eye()));
+    this.camera.lookAt(v3(this.cam.target));
+    this.camera.updateMatrixWorld();
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    this.light.position.copy(this.camera.position).addScaledVector(right, this.cam.distance * 0.4).add(new THREE.Vector3(0, 0, this.cam.distance * 0.8));
+    this.light.target.position.copy(v3(this.cam.target));
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private clear() {
+    for (const o of [...this.content.children]) {
+      this.content.remove(o);
+      const m = o as THREE.Mesh;
+      if (m.geometry && m.geometry !== this.unitBox) m.geometry.dispose();
+      const mat = m.material as THREE.Material | undefined;
+      mat?.dispose();
+    }
+    this.pickables = [];
+  }
+
+  /** Rebuild the scene from the layout. */
+  build(layout: Layout, o: { loads: boolean; selection: string[]; hover: string | null }) {
+    this.clear();
+    const solids = sceneSolids(layout, { loads: o.loads });
+    const selected = new Set(o.selection);
+    const selColour = token('--fd-select');
+    const boxes = new Map<Material, Extract<Solid, { kind: 'box' }>[]>();
+    for (const s of solids) {
+      if (s.kind === 'box') {
+        const list = boxes.get(s.material) ?? [];
+        list.push(s);
+        boxes.set(s.material, list);
+      } else {
+        this.addSlab(s, selected.has(s.elementId) || s.elementId === o.hover ? selColour : null);
+      }
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
+    for (const [material, list] of boxes) {
+      const base = token(materialToken(material));
+      const opacity = OPACITY[material] ?? 1;
+      const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+      const mesh = new THREE.InstancedMesh(this.unitBox, mat, list.length);
+      const ids: string[] = [];
+      list.forEach((b, i) => {
+        q.setFromAxisAngle(zAxis, (b.rotationDeg * Math.PI) / 180);
+        m4.compose(new THREE.Vector3(...b.center), q, new THREE.Vector3(Math.max(b.size[0], 1), Math.max(b.size[1], 1), Math.max(b.size[2], 1)));
+        mesh.setMatrixAt(i, m4);
+        const hl = selected.has(b.elementId) || b.elementId === o.hover;
+        mesh.setColorAt(i, hl ? base.clone().lerp(selColour, 0.6) : base);
+        ids.push(b.elementId);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.userData.ids = ids;
+      this.content.add(mesh);
+      this.pickables.push(mesh);
+    }
+    this.sizeGround(layout);
+    this.render();
+  }
+
+  private addSlab(s: Extract<Solid, { kind: 'slab' }>, highlight: THREE.Color | null) {
+    if (s.polygon.length < 3) return;
+    const shape = new THREE.Shape(s.polygon.map(([x, y]) => new THREE.Vector2(x, y)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: Math.max(s.z1 - s.z0, 1), bevelEnabled: false });
+    geo.translate(0, 0, s.z0);
+    const zone = s.material.startsWith('zone_');
+    const base = token(materialToken(s.material));
+    const colour = highlight ? base.clone().lerp(highlight, 0.5) : base;
+    const opacity = zone ? (highlight ? 0.55 : 0.3) : (OPACITY[s.material] ?? 1);
+    const mat = new THREE.MeshLambertMaterial({ color: colour, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, polygonOffset: true, polygonOffsetFactor: -1 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.userData.id = s.elementId;
+    if (zone) mesh.renderOrder = 1;
+    this.content.add(mesh);
+    this.pickables.push(mesh);
+  }
+
+  private sizeGround(layout: Layout) {
+    const b = bounds(layout.elements.flatMap((e) => elementPoints(layout, e)).concat(layout.site.boundary ?? []));
+    const c: V3 = b ? [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, -40] : [0, 0, -40];
+    const size = b ? Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1]) * 1.6 + 40000 : 200000;
+    this.ground.position.set(c[0], c[1], c[2]);
+    this.ground.scale.set(size, size, 1);
+    if (this.grid) {
+      this.scene.remove(this.grid);
+      this.grid.geometry.dispose();
+    }
+    const step = 5000;
+    const n = Math.ceil(size / step);
+    this.grid = new THREE.GridHelper(n * step, n, token('--fd-grid-major'), token('--fd-grid-minor'));
+    this.grid.rotation.x = Math.PI / 2;
+    this.grid.position.set(Math.round(c[0] / step) * step, Math.round(c[1] / step) * step, -35);
+    (this.grid.material as THREE.Material).depthWrite = false;
+    this.scene.add(this.grid);
+  }
+
+  frame(layout: Layout, ids?: string[]) {
+    const els = ids?.length ? layout.elements.filter((e) => ids.includes(e.id)) : layout.elements;
+    const b = bounds(els.flatMap((e) => elementPoints(layout, e)));
+    if (!b) return;
+    const r = Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1]) / 2;
+    this.cam.frame([(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, 0], Math.max(r, 3000));
+    this.render();
+  }
+
+  // --- picking and input -----------------------------------------------------
+
+  private ndc(x: number, y: number) {
+    return new THREE.Vector2((x / this.width) * 2 - 1, -(y / this.height) * 2 + 1);
+  }
+
+  pick(x: number, y: number): { id: string; point: V3 } | null {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(this.ndc(x, y), this.camera);
+    const hit = rc.intersectObjects(this.pickables, false)[0];
+    if (!hit) return null;
+    const ud = hit.object.userData as { ids?: string[]; id?: string };
+    const id = ud.ids && hit.instanceId != null ? ud.ids[hit.instanceId] : ud.id;
+    return id ? { id, point: [hit.point.x, hit.point.y, hit.point.z] } : null;
+  }
+
+  private groundAt(x: number, y: number): V3 | null {
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(this.ndc(x, y), this.camera);
+    const p = new THREE.Vector3();
+    return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), p) ? [p.x, p.y, p.z] : null;
+  }
+
+  private axes() {
+    const m = this.camera.matrixWorld;
+    const r = new THREE.Vector3().setFromMatrixColumn(m, 0), u = new THREE.Vector3().setFromMatrixColumn(m, 1);
+    return { right: [r.x, r.y, r.z] as V3, up: [u.x, u.y, u.z] as V3 };
+  }
+
+  private bindInput() {
+    const el = this.renderer.domElement;
+    el.tabIndex = 0;
+    const xy = (e: MouseEvent) => {
+      const r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const { x, y } = xy(e);
+      // Mouse wheel against trackpad, guessed from the wheel delta steps, as Roughcut does.
+      const wd = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0;
+      const mouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && wd !== 0 && wd % 120 === 0);
+      if (e.ctrlKey || mouseWheel) {
+        this.cam.zoom(Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0015)), this.pick(x, y)?.point ?? this.groundAt(x, y));
+      } else if (e.shiftKey) {
+        const { right, up } = this.axes();
+        this.cam.pan(-e.deltaX, -e.deltaY, right, up, this.height);
+      } else {
+        this.cam.orbit(e.deltaX, e.deltaY);
+      }
+      this.render();
+    }, { passive: false });
+    el.addEventListener('pointerdown', (e) => {
+      el.focus();
+      const pan = e.button === 1 || e.button === 2 || e.shiftKey;
+      this.drag = { mode: pan ? 'pan' : 'orbit', x: e.clientX, y: e.clientY, moved: false };
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', (e) => {
+      const d = this.drag;
+      if (!d) return;
+      const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
+      if (!d.moved && Math.hypot(dx, dy) < 4) return;
+      d.moved = true;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      if (d.mode === 'orbit') this.cam.orbit(-dx * 1.2, dy * 1.2);
+      else {
+        const { right, up } = this.axes();
+        this.cam.pan(dx, dy, right, up, this.height);
+      }
+      this.render();
+    });
+    el.addEventListener('pointerup', (e) => {
+      const d = this.drag;
+      this.drag = null;
+      el.releasePointerCapture(e.pointerId);
+      if (d && !d.moved && e.button === 0) {
+        const { x, y } = xy(e);
+        this.onPick(this.pick(x, y)?.id ?? null, e.shiftKey);
+      }
+    });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+}

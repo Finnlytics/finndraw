@@ -1,0 +1,489 @@
+import { CircleCheck, CircleExclamationPoint, Copy, Focus, RotateCw, Trash } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { findComponent, palletFrom } from '@/model/components';
+import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/model/defaults';
+import { buildingEdge, ofType } from '@/model/geometry';
+import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
+import {
+  type BinRules, DOOR_TYPES, type Element, LEVELLER_TYPES, RACKING_TYPES, TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
+} from '@/model/types';
+import { editLength, formatArea, parseLength } from '@/model/units';
+import { area, dist } from '@/model/vec2';
+import { formatAddress } from '@/model/address';
+import { DEFAULT_LEVELLER } from '@/model/ops';
+import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectField, Stat, TextField } from './Fields';
+import { useEditor } from './useEditor';
+
+const TYPE_LABEL: Record<Element['type'], string> = {
+  building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Column grid', door: 'Door', zone: 'Zone',
+  racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
+  marshalling_lanes: 'Marshalling lanes', road: 'Road',
+};
+
+const opts = <T extends string>(values: readonly T[], label: (v: T) => string = (v) => v.replace(/_/g, ' ')) =>
+  values.map((v) => ({ value: v, label: label(v) }));
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function PropertiesPanel() {
+  const ed = useEditor();
+  const sel = ed.selection.map((id) => ed.element(id)).filter((e): e is Element => !!e);
+  return (
+    <aside className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-card lg:flex" aria-label="Properties">
+      {sel.length === 0 && <SitePanel />}
+      {sel.length === 1 && <ElementPanel el={sel[0]} />}
+      {sel.length > 1 && (
+        <Section title={`${sel.length} selected`}>
+          <SelectionActions />
+        </Section>
+      )}
+      <IssuesPanel />
+    </aside>
+  );
+}
+
+function SelectionActions({ focusable = true }: { focusable?: boolean }) {
+  const ed = useEditor();
+  const turnable = ed.selection.some((id) => { const el = ed.element(id); return el && 'rotationDeg' in el; });
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <Button size="sm" variant="outline" onClick={() => ed.duplicateSelection()} title="Duplicate (Ctrl or Cmd+D)"><Copy />Duplicate</Button>
+      {turnable && <Button size="sm" variant="outline" onClick={() => ed.rotateSelection(90)} title="Turn a quarter (Q)"><RotateCw />Turn</Button>}
+      {focusable && <Button size="sm" variant="outline" onClick={() => ed.zoomExtents(true)} title="Frame (Shift+F)"><Focus />Frame</Button>}
+      <Button size="sm" variant="outline" className="text-destructive" onClick={() => ed.deleteSelection()} title="Delete"><Trash />Delete</Button>
+    </div>
+  );
+}
+
+function SitePanel() {
+  const ed = useEditor();
+  const l = ed.layout;
+  const w = ed.wms;
+  const buildings = ofType(l, 'building');
+  const floor = buildings.reduce((s, b) => s + area(b.outline), 0);
+  const pallets = w.bins.reduce((s, b) => s + (b.binType === 'pallet' ? b.maxPalletPositions ?? 0 : 0), 0);
+  const byType = w.bins.reduce<Record<string, number>>((acc, b) => ({ ...acc, [b.binType]: (acc[b.binType] ?? 0) + 1 }), {});
+  const example = formatAddress(l.addressing.pattern, { aisle: '03', bay: 7, level: 2, position: 1, run: 'Run 1' });
+  return (
+    <>
+      <Section title="Site">
+        <TextField label="Layout name" value={l.name} onChange={(v) => v && ed.updateLayout((x) => { x.name = v; })} />
+        <TextField label="Site name" value={l.site.name} onChange={(v) => v && ed.updateLayout((x) => { x.site.name = v; })} />
+        <TextField label="Facility code" value={l.site.facilityCode} placeholder="FinnWMS code" onChange={(v) => ed.updateLayout((x) => {
+          if (v) x.site.facilityCode = v;
+          else delete x.site.facilityCode;
+        })} />
+        <TextField label="Bin addresses" value={l.addressing.pattern} onChange={(v) => v && ed.updateLayout((x) => { x.addressing.pattern = v; })} />
+        <p className="text-xs text-muted-foreground">
+          Aisle 03, bay 7, level 2, position 1 reads <span className="font-mono text-foreground">{example}</span>. Tokens: {'{aisle} {bay} {level} {levelLetter} {position} {positionLetter} {run}'}, and {'{bay:3}'} pads to three digits.
+        </p>
+      </Section>
+      <Section title="For FinnWMS">
+        <Stat label="Floor area" value={formatArea(floor, ed.units)} />
+        <Stat label="Zones" value={w.zones.length} />
+        <Stat label="Aisles" value={w.aisles.length} />
+        <Stat label="Bins" value={w.bins.length.toLocaleString('en-GB')} />
+        {Object.entries(byType).map(([t, n]) => <Stat key={t} label={`  ${t.replace('_', ' ')}`} value={n.toLocaleString('en-GB')} />)}
+        <Stat label="Pallet positions" value={pallets.toLocaleString('en-GB')} />
+        <Stat label="Dock doors" value={w.docks.length} />
+        <Stat label="Yard slots" value={w.yardSlots.length} />
+        <Button size="sm" variant="outline" className="mt-1 w-full" onClick={() => ed.exportWms()}>Export for FinnWMS</Button>
+      </Section>
+    </>
+  );
+}
+
+function IssuesPanel() {
+  const ed = useEditor();
+  const issues = ed.issues;
+  return (
+    <Section title="Checks">
+      {issues.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-success"><CircleCheck className="h-4 w-4" />No problems found</p>
+      ) : (
+        <ul className="space-y-1.5" aria-live="polite">
+          {issues.slice(0, 30).map((i, k) => (
+            <li key={k}>
+              <button
+                type="button"
+                className="flex w-full items-start gap-2 rounded-md p-1 text-left text-xs hover:bg-muted/40"
+                onClick={() => i.elementId && ed.select(i.elementId)}
+              >
+                <CircleExclamationPoint className={i.level === 'error' ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive' : 'mt-0.5 h-3.5 w-3.5 shrink-0 text-warning'} />
+                <span>{i.message}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function ElementPanel({ el }: { el: Element }) {
+  const ed = useEditor();
+  const set = (patch: Record<string, unknown>) => ed.update(el.id, patch);
+  const comp = findComponent(ed.library, el.componentId);
+  return (
+    <>
+      <Section title={TYPE_LABEL[el.type]}>
+        <TextField label="Name" value={el.name} onChange={(v) => set({ name: v })} />
+        <Body el={el} set={set} />
+        <TextField label="Notes" value={el.notes} onChange={(v) => set({ notes: v })} />
+        <p className="font-mono text-[11px] text-muted-foreground" title="Stable id: FinnWMS matches on it when it re-imports">{el.id}</p>
+        <SelectionActions />
+      </Section>
+      {comp && (
+        <Section title="Component">
+          <p className="text-sm font-medium">{comp.name}</p>
+          {comp.description && <p className="text-xs text-muted-foreground">{comp.description}</p>}
+          <div className="flex flex-wrap gap-1">{comp.regions.map((r) => <Badge key={r} variant="muted">{r.toUpperCase()}</Badge>)}</div>
+          {comp.clearances?.map((c) => (
+            <div key={c.name} className="rounded-md border border-border p-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span>{cap(c.name)}</span>
+                <span className="font-medium tabular-nums">{ed.fmt(c.valueMm)}</span>
+              </div>
+              <div className="mt-1 flex items-start gap-1.5 text-muted-foreground">
+                <Badge variant={c.confirmed ? 'success' : 'warning'} className="shrink-0 px-1.5 py-0 text-[10px]">{c.confirmed ? 'Sourced' : 'Check'}</Badge>
+                <span>{c.source}</span>
+              </div>
+            </div>
+          ))}
+        </Section>
+      )}
+    </>
+  );
+}
+
+type Setter = (patch: Record<string, unknown>) => void;
+
+function RulesFields({ rules, onChange, fallback }: { rules: BinRules | undefined; onChange: (r: BinRules | undefined) => void; fallback?: BinRules }) {
+  const r = rules ?? {};
+  const put = (patch: Partial<BinRules>) => {
+    const next = { ...r, ...patch };
+    for (const k of Object.keys(next) as (keyof BinRules)[]) if (next[k] === undefined) delete next[k];
+    onChange(Object.keys(next).length ? next : undefined);
+  };
+  return (
+    <div className="space-y-2">
+      <CheckField label="One owner per bin" value={r.singleOwner} fallback={fallback?.singleOwner ?? false} onChange={(v) => put({ singleOwner: v })} />
+      <CheckField label="One lot per bin" value={r.singleLot} fallback={fallback?.singleLot ?? false} onChange={(v) => put({ singleLot: v })} />
+      <CheckField label="One expiry date per bin" value={r.singleExpiry} fallback={fallback?.singleExpiry ?? false} onChange={(v) => put({ singleExpiry: v })} />
+      <NumberField label="Max weight, kg" value={r.maxWeightKg} min={0} onChange={(v) => put({ maxWeightKg: v })} hint="Leave empty for the default" />
+    </div>
+  );
+}
+
+function Body({ el, set }: { el: Element; set: Setter }) {
+  const ed = useEditor();
+  const l = ed.layout;
+  switch (el.type) {
+    case 'building':
+      return (
+        <>
+          <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+          <LengthField label="Wall thickness" value={el.wallThicknessMm} onChange={(v) => set({ wallThicknessMm: v })} />
+          <Stat label="Floor area" value={formatArea(area(el.outline), ed.units)} />
+          <Stat label="Corners" value={el.outline.length} />
+          <Stat label="Doors" value={ofType(l, 'door').filter((d) => d.buildingId === el.id).length} />
+        </>
+      );
+    case 'wall':
+      return (
+        <>
+          <SelectField label="Type" value={el.wallType ?? 'partition'} options={opts(['partition', 'fire', 'insulated', 'mesh'] as const)} onChange={(v) => set({ wallType: v })} />
+          <LengthField label="Thickness" value={el.thicknessMm} onChange={(v) => set({ thicknessMm: v })} />
+          <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+          <PointField label="Start" value={el.start} onChange={(p) => set({ start: p })} />
+          <PointField label="End" value={el.end} onChange={(p) => set({ end: p })} />
+          <Stat label="Length" value={ed.fmt(dist(el.start, el.end))} />
+        </>
+      );
+    case 'column':
+      return (
+        <>
+          <PointField label="Position" value={el.position} onChange={(p) => set({ position: p })} />
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => set({ widthMm: v })} />
+          <LengthField label="Depth" value={el.depthMm} onChange={(v) => set({ depthMm: v })} />
+          <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+        </>
+      );
+    case 'column_grid':
+      return (
+        <>
+          <PointField label="First column" value={el.origin} onChange={(p) => set({ origin: p })} />
+          <NumberField label="Columns along x" value={el.countX} integer min={1} onChange={(v) => v && set({ countX: v })} />
+          <NumberField label="Columns along y" value={el.countY} integer min={1} onChange={(v) => v && set({ countY: v })} />
+          <LengthField label="Spacing x" value={el.spacingXMm} onChange={(v) => set({ spacingXMm: v })} />
+          <LengthField label="Spacing y" value={el.spacingYMm} onChange={(v) => set({ spacingYMm: v })} />
+          <LengthField label="Column size" value={el.widthMm} onChange={(v) => set({ widthMm: v, depthMm: v })} />
+          <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+        </>
+      );
+    case 'door': {
+      const b = l.elements.find((x) => x.id === el.buildingId);
+      const edge = b?.type === 'building' ? buildingEdge(b, el.edge) : null;
+      const zones = ofType(l, 'zone');
+      return (
+        <>
+          <SelectField label="Type" value={el.doorType} options={opts(DOOR_TYPES, (v) => cap(v.replace('_', ' ')))} onChange={(v) => set({ doorType: v, ...(v === 'dock' ? {} : { leveller: null }) })} />
+          <TextField label="Door number" value={el.doorNumber} onChange={(v) => set({ doorNumber: v })} />
+          <LengthField label="From corner" value={el.offsetMm} onChange={(v) => set({ offsetMm: v })} hint="Distance along the wall from its start corner to the door centre" />
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => set({ widthMm: v })} />
+          <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
+          <LengthField label="Dock height" value={el.sillHeightMm ?? 0} onChange={(v) => set({ sillHeightMm: v })} />
+          <SelectField label="Direction" value={el.direction ?? 'both'} options={opts(['inbound', 'outbound', 'both'] as const, cap)} onChange={(v) => set({ direction: v })} />
+          <SelectField
+            label="Opens onto"
+            value={el.opensOntoZoneId ?? '_auto'}
+            options={[{ value: '_auto', label: 'The zone inside it' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]}
+            onChange={(v) => set({ opensOntoZoneId: v === '_auto' ? undefined : v })}
+          />
+          {el.doorType === 'dock' && (
+            <>
+              <CheckField label="Dock shelter" value={el.shelter} fallback={false} onChange={(v) => set({ shelter: v })} />
+              <SelectField
+                label="Leveller"
+                value={el.leveller?.levellerType ?? 'none'}
+                options={[{ value: 'none', label: 'None' }, ...opts(LEVELLER_TYPES, (v) => cap(v.replace(/_/g, ' ')))]}
+                onChange={(v) => set({ leveller: v === 'none' ? null : { ...(el.leveller ?? DEFAULT_LEVELLER), levellerType: v } })}
+              />
+              {el.leveller && (
+                <>
+                  <LengthField label="Leveller length" value={el.leveller.lengthMm} onChange={(v) => set({ leveller: { ...el.leveller!, lengthMm: v } })} />
+                  <LengthField label="Leveller width" value={el.leveller.widthMm} onChange={(v) => set({ leveller: { ...el.leveller!, widthMm: v } })} />
+                  <NumberField label="Capacity, kg" value={el.leveller.capacityKg} min={0} onChange={(v) => set({ leveller: { ...el.leveller!, capacityKg: v } })} />
+                </>
+              )}
+            </>
+          )}
+          {edge && <Stat label="Wall length" value={ed.fmt(edge.length)} />}
+        </>
+      );
+    }
+    case 'zone': {
+      const s = zoneSettings(el);
+      const d = ZONE_DEFAULTS[el.zoneType];
+      const bins = ed.wms.bins.filter((b) => b.zoneId === el.id).length;
+      return (
+        <>
+          <TextField label="Code" value={el.code} onChange={(v) => set({ code: v })} />
+          <SelectField label="Zone type" value={el.zoneType} options={opts(ZONE_TYPES, (v) => ZONE_LABELS[v])} onChange={(v) => set({ zoneType: v })} />
+          <SelectField
+            label="FinnWMS type"
+            value={el.wmsZoneType ?? '_auto'}
+            options={[{ value: '_auto', label: `${d.wmsZoneType.replace('_', ' ')} (default)` }, ...opts(WMS_ZONE_TYPES)]}
+            onChange={(v) => set({ wmsZoneType: v === '_auto' ? undefined : v })}
+          />
+          <SelectField
+            label="Temperature"
+            value={el.temperatureZone ?? '_auto'}
+            options={[{ value: '_auto', label: `${d.temperatureZone ?? 'not set'} (default)` }, ...opts(TEMPERATURE_ZONES)]}
+            onChange={(v) => set({ temperatureZone: v === '_auto' ? undefined : v })}
+          />
+          {s.temperatureRangeC && (
+            <Row label="Range, °C">
+              <div className="grid grid-cols-2 gap-1.5">
+                <NumberInline value={s.temperatureRangeC.minC} onChange={(minC) => set({ temperatureRangeC: { ...s.temperatureRangeC!, minC } })} label="Lowest" />
+                <NumberInline value={s.temperatureRangeC.maxC} onChange={(maxC) => set({ temperatureRangeC: { ...s.temperatureRangeC!, maxC } })} label="Highest" />
+              </div>
+            </Row>
+          )}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <CheckField label="Pickable" value={el.pickable} fallback={d.pickable} onChange={(v) => set({ pickable: v })} />
+            <CheckField label="Allocatable" value={el.allocatable} fallback={d.allocatable} onChange={(v) => set({ allocatable: v })} />
+            <CheckField label="Quarantine" value={el.quarantine} fallback={d.quarantine} onChange={(v) => set({ quarantine: v })} hint="A physical quarantine area: stock put here is held" />
+            <CheckField label="Restricted" value={el.restrictedAccess} fallback={d.restrictedAccess} onChange={(v) => set({ restrictedAccess: v })} hint="Only named people may go in" />
+            <CheckField label="Hazmat" value={el.hazmatCertified} fallback={d.hazmatCertified} onChange={(v) => set({ hazmatCertified: v })} />
+          </div>
+          <p className="pt-1 text-xs font-medium text-muted-foreground">Bin defaults in this zone</p>
+          <RulesFields rules={el.binRules} onChange={(r) => set({ binRules: r })} />
+          <Stat label="Area" value={formatArea(area(el.polygon), ed.units)} />
+          <Stat label="Bins" value={bins.toLocaleString('en-GB')} />
+        </>
+      );
+    }
+    case 'racking_run': {
+      const fit = fitBayWidth(el, 75);
+      const clear = levelClearHeights(el);
+      const bins = ed.wms.bins.filter((b) => b.source.elementId === el.id);
+      const aisles = ofType(l, 'aisle');
+      const pallets = ed.library.filter((c) => c.family === 'pallet');
+      const levelsText = el.levels.map((x) => editLength(x.heightMm, ed.units)).join(', ');
+      return (
+        <>
+          <SelectField label="Type" value={el.rackingType} options={opts(RACKING_TYPES, (v) => RACKING_LABELS[v])} onChange={(v) => set({ rackingType: v })} />
+          <SelectField label="Layout" value={el.configuration} options={[{ value: 'single', label: 'Single' }, { value: 'back_to_back', label: 'Back to back' }]} onChange={(v) => set({ configuration: v })} />
+          <NumberField label="Bays" value={el.bays} integer min={1} onChange={(v) => v && set({ bays: v })} />
+          <LengthField label="Bay width" value={el.bayWidthMm} onChange={(v) => set({ bayWidthMm: v })} hint="Upright centre to upright centre" />
+          {fit && fit !== el.bayWidthMm && (
+            <Button size="sm" variant="ghost" className="h-7 w-full text-xs" onClick={() => set({ bayWidthMm: fit })}>
+              Fit bays to the pallets ({ed.fmt(fit)}, 75 mm gaps; check against EN 15620 or MH16.1)
+            </Button>
+          )}
+          <LengthField label="Depth" value={el.depthMm} onChange={(v) => set({ depthMm: v })} />
+          {el.configuration === 'back_to_back' && <LengthField label="Flue gap" value={el.flueGapMm} onChange={(v) => set({ flueGapMm: v })} />}
+          <LengthField label="Upright height" value={el.uprightHeightMm} onChange={(v) => set({ uprightHeightMm: v })} />
+          <Row label="Level heights" hint="Load surface of each level from the floor, lowest first, separated by commas">
+            <LevelsInput text={levelsText} onCommit={(t) => {
+              const hs = t.split(/[,;]/).map((x) => parseLength(x, ed.units));
+              if (!hs.length || hs.some((h) => h === null || h < 0)) return false;
+              set({ levels: (hs as number[]).map((heightMm, i) => ({ ...el.levels[i], heightMm })) });
+            }} />
+          </Row>
+          <p className="text-[11px] text-muted-foreground">Clear heights: {clear.map((c) => ed.fmt(c)).join(', ')}</p>
+          <NumberField label="Per level" value={el.positionsPerLevel} integer min={1} onChange={(v) => v && set({ positionsPerLevel: v })} hint="Pallets or locations side by side in a bay on each level" />
+          <NumberField label="Pallets deep" value={el.palletsDeep} integer min={1} onChange={(v) => set({ palletsDeep: v })} />
+          <SelectField
+            label="Pallet"
+            value={el.pallet?.id ?? '_none'}
+            options={[{ value: '_none', label: 'Not set' }, ...pallets.map((p) => ({ value: palletFrom(p).id, label: p.name }))]}
+            onChange={(v) => set({ pallet: v === '_none' ? undefined : palletFrom(pallets.find((p) => palletFrom(p).id === v)!) })}
+          />
+          {el.pallet && (
+            <SelectField label="Pallet faces aisle" value={el.palletOrientation ?? 'short_side_to_aisle'} options={[{ value: 'short_side_to_aisle', label: 'Short side' }, { value: 'long_side_to_aisle', label: 'Long side' }]} onChange={(v) => set({ palletOrientation: v })} />
+          )}
+          <LengthField label="Load height" value={el.loadHeightMm} onChange={(v) => set({ loadHeightMm: v })} />
+          <NumberField label="Load weight, kg" value={el.loadWeightKg} min={0} onChange={(v) => set({ loadWeightKg: v })} hint="Per pallet. A parameter of the load, not the pallet type" />
+          <SelectField
+            label="Front aisle"
+            value={el.aisleId ?? '_auto'}
+            options={[{ value: '_auto', label: 'The aisle in front' }, ...aisles.map((a) => ({ value: a.id, label: `Aisle ${a.code}` }))]}
+            onChange={(v) => set({ aisleId: v === '_auto' ? undefined : v })}
+          />
+          {el.configuration === 'back_to_back' && (
+            <SelectField
+              label="Back aisle"
+              value={el.backAisleId ?? '_auto'}
+              options={[{ value: '_auto', label: 'The aisle behind' }, ...aisles.map((a) => ({ value: a.id, label: `Aisle ${a.code}` }))]}
+              onChange={(v) => set({ backAisleId: v === '_auto' ? undefined : v })}
+            />
+          )}
+          <Row label="Bay numbers" hint="First number and step along the run. Step 2 gives odd or even numbers">
+            <div className="grid grid-cols-2 gap-1.5">
+              <NumberInline label="First" value={el.bayNumbering?.start ?? 1} onChange={(start) => set({ bayNumbering: { start, step: el.bayNumbering?.step ?? 1 } })} />
+              <NumberInline label="Step" value={el.bayNumbering?.step ?? 1} onChange={(step) => step > 0 && set({ bayNumbering: { start: el.bayNumbering?.start ?? 1, step } })} />
+            </div>
+          </Row>
+          {el.configuration === 'back_to_back' && (
+            <Row label="Back bay numbers">
+              <div className="grid grid-cols-2 gap-1.5">
+                <NumberInline label="First" value={el.backBayNumbering?.start ?? el.bayNumbering?.start ?? 1} onChange={(start) => set({ backBayNumbering: { start, step: el.backBayNumbering?.step ?? el.bayNumbering?.step ?? 1 } })} />
+                <NumberInline label="Step" value={el.backBayNumbering?.step ?? el.bayNumbering?.step ?? 1} onChange={(step) => step > 0 && set({ backBayNumbering: { start: el.backBayNumbering?.start ?? 1, step } })} />
+              </div>
+            </Row>
+          )}
+          <p className="pt-1 text-xs font-medium text-muted-foreground">Bin rules for this run</p>
+          <RulesFields rules={el.binRules} onChange={(r) => set({ binRules: r })} />
+          <PointField label="Front left corner" value={el.position} onChange={(p) => set({ position: p })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+          <Stat label="Length" value={ed.fmt(runLength(el))} />
+          <Stat label="Depth overall" value={ed.fmt(runDepth(el))} />
+          <Stat label="Bins" value={bins.length.toLocaleString('en-GB')} />
+          {bins.length > 0 && <Stat label="Addresses" value={<span className="font-mono text-xs">{bins[0].label} to {bins[bins.length - 1].label}</span>} />}
+        </>
+      );
+    }
+    case 'aisle':
+      return (
+        <>
+          <TextField label="Code" value={el.code} onChange={(v) => v && set({ code: v })} />
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => set({ widthMm: v })} />
+          <PointField label="Start" value={el.start} onChange={(p) => set({ start: p })} />
+          <PointField label="End" value={el.end} onChange={(p) => set({ end: p })} />
+          <SelectField
+            label="Zone"
+            value={el.zoneId ?? '_auto'}
+            options={[{ value: '_auto', label: 'The zone it is in' }, ...ofType(l, 'zone').map((z) => ({ value: z.id, label: z.name }))]}
+            onChange={(v) => set({ zoneId: v === '_auto' ? undefined : v })}
+          />
+          <Stat label="Length" value={ed.fmt(dist(el.start, el.end))} />
+        </>
+      );
+    case 'gate':
+      return (
+        <>
+          <TextField label="Code" value={el.code} onChange={(v) => set({ code: v })} />
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => set({ widthMm: v })} />
+          <SelectField label="Direction" value={el.direction} options={opts(['in', 'out', 'both'] as const, cap)} onChange={(v) => set({ direction: v })} />
+          <CheckField label="Gatehouse" value={el.gatehouse} fallback={false} onChange={(v) => set({ gatehouse: v })} />
+          <PointField label="Position" value={el.position} onChange={(p) => set({ position: p })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+        </>
+      );
+    case 'parking':
+    case 'trailer_bays':
+      return (
+        <>
+          <TextField label="Code" value={el.code} onChange={(v) => set({ code: v })} />
+          {el.type === 'parking' && <SelectField label="Vehicle" value={el.vehicle} options={opts(['car', 'van', 'hgv'] as const, (v) => (v === 'hgv' ? 'HGV' : cap(v)))} onChange={(v) => set({ vehicle: v })} />}
+          <NumberField label="Bays" value={el.count} integer min={1} onChange={(v) => v && set({ count: v })} />
+          <LengthField label="Bay width" value={el.bayWidthMm} onChange={(v) => set({ bayWidthMm: v })} />
+          <LengthField label="Bay length" value={el.bayDepthMm} onChange={(v) => set({ bayDepthMm: v })} />
+          <PointField label="Position" value={el.position} onChange={(p) => set({ position: p })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+        </>
+      );
+    case 'marshalling_lanes':
+      return (
+        <>
+          <TextField label="Code" value={el.code} onChange={(v) => set({ code: v })} />
+          <NumberField label="Lanes" value={el.count} integer min={1} onChange={(v) => v && set({ count: v })} />
+          <LengthField label="Lane width" value={el.laneWidthMm} onChange={(v) => set({ laneWidthMm: v })} />
+          <LengthField label="Lane length" value={el.laneLengthMm} onChange={(v) => set({ laneLengthMm: v })} />
+          <SelectField
+            label="Loads through"
+            value={el.doorId ?? '_none'}
+            options={[{ value: '_none', label: 'Not set' }, ...ofType(l, 'door').filter((d) => d.doorType === 'dock').map((d) => ({ value: d.id, label: d.doorNumber ?? d.name ?? d.id }))]}
+            onChange={(v) => set({ doorId: v === '_none' ? undefined : v })}
+          />
+          <PointField label="Position" value={el.position} onChange={(p) => set({ position: p })} />
+          <NumberField label="Rotation, °" value={el.rotationDeg} onChange={(v) => set({ rotationDeg: v ?? 0 })} />
+        </>
+      );
+    case 'road':
+      return (
+        <>
+          <LengthField label="Width" value={el.widthMm} onChange={(v) => set({ widthMm: v })} />
+          <CheckField label="One way" value={el.oneWay} fallback={false} onChange={(v) => set({ oneWay: v })} />
+          <Stat label="Length" value={ed.fmt(el.points.slice(1).reduce((s, p, i) => s + dist(el.points[i], p), 0))} />
+        </>
+      );
+  }
+}
+
+function NumberInline({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+  return (
+    <input
+      aria-label={label}
+      title={label}
+      defaultValue={value}
+      key={value}
+      inputMode="decimal"
+      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onBlur={(e) => {
+        const v = Number(e.target.value);
+        if (Number.isFinite(v) && v !== value) onChange(v);
+      }}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+    />
+  );
+}
+
+function LevelsInput({ text, onCommit }: { text: string; onCommit: (t: string) => boolean | void }) {
+  return (
+    <input
+      aria-label="Level heights"
+      defaultValue={text}
+      key={text}
+      className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onBlur={(e) => {
+        if (e.target.value !== text && onCommit(e.target.value) === false) e.target.value = text;
+      }}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+    />
+  );
+}

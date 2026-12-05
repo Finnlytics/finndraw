@@ -1,0 +1,773 @@
+/**
+ * Drawing tools for the plan view. Each tool turns pointer events (in plan millimetres) and typed
+ * measurements into layout edits, and draws its preview into the editor's overlay. The tool
+ * pattern (a hint, a measurements box label, typed values on Enter) follows Roughcut's tools.
+ */
+import { findComponent } from '@/model/components';
+import { RACKING_PRESETS, ZONE_LABELS } from '@/model/defaults';
+import {
+  buildingEdge, clampDoorOffset, doorPlace, hitElement, nearestBuildingEdge, ofType, outlines, translateElement,
+} from '@/model/geometry';
+import { addElement, buildElement, type ElementInput } from '@/model/ops';
+import { faceProbe, runDepth, runLength } from '@/model/racking';
+import type { Element, Layout, Point, RackingRun } from '@/model/types';
+import { parseLength } from '@/model/units';
+import { add, area, deg, dist, len, norm, pointInPolygon, rotate, scale, sub, tidyPoint } from '@/model/vec2';
+import type { Editor } from './editor';
+import { SNAP_LABEL, type Snap, type SnapKind, infer, snapColour } from './snap';
+
+export type ToolName =
+  | 'select' | 'building' | 'wall' | 'columns' | 'door' | 'zone' | 'racking' | 'aisle' | 'road' | 'gate'
+  | 'parking' | 'trailer_bays' | 'marshalling';
+
+export interface PtrEvt {
+  /** Cursor on the plan, in millimetres. */
+  p: Point;
+  /** Cursor on screen, in pixels. */
+  x: number;
+  y: number;
+  shift: boolean;
+  alt: boolean;
+}
+
+export type LineTone = 'x' | 'y' | 'inference' | 'plain' | 'guide' | 'track' | 'preview';
+
+export interface Overlay {
+  lines: { a: Point; b: Point; tone: LineTone; dashed?: boolean }[];
+  polys: { points: Point[]; closed: boolean }[];
+  markers: { p: Point; kind: SnapKind | 'track' | 'close' }[];
+  /** Elements not yet placed, drawn faintly. */
+  ghosts: Element[];
+  tip: { text: string; p: Point } | null;
+  box: { a: Point; b: Point; crossing: boolean } | null;
+}
+
+export const emptyOverlay = (): Overlay => ({ lines: [], polys: [], markers: [], ghosts: [], tip: null, box: null });
+
+export abstract class Tool {
+  hint = '';
+  vcbLabel = 'Length';
+  protected last: PtrEvt | null = null;
+
+  constructor(protected ed: Editor) {}
+
+  onDown(_e: PtrEvt) {}
+  onMove(e: PtrEvt) { this.last = e; }
+  onUp(_e: PtrEvt) {}
+  onDouble(_e: PtrEvt) {}
+  /** A typed measurement. Return false if it made no sense here. */
+  onVcb(_text: string): boolean { return false; }
+  onEnter() {}
+  busy() { return false; }
+  takesVcb() { return true; }
+  cancel() {
+    this.ed.overlay = emptyOverlay();
+    this.ed.measure = '';
+    this.ed.emit();
+  }
+  refresh() { if (this.last) this.onMove(this.last); }
+
+  protected snap(e: PtrEvt, from?: Point | null, exclude?: Set<string>): Snap {
+    const ed = this.ed;
+    return infer(
+      { layout: ed.layout, library: ed.library, zoom: ed.plan.zoom, inf: ed.inf, lock: ed.axisLock, exclude, enabled: !ed.noSnap && !e.alt },
+      ed.targets(exclude),
+      e.p,
+      from,
+    );
+  }
+
+  /** Draw the snap marker, the rubber band from `from`, inference lines and the tooltip. */
+  protected drawSnap(o: Overlay, s: Snap, from?: Point | null, extra = '') {
+    if (from) o.lines.push({ a: from, b: s.p, tone: snapColour(s) });
+    for (const t of this.ed.inf.tracked) o.markers.push({ p: t, kind: 'track' });
+    if (s.ref) o.lines.push({ a: s.ref, b: s.p, tone: s.axis === 0 ? 'x' : s.axis === 1 ? 'y' : 'track', dashed: true });
+    if (s.dir && this.ed.inf.refEdge) o.lines.push({ a: this.ed.inf.refEdge.a, b: this.ed.inf.refEdge.b, tone: 'inference' });
+    if (s.kind === 'guide' && s.seg) o.lines.push({ a: s.seg[0], b: s.seg[1], tone: 'guide', dashed: true });
+    if (!['axis', 'grid', 'free', 'parallel', 'perp', 'track'].includes(s.kind)) o.markers.push({ p: s.p, kind: s.kind });
+    const locked = this.ed.axisLock ? ' (locked)' : '';
+    const label = s.ref ? 'From point' : s.kind === 'axis' ? `On ${s.axis === 0 ? 'red (x)' : 'green (y)'} axis${locked}` : SNAP_LABEL[s.kind] + (s.dir ? locked : '');
+    const text = [label, extra].filter(Boolean).join(' · ');
+    o.tip = text ? { text, p: s.p } : null;
+  }
+
+  protected show(o: Overlay) {
+    this.ed.overlay = o;
+    this.ed.emit();
+  }
+
+  protected parse(text: string) {
+    return parseLength(text, this.ed.units);
+  }
+
+  /** Direction for a typed length: the cursor's direction from `from`, or the axis lock. */
+  protected typedDir(from: Point): Point | null {
+    if (this.ed.axisLock) return this.ed.axisLock;
+    if (!this.last) return null;
+    const s = this.snap(this.last, from);
+    const d = sub(s.p, from);
+    return len(d) > 1e-6 ? norm(d) : null;
+  }
+
+  /** Add an element as one undo step and select it. */
+  protected place(input: ElementInput): Element {
+    const el = this.ed.commit(() => addElement(this.ed.layout, input, this.ed.library));
+    this.ed.select(el.id);
+    return el;
+  }
+}
+
+// --- Select ------------------------------------------------------------------
+
+/** How much an element covers, so a small thing on top of a big one wins the click. */
+function footprint(layout: Layout, el: Element): number {
+  const a = outlines(layout, el).reduce((s, p) => s + area(p), 0);
+  return el.type === 'zone' || el.type === 'building' ? a * 4 + 1e9 : a;
+}
+
+export function pickElement(ed: Editor, p: Point, tolPx = 4): Element | null {
+  const tol = tolPx / ed.plan.zoom;
+  let best: { el: Element; a: number } | null = null;
+  for (const el of ed.layout.elements) {
+    if (!hitElement(ed.layout, el, p, tol)) continue;
+    const a = footprint(ed.layout, el);
+    if (!best || a < best.a) best = { el, a };
+  }
+  return best?.el ?? null;
+}
+
+/** The points of an element that can be dragged on their own. */
+export function vertices(el: Element): { p: Point; set: (q: Point) => void }[] {
+  const list = (pts: Point[]) => pts.map((p, i) => ({ p, set: (q: Point) => { pts[i] = q; } }));
+  switch (el.type) {
+    case 'building': return list(el.outline);
+    case 'zone': return list(el.polygon);
+    case 'road': return list(el.points);
+    case 'wall':
+    case 'aisle': return [{ p: el.start, set: (q) => { el.start = q; } }, { p: el.end, set: (q) => { el.end = q; } }];
+    default: return [];
+  }
+}
+
+class SelectTool extends Tool {
+  hint = 'Click to select, Shift to add. Drag to move; drag a corner to reshape. Q turns, Delete removes, arrows nudge.';
+  private drag:
+    | { kind: 'move'; ids: string[]; orig: string; grab: Point; x: number; y: number; started: boolean }
+    | { kind: 'vertex'; id: string; index: number; orig: string; from: Point | null; started: boolean; x: number; y: number }
+    | { kind: 'box'; a: Point; x: number; y: number }
+    | null = null;
+
+  takesVcb() { return false; }
+  busy() { return !!this.drag; }
+
+  private handleAt(e: PtrEvt): { id: string; index: number } | null {
+    const tol = 7 / this.ed.plan.zoom;
+    for (const id of this.ed.selection) {
+      const el = this.ed.element(id);
+      if (!el) continue;
+      const vs = vertices(el);
+      const i = vs.findIndex((v) => dist(v.p, e.p) < tol);
+      if (i >= 0) return { id, index: i };
+    }
+    return null;
+  }
+
+  onDown(e: PtrEvt) {
+    const h = this.handleAt(e);
+    if (h) {
+      const el = this.ed.element(h.id)!;
+      const vs = vertices(el);
+      const prev = vs.length > 1 ? vs[(h.index - 1 + vs.length) % vs.length].p : null;
+      this.drag = { kind: 'vertex', id: h.id, index: h.index, orig: JSON.stringify(el), from: prev, started: false, x: e.x, y: e.y };
+      return;
+    }
+    const hit = pickElement(this.ed, e.p);
+    if (hit) {
+      if (e.shift) this.ed.select(hit.id, true);
+      else if (!this.ed.selection.includes(hit.id)) this.ed.select(hit.id);
+      const ids = this.ed.selection.slice();
+      if (!ids.includes(hit.id)) return;
+      const grab = this.snap(e, null, new Set(ids)).p;
+      const orig = JSON.stringify(ids.map((id) => this.ed.element(id)));
+      this.drag = { kind: 'move', ids, orig, grab, x: e.x, y: e.y, started: false };
+    } else {
+      if (!e.shift) this.ed.select(null);
+      this.drag = { kind: 'box', a: e.p, x: e.x, y: e.y };
+    }
+  }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const d = this.drag;
+    const o = emptyOverlay();
+    if (!d) {
+      const h = this.handleAt(e);
+      this.ed.setHover(h ? h.id : pickElement(this.ed, e.p)?.id ?? null);
+      this.show(o);
+      return;
+    }
+    const moved = Math.hypot(e.x - d.x, e.y - d.y) > 3;
+    if (d.kind === 'box') {
+      if (moved) o.box = { a: d.a, b: e.p, crossing: e.x < d.x };
+      this.show(o);
+      return;
+    }
+    if (!d.started && !moved) return;
+    if (!d.started) {
+      this.ed.begin();
+      d.started = true;
+    }
+    if (d.kind === 'move') {
+      const s = this.snap(e, d.grab, new Set(d.ids));
+      const delta = sub(s.p, d.grab);
+      const orig = JSON.parse(d.orig) as Element[];
+      this.ed.layout.elements = this.ed.layout.elements.map((el) => orig.find((x) => x.id === el.id) ?? el);
+      for (const id of d.ids) {
+        const el = this.ed.element(id);
+        if (el) translateElement(this.ed.layout, el, delta);
+      }
+      this.drawSnap(o, s, d.grab, this.ed.fmt(len(delta)));
+      this.ed.setMeasure(len(delta));
+    } else {
+      const s = this.snap(e, d.from, new Set([d.id]));
+      const orig = JSON.parse(d.orig) as Element;
+      this.ed.layout.elements = this.ed.layout.elements.map((el) => (el.id === d.id ? orig : el));
+      vertices(orig)[d.index].set(tidyPoint(s.p));
+      this.drawSnap(o, s, d.from, d.from ? this.ed.fmt(dist(d.from, s.p)) : '');
+    }
+    this.ed.overlay = o;
+    this.ed.live();
+  }
+
+  onUp(e: PtrEvt) {
+    const d = this.drag;
+    this.drag = null;
+    if (!d) return;
+    if (d.kind === 'box') {
+      if (Math.hypot(e.x - d.x, e.y - d.y) > 3) {
+        const crossing = e.x < d.x;
+        const lo: Point = [Math.min(d.a[0], e.p[0]), Math.min(d.a[1], e.p[1])];
+        const hi: Point = [Math.max(d.a[0], e.p[0]), Math.max(d.a[1], e.p[1])];
+        const inside = (p: Point) => p[0] >= lo[0] && p[0] <= hi[0] && p[1] >= lo[1] && p[1] <= hi[1];
+        const ids = this.ed.layout.elements.filter((el) => {
+          const pts = outlines(this.ed.layout, el).flat();
+          return pts.length && (crossing ? pts.some(inside) : pts.every(inside));
+        }).map((el) => el.id);
+        this.ed.select(ids, e.shift);
+      }
+      this.show(emptyOverlay());
+      return;
+    }
+    if (d.started) this.ed.end();
+    this.show(emptyOverlay());
+  }
+
+  cancel() {
+    const d = this.drag;
+    this.drag = null;
+    if (d && d.kind !== 'box' && d.started) this.ed.abandon();
+    super.cancel();
+  }
+}
+
+// --- Building and zone outlines ---------------------------------------------
+
+class OutlineTool extends Tool {
+  vcbLabel = 'Length';
+  private pts: Point[] = [];
+  private down: { x: number; y: number } | null = null;
+
+  constructor(ed: Editor, private kind: 'building' | 'zone') {
+    super(ed);
+    this.hint = kind === 'building'
+      ? 'Drag a rectangle, or click the corners of the outline. Type 72m,48m after the first corner for a rectangle.'
+      : 'Drag a rectangle or click the corners of the zone. Pick the zone type on the left. Type 20m,10m after the first corner.';
+  }
+
+  busy() { return this.pts.length > 0; }
+
+  private closing(s: Snap) {
+    return this.pts.length >= 3 && dist(s.p, this.pts[0]) < 10 / this.ed.plan.zoom;
+  }
+
+  onDown(e: PtrEvt) {
+    const s = this.snap(e, this.pts[this.pts.length - 1]);
+    if (!this.pts.length) {
+      this.pts = [s.p];
+      this.down = { x: e.x, y: e.y };
+      return;
+    }
+    if (this.closing(s)) return this.finish();
+    if (dist(s.p, this.pts[this.pts.length - 1]) > 1) this.pts.push(s.p);
+  }
+
+  onUp(e: PtrEvt) {
+    if (this.pts.length === 1 && this.down && Math.hypot(e.x - this.down.x, e.y - this.down.y) > 6) {
+      const s = this.snap(e, this.pts[0]);
+      this.rect(this.pts[0], s.p);
+    }
+    this.down = null;
+  }
+
+  onDouble() {
+    if (this.pts.length >= 3) this.finish();
+  }
+
+  onEnter() {
+    if (this.pts.length >= 3) this.finish();
+  }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    const from = this.pts[this.pts.length - 1];
+    const s = this.snap(e, from);
+    const dragging = this.pts.length === 1 && this.down && Math.hypot(e.x - this.down.x, e.y - this.down.y) > 6;
+    if (dragging) {
+      const r = rectPts(this.pts[0], s.p);
+      o.polys.push({ points: r, closed: true });
+      this.drawSnap(o, s, null, `${this.ed.fmt(Math.abs(s.p[0] - this.pts[0][0]))} × ${this.ed.fmt(Math.abs(s.p[1] - this.pts[0][1]))}`);
+    } else if (this.pts.length) {
+      const close = this.closing(s);
+      const end = close ? this.pts[0] : s.p;
+      o.polys.push({ points: [...this.pts, end], closed: false });
+      if (this.pts.length >= 2) o.lines.push({ a: end, b: this.pts[0], tone: 'preview', dashed: true });
+      this.drawSnap(o, s, from, this.ed.fmt(dist(from, end)));
+      if (close) {
+        o.markers.push({ p: this.pts[0], kind: 'close' });
+        o.tip = { text: 'Close', p: this.pts[0] };
+      }
+      this.ed.setMeasure(dist(from, end));
+    } else {
+      this.drawSnap(o, s);
+    }
+    this.show(o);
+  }
+
+  onVcb(text: string) {
+    const parts = text.split(/[,;x]/i).map((t) => this.parse(t));
+    if (parts.length === 2 && parts.every((v) => v !== null) && this.pts.length === 1) {
+      // Width and depth, in the direction the cursor is from the first corner.
+      const c = this.last ? this.snap(this.last, this.pts[0]).p : add(this.pts[0], [1, 1]);
+      const sx = c[0] >= this.pts[0][0] ? 1 : -1, sy = c[1] >= this.pts[0][1] ? 1 : -1;
+      this.rect(this.pts[0], add(this.pts[0], [sx * parts[0]!, sy * parts[1]!]));
+      return true;
+    }
+    const v = parts.length === 1 ? parts[0] : null;
+    if (v === null || !this.pts.length) return false;
+    const from = this.pts[this.pts.length - 1];
+    const d = this.typedDir(from);
+    if (!d) return false;
+    this.pts.push(tidyPoint(add(from, scale(d, v))));
+    this.refresh();
+    return true;
+  }
+
+  private rect(a: Point, b: Point) {
+    if (Math.abs(a[0] - b[0]) < 10 || Math.abs(a[1] - b[1]) < 10) return;
+    this.pts = rectPts(a, b);
+    this.finish();
+  }
+
+  private finish() {
+    const outline = this.pts.map(tidyPoint);
+    this.pts = [];
+    this.down = null;
+    if (area(outline) < 1000) return this.cancel();
+    if (this.kind === 'building') {
+      this.place({ type: 'building', outline });
+      this.ed.flash('Building drawn. Add dock doors with the Door tool (D).');
+    } else {
+      const zoneType = this.ed.options.zoneType;
+      const n = ofType(this.ed.layout, 'zone').filter((z) => z.zoneType === zoneType).length + 1;
+      this.place({ type: 'zone', name: `${ZONE_LABELS[zoneType]}${n > 1 ? ` ${n}` : ''}`, zoneType, polygon: outline });
+    }
+    this.cancel();
+  }
+
+  cancel() {
+    this.pts = [];
+    this.down = null;
+    super.cancel();
+  }
+}
+
+const rectPts = (a: Point, b: Point): Point[] => [a, [b[0], a[1]], b, [a[0], b[1]]];
+
+// --- Walls, aisles and roads --------------------------------------------------
+
+class LineTool extends Tool {
+  private pts: Point[] = [];
+
+  constructor(ed: Editor, private kind: 'wall' | 'aisle' | 'road') {
+    super(ed);
+    this.hint = {
+      wall: 'Click the start and end of each wall; it carries on from the last end. Esc to stop.',
+      aisle: 'Click the start and end of the aisle centreline. The width is on the left.',
+      road: 'Click along the road, then Enter or double-click to finish.',
+    }[kind];
+  }
+
+  busy() { return this.pts.length > 0; }
+
+  private input(points: Point[]): ElementInput {
+    const o = this.ed.options;
+    if (this.kind === 'wall') return { type: 'wall', start: points[0], end: points[1], wallType: o.wallType, thicknessMm: o.wallType === 'mesh' ? 50 : o.wallType === 'insulated' ? 150 : 200 };
+    if (this.kind === 'aisle') return { type: 'aisle', start: points[0], end: points[1], widthMm: o.aisleWidthMm };
+    return { type: 'road', points, widthMm: o.roadWidthMm };
+  }
+
+  onDown(e: PtrEvt) {
+    const from = this.pts[this.pts.length - 1];
+    const s = this.snap(e, from);
+    this.addPoint(tidyPoint(s.p));
+  }
+
+  private addPoint(p: Point) {
+    const from = this.pts[this.pts.length - 1];
+    if (from && dist(from, p) < 1) return;
+    this.pts.push(p);
+    if (this.kind === 'wall' && this.pts.length === 2) {
+      this.place(this.input(this.pts));
+      this.pts = [p];
+    } else if (this.kind === 'aisle' && this.pts.length === 2) {
+      this.place(this.input(this.pts));
+      this.pts = [];
+    }
+    this.refresh();
+  }
+
+  onDouble() { this.onEnter(); }
+
+  onEnter() {
+    if (this.kind === 'road' && this.pts.length >= 2) this.place(this.input(this.pts));
+    this.pts = [];
+    this.cancel();
+  }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    const from = this.pts[this.pts.length - 1];
+    const s = this.snap(e, from);
+    if (from) {
+      const pts = [...this.pts, s.p];
+      o.ghosts.push(buildElement(this.ed.layout, this.input(this.kind === 'road' ? pts : [from, s.p]), this.ed.library));
+      this.ed.setMeasure(dist(from, s.p));
+      this.drawSnap(o, s, from, this.ed.fmt(dist(from, s.p)));
+    } else {
+      this.drawSnap(o, s);
+    }
+    this.show(o);
+  }
+
+  onVcb(text: string) {
+    const v = this.parse(text);
+    const from = this.pts[this.pts.length - 1];
+    if (v === null || !from) return false;
+    const d = this.typedDir(from);
+    if (!d) return false;
+    this.addPoint(tidyPoint(add(from, scale(d, v))));
+    return true;
+  }
+
+  cancel() {
+    this.pts = [];
+    super.cancel();
+  }
+}
+
+// --- Doors ---------------------------------------------------------------------
+
+class DoorTool extends Tool {
+  hint = 'Move along a building wall and click to place the door. Pick the door type on the left. Type an offset from the wall corner to place it exactly.';
+  vcbLabel = 'Offset';
+  private at: { buildingId: string; edge: number; offset: number } | null = null;
+
+  private input(at: { buildingId: string; edge: number; offset: number }): ElementInput {
+    return { type: 'door', componentId: this.ed.options.doorComponentId, buildingId: at.buildingId, edge: at.edge, offsetMm: at.offset };
+  }
+
+  private spacing(): number | null {
+    const comp = findComponent(this.ed.library, this.ed.options.doorComponentId);
+    return comp?.clearances?.find((c) => c.name.startsWith('door centres'))?.valueMm ?? (comp?.defaults.doorType === 'dock' ? 4000 : null);
+  }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    const near = nearestBuildingEdge(this.ed.layout, e.p, Math.max(1500, 25 / this.ed.plan.zoom));
+    this.at = null;
+    if (near) {
+      const comp = findComponent(this.ed.library, this.ed.options.doorComponentId);
+      const width = (comp?.defaults.widthMm as number) ?? 3000;
+      const edge = buildingEdge(near.building, near.edge)!;
+      let offset = Math.round(near.offset / 100) * 100;
+      let label = '';
+      // Snap to the usual door centres from the doors already on this wall.
+      const sp = this.spacing();
+      const tol = 12 / this.ed.plan.zoom;
+      if (sp) {
+        for (const d of ofType(this.ed.layout, 'door')) {
+          if (d.buildingId !== near.building.id || d.edge !== near.edge) continue;
+          for (const cand of [d.offsetMm - sp, d.offsetMm + sp]) {
+            if (Math.abs(cand - near.offset) < tol) {
+              offset = cand;
+              label = `${this.ed.fmt(sp)} centres`;
+            }
+          }
+        }
+      }
+      offset = clampDoorOffset(edge.length, width, offset);
+      this.at = { buildingId: near.building.id, edge: near.edge, offset };
+      const ghost = buildElement(this.ed.layout, this.input(this.at), this.ed.library);
+      o.ghosts.push(ghost);
+      const p = doorPlace(this.ed.layout, ghost as Extract<Element, { type: 'door' }>);
+      if (p) o.tip = { text: [`${this.ed.fmt(offset)} from corner`, label].filter(Boolean).join(' · '), p: p.center };
+      this.ed.setMeasure(offset);
+    } else {
+      o.tip = { text: 'Move onto a building wall', p: e.p };
+    }
+    this.show(o);
+  }
+
+  onDown() {
+    if (this.at) this.place(this.input(this.at));
+    this.refresh();
+  }
+
+  onVcb(text: string) {
+    const v = this.parse(text);
+    if (v === null || !this.at) return false;
+    this.place(this.input({ ...this.at, offset: v }));
+    return true;
+  }
+}
+
+// --- Racking runs and rows of bays --------------------------------------------
+
+type RowKind = 'racking' | 'parking' | 'trailer_bays' | 'marshalling';
+
+class RunTool extends Tool {
+  vcbLabel = 'Length or bays';
+  private start: Point | null = null;
+
+  constructor(ed: Editor, private kind: RowKind) {
+    super(ed);
+    const unit = kind === 'racking' ? 'bays' : kind === 'marshalling' ? 'lanes' : 'bays';
+    this.hint = `Click the start, move along the run and click the end; it fills whole ${unit}. Tab turns it to face the other way. Type a length, or 12b for 12 ${unit}.`;
+  }
+
+  busy() { return !!this.start; }
+
+  private comp() {
+    const o = this.ed.options;
+    const id = { racking: o.rackingComponentId, parking: o.parkingComponentId, trailer_bays: o.trailerComponentId, marshalling: 'yard.marshalling-lanes.global' }[this.kind];
+    return findComponent(this.ed.library, id);
+  }
+
+  private unit(): number {
+    const d = this.comp()?.defaults ?? {};
+    if (this.kind === 'racking') return (d.bayWidthMm as number) ?? RACKING_PRESETS[(d.rackingType as RackingRun['rackingType']) ?? 'selective_pallet'].bayWidthMm;
+    if (this.kind === 'marshalling') return (d.laneWidthMm as number) ?? 1400;
+    return (d.bayWidthMm as number) ?? 2400;
+  }
+
+  private input(start: Point, dir: Point, count: number): ElementInput {
+    const unit = this.unit();
+    const flip = this.ed.options.flip;
+    const rot = deg(Math.atan2(dir[1], dir[0]));
+    const position = flip ? tidyPoint(add(start, scale(dir, count * unit))) : tidyPoint(start);
+    const rotationDeg = Math.round((flip ? rot + 180 : rot) * 100) / 100;
+    const norm180 = ((rotationDeg + 540) % 360) - 180;
+    const comp = this.comp();
+    const type = this.kind === 'racking' ? 'racking_run' : this.kind === 'marshalling' ? 'marshalling_lanes' : this.kind;
+    const counts = this.kind === 'racking' ? { bays: count } : { count };
+    return { type, componentId: comp?.id, position, rotationDeg: norm180, ...counts } as ElementInput;
+  }
+
+  private dirTo(p: Point): { dir: Point; length: number } | null {
+    if (!this.start) return null;
+    const d = sub(p, this.start);
+    const l = len(d);
+    return l > 1 ? { dir: norm(d), length: l } : null;
+  }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    const s = this.snap(e, this.start);
+    const unit = this.unit();
+    if (!this.start) {
+      o.ghosts.push(buildElement(this.ed.layout, this.input(s.p, this.ed.options.flip ? [-1, 0] : [1, 0], 1), this.ed.library));
+      this.drawSnap(o, s);
+    } else {
+      const dl = this.dirTo(s.p);
+      if (dl) {
+        const count = Math.max(1, Math.floor(dl.length / unit + 1e-6));
+        o.ghosts.push(buildElement(this.ed.layout, this.input(this.start, dl.dir, count), this.ed.library));
+        const what = this.kind === 'marshalling' ? 'lanes' : 'bays';
+        this.drawSnap(o, s, this.start, `${count} ${what}, ${this.ed.fmt(count * unit)}`);
+        this.ed.setMeasure(`${count} ${what}`);
+      } else {
+        this.drawSnap(o, s, this.start);
+      }
+    }
+    this.show(o);
+  }
+
+  onDown(e: PtrEvt) {
+    const s = this.snap(e, this.start);
+    if (!this.start) {
+      this.start = s.p;
+      return;
+    }
+    const dl = this.dirTo(s.p);
+    if (!dl) return;
+    this.finish(dl.dir, Math.max(1, Math.floor(dl.length / this.unit() + 1e-6)));
+  }
+
+  onVcb(text: string) {
+    if (!this.start) return false;
+    const m = text.trim().match(/^(?:x\s*(\d+)|(\d+)\s*b)$/i);
+    const d = this.typedDir(this.start) ?? [1, 0];
+    if (m) {
+      this.finish(d, Math.max(1, +(m[1] ?? m[2])));
+      return true;
+    }
+    const v = this.parse(text);
+    if (v === null || v <= 0) return false;
+    this.finish(d, Math.max(1, Math.floor(v / this.unit() + 1e-6)));
+    return true;
+  }
+
+  private finish(dir: Point, count: number) {
+    const input = this.input(this.start!, dir, count);
+    this.start = null;
+    if (this.kind === 'racking') {
+      const ed = this.ed;
+      const run = ed.commit(() => {
+        const r = addElement(ed.layout, input, ed.library) as RackingRun;
+        if (ed.options.makeAisles) linkAisles(ed, r);
+        return r;
+      });
+      ed.select(run.id);
+    } else {
+      this.place(input);
+    }
+    this.cancel();
+  }
+
+  cancel() {
+    this.start = null;
+    super.cancel();
+  }
+}
+
+/** Link a new run to the aisles in front of (and behind) it, drawing them when there aren't any. */
+function linkAisles(ed: Editor, run: RackingRun) {
+  const width = findComponent(ed.library, run.componentId)?.aisleWidthMm ?? RACKING_PRESETS[run.rackingType].aisleWidthMm;
+  const faces: ('front' | 'back')[] = run.configuration === 'back_to_back' ? ['front', 'back'] : ['front'];
+  for (const face of faces) {
+    const probe = faceProbe(run, face);
+    const found = ofType(ed.layout, 'aisle').find((a) => outlines(ed.layout, a).some((poly) => pointInPolygon(probe, poly)));
+    let id = found?.id;
+    if (!id) {
+      const y = face === 'front' ? -width / 2 : runDepth(run) + width / 2;
+      const at = (x: number): Point => tidyPoint(add(run.position, rotate([x, y], run.rotationDeg)));
+      id = addElement(ed.layout, { type: 'aisle', start: at(0), end: at(runLength(run)), widthMm: width }, ed.library).id;
+    }
+    if (face === 'front') run.aisleId = id;
+    else run.backAisleId = id;
+  }
+}
+
+// --- Gates and column grids ------------------------------------------------------
+
+class GateTool extends Tool {
+  hint = 'Click to place a gate. Tab turns it a quarter. Q turns it after placing.';
+  takesVcb() { return false; }
+  private input(p: Point): ElementInput {
+    return { type: 'gate', componentId: 'yard.gate.global', position: tidyPoint(p), rotationDeg: this.ed.options.flip ? 90 : 0 };
+  }
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    const s = this.snap(e);
+    o.ghosts.push(buildElement(this.ed.layout, this.input(s.p), this.ed.library));
+    this.drawSnap(o, s);
+    this.show(o);
+  }
+  onDown(e: PtrEvt) {
+    this.place(this.input(this.snap(e).p));
+  }
+}
+
+class ColumnsTool extends Tool {
+  hint = 'Click one corner of the column grid and then the opposite corner. Type 12m,18m to set the spacing.';
+  vcbLabel = 'Spacing';
+  private start: Point | null = null;
+  private spacing: Point = [12000, 18000];
+
+  busy() { return !!this.start; }
+
+  private input(a: Point, b: Point): ElementInput {
+    const [sx, sy] = this.spacing;
+    const countX = Math.floor(Math.abs(b[0] - a[0]) / sx + 1e-6) + 1;
+    const countY = Math.floor(Math.abs(b[1] - a[1]) / sy + 1e-6) + 1;
+    const origin: Point = [b[0] < a[0] ? a[0] - (countX - 1) * sx : a[0], b[1] < a[1] ? a[1] - (countY - 1) * sy : a[1]];
+    return { type: 'column_grid', componentId: 'structure.column-grid.global', origin: tidyPoint(origin), countX, countY, spacingXMm: sx, spacingYMm: sy };
+  }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    const s = this.snap(e, this.start);
+    o.ghosts.push(buildElement(this.ed.layout, this.input(this.start ?? s.p, s.p), this.ed.library));
+    this.drawSnap(o, s, this.start);
+    this.show(o);
+  }
+
+  onDown(e: PtrEvt) {
+    const s = this.snap(e, this.start);
+    if (!this.start) {
+      this.start = s.p;
+      return;
+    }
+    this.place(this.input(this.start, s.p));
+    this.start = null;
+    this.cancel();
+  }
+
+  onVcb(text: string) {
+    const parts = text.split(/[,;x]/i).map((t) => this.parse(t));
+    if (parts.length !== 2 || parts.some((v) => !v || v <= 0)) return false;
+    this.spacing = [parts[0]!, parts[1]!];
+    this.ed.flash(`Column spacing ${this.ed.fmt(this.spacing[0])} by ${this.ed.fmt(this.spacing[1])}`);
+    this.refresh();
+    return true;
+  }
+
+  cancel() {
+    this.start = null;
+    super.cancel();
+  }
+}
+
+export function makeTool(name: ToolName, ed: Editor): Tool {
+  switch (name) {
+    case 'select': return new SelectTool(ed);
+    case 'building': return new OutlineTool(ed, 'building');
+    case 'zone': return new OutlineTool(ed, 'zone');
+    case 'wall': return new LineTool(ed, 'wall');
+    case 'aisle': return new LineTool(ed, 'aisle');
+    case 'road': return new LineTool(ed, 'road');
+    case 'door': return new DoorTool(ed);
+    case 'racking': return new RunTool(ed, 'racking');
+    case 'parking': return new RunTool(ed, 'parking');
+    case 'trailer_bays': return new RunTool(ed, 'trailer_bays');
+    case 'marshalling': return new RunTool(ed, 'marshalling');
+    case 'gate': return new GateTool(ed);
+    case 'columns': return new ColumnsTool(ed);
+  }
+}
