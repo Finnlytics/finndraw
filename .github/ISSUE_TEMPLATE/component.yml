@@ -1,0 +1,29 @@
+name: Component request
+description: Ask for a component that isn't in the library (a racking type, door, vehicle, truck...)
+labels: [component]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you need
+      description: What it is, what it's for, and the region it's sold or used in.
+    validations:
+      required: true
+  - type: textarea
+    id: figures
+    attributes:
+      label: Figures
+      description: The sizes and clearances you'd expect it to have, in mm or feet and inches.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Where the figures come from (a maker's data sheet, a standard, a page and clause). Say whether you've read them there yourself. Every figure in the library carries its source and a confirmed flag, so this matters more than the figures.
+    validations:
+      required: true
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Sending it yourself
+      options:
+        - label: I'd like to add it in a pull request (see CONTRIBUTING.md, "Adding a component")

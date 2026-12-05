@@ -1,0 +1,36 @@
+name: Standard figure correction
+description: A figure in a check or a component is wrong, or you can confirm one that isn't confirmed yet
+labels: [figure]
+body:
+  - type: input
+    id: figure
+    attributes:
+      label: Which figure
+      description: The check or component and the figure, as FinnDraw shows it (for example "dock.centres.eu, 3500 mm" or "racking.selective-pallet.eu, aisle width").
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What's wrong
+      options:
+        - The figure is wrong
+        - The figure is right and I can confirm it
+        - The source is wrong or out of date
+        - It applies to a different region
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: What it should be
+      description: The figure and its units, and any conditions (region, load, height).
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where you read it
+      description: The document, edition or date, and the clause, table or page. A link if it's public. FinnDraw only marks a figure confirmed when someone has read it in the source.
+    validations:
+      required: true

@@ -1,0 +1,37 @@
+name: Bug
+description: Something in FinnDraw doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: The steps from opening FinnDraw (or the MCP tool calls). A sample on the File menu is a good place to start.
+      placeholder: |
+        1. Open the cold chain sample
+        2. Select racking run R03
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: A layout file that shows it
+      description: Attach a .finndraw.json if you can (drag it into this box). Take out anything private first; pictures and readings aren't usually needed.
+  - type: input
+    id: where
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 131 on a Mac, Safari on an iPad, the MCP server with Claude Code...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The hosted app at finnlytics-draw.web.app, or the commit you built from.
