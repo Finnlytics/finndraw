@@ -85,6 +85,17 @@ describe('MCP server', () => {
     expect(rep.checked.map((c: { id: string }) => c.id)).toEqual(['yard.swept', 'yard.dock', 'yard.apron', 'yard.bays']);
   });
 
+  it('reads a layout FinnWMS keeps, as its answer was saved', async () => {
+    await call('create_site', { path: 'w.finndraw.json', name: 'Back from FinnWMS' });
+    await call('add_building', { path: 'w.finndraw.json', rect: { x: 0, y: 0, width: 20000, depth: 10000 } });
+    const layout = JSON.parse(readFileSync(join(root, 'w.finndraw.json'), 'utf8'));
+    writeFileSync(join(root, 'from-finnwms.json'), JSON.stringify({ data: { importId: 'i1', version: 2, layoutId: layout.id, layoutName: layout.name, appliedAt: null, appliedBy: null, layout }, meta: null }));
+    const list = await call('list_elements', { path: 'from-finnwms.json' });
+    expect(JSON.stringify(list)).toMatch(/building/);
+    writeFileSync(join(root, 'none.json'), JSON.stringify({ data: { importId: 'i1', version: 2, layoutId: layout.id, layoutName: 'Leeds', layout: null } }));
+    expect(await callError('list_elements', { path: 'none.json' })).toMatch(/without its layout/);
+  });
+
   it('reverses a swept path onto a dock door and says how it arrives', async () => {
     await call('create_site', { path: 'r.finndraw.json', name: 'Reversing' });
     const { added: b } = await call('add_building', { path: 'r.finndraw.json', rect: { x: 0, y: 0, width: 60000, depth: 40000 } });

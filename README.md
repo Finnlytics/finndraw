@@ -11,7 +11,8 @@ not free-form geometry, so a design exports as an open layout format that FinnWM
 up a facility's zones, aisles and bins and show the warehouse in 2D and 3D.
 
 FinnDraw runs in the browser as a static site. There's no server and no account: designs live in
-your browser while you work and in your own files when you save them.
+your browser while you work (in its IndexedDB store, never uploaded) and in your own files when you
+save them.
 
 ## Running it
 
@@ -75,8 +76,16 @@ There are two samples on the File menu:
   will use. With nothing selected it shows the site, the bin address pattern, what FinnWMS will get
   (zones, aisles, bins, pallet positions, docks) and any problems found.
 - **Files.** Ctrl or Cmd+S saves to a file on your computer (in Chrome and Edge it saves back to the
-  same file; other browsers download a copy). The design is also kept in the browser every few
-  seconds. File, then "Export for FinnWMS", downloads the derived zones, aisles, bins and docks.
+  same file; other browsers download a copy). Drop a layout file on the plan to open it.
+- **Kept in the browser.** Every few seconds the design is kept in the browser's IndexedDB store,
+  pictures, CAD drawings and readings included, up to 100 MB a site. File, then Recent lists the
+  last eight sites kept, newest first, with any changes not saved to a file; opening one picks up
+  where you left off (in Chrome and Edge, saving then goes back to its file). Opening another site,
+  a sample or a new one never loses a kept site, so it doesn't ask first. A site too big to keep, or
+  one the browser refuses (a full disk, a private window), says so in the header with a button to
+  save it to a file, and the page asks before it closes. Nothing is uploaded. A copy kept by an
+  earlier version (in localStorage, which holds about 5 MB) moves across the first time FinnDraw
+  opens.
 
 The keyboard button at the top, or ?, lists every key. With nothing drawn, the plan offers a blank
 site, a picture to trace over and the two samples.
@@ -123,7 +132,8 @@ or drop the file on the plan). The file is read in your browser; nothing is uplo
    switched off in the drawing are left out). A wall drawn as its two faces (parallel lines 50 to
    700 mm apart) becomes one wall along the middle, as thick as the gap; a long single line becomes
    a 200 mm wall. Each block, closed outline or circle up to 2 m across on a column layer becomes a
-   column its size.
+   column its size, turned as it's drawn (the smallest rectangle round it; under half a degree
+   counts as square).
 
 The drawing goes on the plan as a `cad_underlay` element, its bottom left corner at 0,0 on an empty
 site. Its lines snap as you draw over them (line ends, corners and the lines themselves). Select it
@@ -153,11 +163,32 @@ checks look at it against the vehicles that use it.
   at low speed. The plan shades where the body goes, draws the tracks of its outside corners and
   wheels, and marks in red where it hits a building, wall, column, kerb, parking or trailer bay
   (not the bay the path starts or ends in), gate post or equipment. A turn too tight for the legs
-  either side, or a trailer past 90° to its tractor, is flagged too. It's forwards only for now.
+  either side, or a trailer past 90° to its tractor, is flagged too.
+- **Reversing.** Press R where the vehicle stops, then click where the back of the vehicle (the
+  trailer's back) goes, ending at the outside face of a dock door, then Enter; or "Add a reversing
+  leg" on a swept path already drawn. That's the usual approach: drive past the door, stop, and
+  back round onto it. Reversing, the trailer's axles trail the back of the trailer, so the
+  trailer's line follows from the drawn line exactly; the tractor is taken to point along the
+  kingpin's path, which is exact with the fifth wheel over the drive axle and close otherwise. That
+  part is an approximation, said so wherever it's shown, and the tractor's steering isn't checked
+  reversing: holding the back exactly to a drawn line makes the tractor swing harder than a driver
+  would. Corners of the reversing leg are rounded to the tightest turn the trailer can hold (no
+  tighter than a steady 60° between tractor and trailer, FinnDraw's own limit), tighter ones are
+  flagged, and so is a reversing leg that starts across the trailer (more than a 15° swing of the
+  tractor). The properties say which dock door it backs onto, how square and centred it arrives,
+  and whether it's a sight side reverse (the back swings to the driver's side, so they see it come
+  round) or blind side, for the region's cabs: right-hand drive in the UK, left-hand drive in North
+  America, the EU, Latin America and the Middle East.
+- **Reversing onto dock doors.** For each swept path with a reversing leg: the dock door it backs
+  onto (or how far it ends from the nearest), whether one back corner of the trailer stands further
+  out than the leveller's lip allows (8 in, from MHI's figures), whether it's further off the
+  door's centre than half the difference between the trailer's and the leveller's widths, whether
+  it stops further out than the lip reaches, and sight or blind side.
 - **The apron in front of dock doors.** The clear depth straight out from each dock door, across
   its width, to the nearest obstacle or the site boundary, against the yard's design vehicle: its
   length plus room to manoeuvre. Trailer bays that start at the dock are where the trailers stand,
-  so they don't count.
+  so they don't count. Where a door's apron is short and a reversing swept path backs onto it
+  clear, the warning says so: that approach may work, to be confirmed with swept path software.
 - **Trailer bays.** Bay length against the trailer (or the whole vehicle, for bays marked for
   whole vehicles and HGV parking) and the regional bay width.
 
@@ -199,7 +230,9 @@ a racking, fire or dock specialist should still check the design.
 | Racking on a mezzanine | The run's full load over its footprint against the deck's rated load; runs off the edge of the deck; floor racking reaching into a deck above; uprights above the building | The deck's rating as entered | |
 | Temperature mapping grid and heights | A logger every 5 to 10 m; at floor, 1.2 m and 3.0 m up to a 3.6 m ceiling, a vertical array above | WHO TRS 992 Annex 5, Supplement 8 | Yes |
 | Temperature mapping results | Readings outside the zone's range, loggers with no readings, readings shorter than the planned study | The zone's range | |
-| Swept paths | Where the vehicle's body hits something, turns too tight, and jackknifing | The vehicle profile | See the vehicles above |
+| Swept paths | Where the vehicle's body hits something, turns too tight, and jackknifing; reversing, a swing at the start | The vehicle profile | See the vehicles above; reversing is approximate |
+| Reversing onto dock doors | One back corner at most 8 in (203 mm) further out than the other; off centre at most half the trailer's width less the leveller's; stopping within 12 in (305 mm) of the wall | MHI Dock Planning 101: a 16 in lip projects 12 in past 4 in bumpers and must reach 4 in into the truck (ANSI MH30.1) | Yes, with FinnDraw's reading of the lip figures |
+| Dock shelters and seals | Neighbouring shelters overlapping at the door centres; a seal under 20 in (508 mm) deep for an edge-of-dock leveller | Geometry; MHI Dock Seals and Shelters 101, read in a search summary | Seal depth no |
 | Apron in front of dock doors | Twice the vehicle plus 5 to 15 ft by door centres in North America; 25 m for a 16.5 m artic (its length plus 8.5 m) elsewhere | Rite-Hite quoting the ATA; ARMO's loading bay planning manual | Yes, with FinnDraw's reading of the 5 to 15 ft range |
 | Trailer bays | 12 ft wide and 74 ft long for tractor-trailers in North America; 3.5 by 17 m in Europe and the UK | FHWA Truck Parking Development Handbook; Thurrock Council's parking standards | Yes (one UK council's standard for Europe) |
 
@@ -304,9 +337,13 @@ The rules that matter:
   `mmPerUnit`, `layers`, and `paths` (flat lists of x and y), `circles` and `texts` in drawing
   units from the origin; drawing only). A reader should skip element types it doesn't know: new ones are
   added within v1.
+- **Columns.** A `column` is its middle (`position`), `widthMm` by `depthMm` and `heightMm`, with an
+  optional `rotationDeg` turning it about its middle; a `column_grid`'s `rotationDeg` turns the grid
+  and each of its columns.
 - **The yard.** `kerb` (points, `widthMm`, `heightMm`, `closed` for an island) and `swept_path`
   (`points`, the path of the middle of the steering axle driving forwards, and a `vehicle`, with
-  optional `turnRadiusMm` and `clearanceMm`). A vehicle profile has `vehicleType` (articulated or
+  optional `turnRadiusMm` and `clearanceMm`, and `reversePoints`, a reversing leg after it: the
+  path of the middle of the back of the vehicle from where it stopped). A vehicle profile has `vehicleType` (articulated or
   rigid), `overallLengthMm`, `widthMm`, `frontOverhangMm`, `wheelbaseMm`, `rearOverhangMm`,
   `fifthWheelLeadMm`, `trailerLengthMm`, `trailerWidthMm`, `kingpinToFrontMm`, `kingpinToAxleMm`
   and `minTurningRadiusMm`. `site.designVehicle` is the yard's largest vehicle, and a
@@ -330,7 +367,10 @@ The rules that matter:
   allocatable, physical quarantine, restricted access, hazmat) and the zone can override any of it,
   along with default bin rules for the bins in it.
 - **Dock doors** carry a door number, dock height, leveller, shelter, direction and the zone they
-  open onto. In FinnWMS a dock is a bin, so each dock door becomes a `dock_door` bin.
+  open onto, and optionally `dockShelter` (`shelterType` shelter, seal or inflatable,
+  `projectionMm` out from the wall and `widthMm`; `shelter` is true with it) and `restraint`
+  (`restraintType` rotating_hook, wheel_restraint or wheel_chock). In FinnWMS a dock is a bin, so
+  each dock door becomes a `dock_door` bin.
 - **Components** in the library can name a glTF model for a detailed 3D look. The 3D view loads it
   for equipment made from that component, stretched to the element's width, depth and height, and
   draws the generated geometry until it loads or if it can't. Models follow glTF's conventions
@@ -340,6 +380,27 @@ The rules that matter:
   ([`scripts/make-models.ts`](scripts/make-models.ts)), so it carries no third-party licence.
 - Fields starting `x-` are extensions: kept, not read. A breaking change to the format means a new
   version, and readers keep reading the old one beside it.
+
+### Round trip with FinnWMS
+
+The FinnWMS menu has the steps. "Set up a FinnWMS facility from this" shows what the design gives
+FinnWMS and checks it against what FinnWMS takes (up to 50,000 bins, a layout of 5 MB and 25 MB an
+upload), then:
+
+1. Download the FinnWMS export (`<name>.wms.json`): the zones, aisles, bins and docks.
+2. Download the layout for FinnWMS (`<name>.for-finnwms.finndraw.json`): the design without
+   pictures, CAD drawings or readings, which FinnWMS keeps to draw its site view.
+3. In FinnWMS, Zones & Bins, then "Set up from a FinnDraw design": pick the facility, the export
+   and the layout, then "See what it would do".
+4. Check the preview and apply it. Importing a changed design again updates what's there, matched
+   on FinnDraw's ids.
+
+To read a design back, save what FinnWMS's `GET /api/v1/facilities/:id/layout` answers to a file
+and open it (FinnWMS, then "Open a layout from FinnWMS", File, then Open, or drop it on the plan).
+FinnDraw takes the answer as it is (`{ data: { importId, version, layoutId, layoutName,
+appliedAt, appliedBy, layout } }`) and opens the layout as a new file named for the design and its
+version in FinnWMS, so it isn't saved over yours. It has no pictures or readings. FinnDraw never
+calls FinnWMS's API: the hosted app is static and the files go through the person.
 
 ### What FinnWMS gets
 
@@ -373,7 +434,7 @@ FinnDraw is hosted on Firebase, site `finnlytics-draw` in the `open-tms-marketin
 
 ```bash
 npm run build
-firebase deploy --only hosting:draw
+firebase deploy --only hosting:draw --project open-tms-marketing
 ```
 
 ## The MCP server
@@ -395,11 +456,11 @@ The tools:
 |---|---|
 | `describe_format` | The layout format: units, coordinates, every element type and how racking faces its aisle. Read it first |
 | `create_site` | A new, empty layout file |
-| `add_building`, `add_wall`, `add_columns`, `add_door` | Structure: outlines, partitions, fire walls, cold room panels and cages, columns and column grids, doors in outside walls or in walls |
+| `add_building`, `add_wall`, `add_columns`, `add_door` | Structure: outlines, partitions, fire walls, cold room panels and cages, columns (turned or square) and column grids, doors in outside walls or in walls, with dock shelters, seals and vehicle restraints |
 | `add_zone`, `add_racking_run`, `add_aisle` | Storage: zones with FinnWMS's rules, racking (on the floor or a mezzanine) and aisles with their truck |
 | `add_mezzanine`, `add_conveyor`, `add_equipment`, `add_area` | Decks with their load rating and stairs, conveyors and spirals, packing benches, chargers and tanks, and floor that isn't stock |
 | `add_yard_element` | Gates, parking, trailer bays, marshalling lanes, roads and kerbs |
-| `check_swept_path`, `yard_report` | Drive a vehicle along a path and say what it hits (and save it as a swept path); the apron in front of each dock door and the yard checks |
+| `check_swept_path`, `yard_report` | Drive a vehicle along a path, forwards and then optionally reversing onto a dock (`reversePoints`), and say what it hits and how it arrives (and save it as a swept path); the apron in front of each dock door and the yard checks |
 | `add_element`, `update_element`, `remove_element` | Anything else as raw JSON, changes and removals |
 | `list_elements`, `get_element` | What's in a layout (a picture's data and long readings are left out of replies) |
 | `validate`, `describe_checks` | The problems found, what each check looked at, and each figure's source and whether it's confirmed |
@@ -408,7 +469,9 @@ The tools:
 | `list_components` | The component library, with defaults for each part |
 | `export_wms` | What FinnWMS would import: zones, aisles, bins, docks and yard slots |
 
-Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. Relative file paths resolve against the folder the
+Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
+file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any
+tool (a change writes it back as a plain layout file); the server never calls FinnWMS. Relative file paths resolve against the folder the
 server was started in. A change that would break the schema is refused and the file is left as it
 was.
 
@@ -429,9 +492,17 @@ Things to ask Claude, then open the file in FinnDraw:
 ## Contributing components
 
 The component library is JSON in [`components/`](components/), one file per component, in a folder
-for its family: `racking`, `doors`, `levellers`, `pallets`, `trucks`, `yard`, `structure` (walls
-and columns), `mezzanines`, `conveyors`, `cold-room` (panels, cold room doors, ante rooms),
-`equipment` and `areas`. Where figures differ by region there's a component for each (mezzanine
+for its family: `racking`, `doors`, `levellers`, `shelters` (dock shelters and seals),
+`restraints` (vehicle restraints), `pallets`, `trucks`, `vehicles`, `yard`, `structure` (walls and
+columns), `mezzanines`, `conveyors`, `cold-room` (panels, cold room doors, ante rooms),
+`equipment` (benches, chargers, tanks, bollards, barriers) and `areas`.
+
+Racking includes selective (EU, UK and North American), drive-in and drive-through, push-back on
+carts and on rollers, pallet flow, carton flow, pallet shuttle, mobile (EU and North American),
+cantilever, longspan shelving and very narrow aisle. New kinds use the existing racking types
+(carton flow is drawn as shelving, shuttle and drive-through as drive-in, mobile as selective),
+because FinnWMS's copy of the drawing code looks presets up by racking type: a new type has to
+reach FinnWMS's copy before a layout uses it. Where figures differ by region there's a component for each (mezzanine
 loads and stairs, packing benches, charging areas); most new figures are unconfirmed planning
 figures and say what to check them against. Each one is a
 parametric family member with defaults for the element it makes, and says where its figures came
@@ -455,15 +526,16 @@ figures. Load tables and clearances in particular need to come from the maker or
 Not built yet, in no particular order:
 
 - glTF models for more than equipment (doors, levellers, racking frames), and more models.
-- Sortation, pick-to-light and vehicle restraints from the research backlog.
+- Sortation and pick-to-light from the research backlog, and makers' figures for the planning values
+  (shelters in Europe, restraints, carton flow, shuttle and mobile racking).
+- Reversing with the tractor's steering worked out over time (a controller driving the model
+  backwards), so the steering can be checked; and more than one reversing leg, or forwards again
+  after reversing.
+- Dock restraints and shelter types in the FinnWMS export (they're in the layout only).
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
-- Big CAD drawings and pictures can outgrow the browser's own store (about 5 MB), so the copy kept
-  while you work stops updating; saving to a file still works. Keeping big data in IndexedDB
-  would fix that.
-- From DXF: rotated columns come in as squares lined up with the plan (columns have no rotation
-  yet), and hatches, raster images and paper space layouts aren't read. Columns with a rotation,
-  and reading wall thickness from hatches, would help with real drawings.
+- From DXF: hatches, raster images and paper space layouts aren't read. Reading wall thickness
+  from hatches would help with real drawings.
 - Plan labels that don't fit are dropped (a small zone's name next to a bigger one, say); placing
   them better, or showing them on hover, would help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,
@@ -474,8 +546,8 @@ Not built yet, in no particular order:
 - Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the
   makers' tables, and truck profiles from real data sheets.
 - The point loads of racking on a mezzanine deck.
-- Reversing in swept paths (into a dock or a bay), and steering speed, so a swept path can show a
-  vehicle backing onto a door.
+- Steering speed in swept paths, and reversing into a trailer bay (the checks look for dock doors).
+- The plan doesn't reframe when switching between Plan, Split and 3D.
 
 ## Licence
 

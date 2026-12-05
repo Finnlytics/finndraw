@@ -3,7 +3,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
-  CHECKS, COMPONENT_FAMILIES, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
+  CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
@@ -119,8 +119,18 @@ Checks
 - validate lists the problems and what was checked, each with its figure's source and whether the figure is
   confirmed. describe_checks says what each check looks at. Nothing here says a layout complies with a standard:
   report what was checked and what was flagged.
-- list_components has library parts with sensible defaults (racking, doors, levellers, pallets, trucks, yard,
-  walls, mezzanines, conveyors, cold room parts, equipment and areas): pass componentId when adding.`;
+- list_components has library parts with sensible defaults (racking, doors, levellers, dock shelters and seals,
+  vehicle restraints, pallets, trucks, vehicles, yard, walls, mezzanines, conveyors, cold room parts, equipment
+  and areas): pass componentId when adding. New kinds of racking (carton flow, shuttle, mobile, drive-through)
+  use the existing racking types; don't invent a rackingType.
+
+FinnWMS
+- FinnWMS sets a facility up from export_wms's file (the FinnWMS export) and, optionally, the layout without
+  pictures or readings, which it keeps to draw the site (up to 5 MB; 50,000 bins). The person uploads both in
+  FinnWMS's "Set up from a FinnDraw design" screen. This server never calls FinnWMS.
+- What FinnWMS's GET /api/v1/facilities/:id/layout answers ({ data: { importId, version, layoutId, layoutName,
+  appliedAt, appliedBy, layout } }), saved to a file, can be used as path in any tool: it's read as its layout,
+  and a change writes it back as a plain layout file.`;
 
 /** Read and write layout files, refusing to save one that breaks the schema. */
 class Files {
@@ -131,7 +141,11 @@ class Files {
   read(p: string): Layout {
     const file = this.resolve(p);
     if (!existsSync(file)) throw new Error(`No layout at ${file}. Make one with create_site.`);
-    return JSON.parse(readFileSync(file, 'utf8')) as Layout;
+    // A layout file, or FinnWMS's answer for a facility's layout saved as it came.
+    const r = readLayoutFile(JSON.parse(readFileSync(file, 'utf8')));
+    if (!r.ok) throw new Error(r.error);
+    const { $schema: _s, ...layout } = r.layout as Layout & { $schema?: string };
+    return layout as Layout;
   }
   write(p: string, layout: Layout) {
     const file = this.resolve(p);
