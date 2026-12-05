@@ -10,7 +10,7 @@ with research on standard sizes in `../platform/finndraw/research/`.
 | Path | What's there |
 |---|---|
 | `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, generated 3D solids, units |
-| `schema/` | JSON Schemas for the layout (`layout.v1`) and for library components (`component.v1`) |
+| `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
 | `components/` | The component library, one JSON file per component, by family |
 | `samples/` | The sample cold chain warehouse, made by `scripts/make-sample.ts` |
 | `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `camera.ts` and `scene3d.ts` (three.js) |
@@ -44,6 +44,9 @@ Run one heavy command (install, build, test run) at a time.
 - **Format changes** go in `src/model/types.ts`, `schema/layout.v1.schema.json` and the README's
   format section together. Adding an optional field is fine within v1; anything that breaks an
   existing file needs v2, read alongside v1.
+- **The FinnWMS export is a contract.** FinnWMS imports what `deriveWms` makes, described by
+  `schema/wms-export.v1.schema.json`. Only add fields to it (and to the schema, in the same commit);
+  never remove, rename or retype one. A breaking change is `wms-export` version 2.
 - **FinnWMS names.** Zone types, bin types, temperature zones and bin rules follow FinnWMS's
   vocabulary (`WmsVocabulary.cs` and the wms migrations in the logistics repo). Keep them lined up.
 - **Component figures need a source.** Each clearance carries its source and a `confirmed` flag.

@@ -1,6 +1,7 @@
 import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js';
 import componentSchema from '../../schema/component.v1.schema.json';
 import layoutSchema from '../../schema/layout.v1.schema.json';
+import wmsExportSchema from '../../schema/wms-export.v1.schema.json';
 import { checkPattern } from './address';
 import { deriveWms } from './derive';
 import { buildingEdge, findElement, ofType } from './geometry';
@@ -19,6 +20,7 @@ export interface Issue {
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const layoutValidator = ajv.compile(layoutSchema);
 const componentValidator = ajv.compile(componentSchema);
+const wmsExportValidator = ajv.compile(wmsExportSchema);
 
 function schemaIssues(errors: ErrorObject[] | null | undefined, data: unknown): Issue[] {
   if (!errors) return [];
@@ -36,6 +38,14 @@ function schemaIssues(errors: ErrorObject[] | null | undefined, data: unknown): 
 /** Check a layout against the JSON Schema only. */
 export function validateSchema(data: unknown): Issue[] {
   return layoutValidator(data) ? [] : schemaIssues(layoutValidator.errors, data);
+}
+
+/**
+ * Check a FinnWMS export (what deriveWms makes) against schema/wms-export.v1.schema.json. Pass the
+ * parsed JSON, as FinnWMS would read it from a file.
+ */
+export function validateWmsExport(data: unknown): Issue[] {
+  return wmsExportValidator(data) ? [] : schemaIssues(wmsExportValidator.errors, data);
 }
 
 export function validateComponent(data: unknown): Issue[] {

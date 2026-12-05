@@ -13,6 +13,10 @@ import { outlines } from './geometry';
  * marshalling lanes), docks and yard slots, all with the ids and fields FinnWMS needs to create or
  * update its records. Field names follow FinnWMS's (warehouse_zone, warehouse_aisle,
  * warehouse_bin), in camelCase.
+ *
+ * This is a versioned contract with FinnWMS, described by schema/wms-export.v1.schema.json. Within
+ * version 1 only add fields (to these types and the schema together); never remove, rename or
+ * retype one.
  */
 export interface WmsExport {
   format: 'finndraw.wms-export';

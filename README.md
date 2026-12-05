@@ -123,6 +123,23 @@ with FinnWMS's tables:
 - **docks** and **yard slots** (parking and trailer bays, for FinnYMS later)
 - **warnings** about anything FinnWMS would refuse: bins outside a zone, clashing labels
 
+The export is a versioned contract of its own, `finndraw.wms-export` version 1, described by
+[`schema/wms-export.v1.schema.json`](schema/wms-export.v1.schema.json). A test checks that the
+samples' exports validate against it and that the export has no field the schema doesn't name.
+Within version 1 fields are only added, never removed, renamed or retyped, so a reader should ignore
+fields it doesn't know. Anything that would break a reader becomes version 2. `validateWmsExport`
+in [`src/model/validate.ts`](src/model/validate.ts) checks a file against it.
+
+## Hosting
+
+FinnDraw is hosted on Firebase, site `finnlytics-draw` in the `open-tms-marketing` project
+(<https://finnlytics-draw.web.app>, and draw.finnlytics.com once its domain is set up). To deploy:
+
+```bash
+npm run build
+firebase deploy --only hosting:draw
+```
+
 ## The MCP server
 
 FinnDraw has an MCP server so Claude (or another agent) can draw a site from a description, a floor

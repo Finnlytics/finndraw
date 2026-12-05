@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Finnlytics/finndraw/schema/wms-export.v1.schema.json",
+  "title": "FinnDraw export for FinnWMS, version 1",
+  "description": "What FinnWMS imports from a FinnDraw layout: zones, aisles, bins, docks and yard slots, made by deriveWms in src/model/derive.ts. Every length is in millimetres, plan x east, y north, z up, angles in degrees anticlockwise. This is a versioned contract: within version 1 fields are only ever added, never removed, renamed or retyped, so a reader must ignore fields it doesn't know. Anything that would break a reader is version 2.",
+  "type": "object",
+  "required": ["format", "version", "layoutId", "layoutVersion", "facility", "zones", "aisles", "bins", "docks", "yardSlots", "warnings"],
+  "properties": {
+    "format": { "const": "finndraw.wms-export" },
+    "version": { "const": 1 },
+    "layoutId": { "type": "string", "minLength": 1, "description": "Id of the layout the export came from" },
+    "layoutVersion": { "const": 1, "description": "Version of the layout format the export came from" },
+    "facility": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "code": { "type": "string", "description": "FinnWMS facility code, when the layout has one" }
+      }
+    },
+    "zones": { "type": "array", "items": { "$ref": "#/$defs/zone" } },
+    "aisles": { "type": "array", "items": { "$ref": "#/$defs/aisle" } },
+    "bins": { "type": "array", "items": { "$ref": "#/$defs/bin" } },
+    "docks": { "type": "array", "items": { "$ref": "#/$defs/dock" } },
+    "yardSlots": { "type": "array", "items": { "$ref": "#/$defs/yardSlot" } },
+    "warnings": { "type": "array", "items": { "type": "string" }, "description": "Things FinnWMS would refuse or should be told about, in plain words" }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "point": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 },
+    "point3": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }], "minItems": 3, "maxItems": 3 },
+    "temperatureZone": { "enum": ["ambient", "refrigerated", "frozen"] },
+    "temperatureRange": {
+      "type": "object",
+      "required": ["minC", "maxC"],
+      "properties": { "minC": { "type": "number" }, "maxC": { "type": "number" } }
+    },
+    "zone": {
+      "type": "object",
+      "required": [
+        "id", "name", "zoneType", "finnDrawZoneType", "temperatureZone", "temperatureRangeC", "pickable", "allocatable",
+        "quarantine", "restrictedAccess", "hazmatCertified", "maxWeightKg", "maxVolumeCbm", "sortOrder", "polygon", "areaM2"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "The layout zone's stable id" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "zoneType": {
+          "enum": ["receiving", "bulk_storage", "pick_face", "staging", "packing", "shipping_dock", "quarantine", "inspection", "returns", "cross_dock"],
+          "description": "FinnWMS zone type (WmsVocabulary.ZoneTypes)"
+        },
+        "finnDrawZoneType": { "type": "string", "description": "The zone type in the layout (ambient, chilled, quarantine and so on). Open ended: new layout zone types can appear" },
+        "temperatureZone": { "oneOf": [{ "$ref": "#/$defs/temperatureZone" }, { "type": "null" }] },
+        "temperatureRangeC": { "oneOf": [{ "$ref": "#/$defs/temperatureRange" }, { "type": "null" }] },
+        "pickable": { "type": "boolean" },
+        "allocatable": { "type": "boolean" },
+        "quarantine": { "type": "boolean" },
+        "restrictedAccess": { "type": "boolean" },
+        "hazmatCertified": { "type": "boolean" },
+        "maxWeightKg": { "type": ["number", "null"] },
+        "maxVolumeCbm": { "type": ["number", "null"] },
+        "sortOrder": { "type": "integer" },
+        "polygon": { "type": "array", "items": { "$ref": "#/$defs/point" } },
+        "areaM2": { "type": "number", "minimum": 0 }
+      }
+    },
+    "aisle": {
+      "type": "object",
+      "required": ["id", "code", "name", "zoneId", "sortOrder", "start", "end", "widthMm"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "zoneId": { "type": ["string", "null"] },
+        "sortOrder": { "type": "integer" },
+        "start": { "$ref": "#/$defs/point" },
+        "end": { "$ref": "#/$defs/point" },
+        "widthMm": { "type": "number" }
+      }
+    },
+    "bin": {
+      "type": "object",
+      "required": [
+        "id", "label", "binType", "zoneId", "aisleId", "level", "walkSequence", "maxPalletPositions", "maxWeightKg", "maxVolumeCbm",
+        "temperatureZone", "hazmatCertified", "singleOwner", "singleLot", "singleExpiry", "position", "size", "rotationDeg", "source"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Stable: run id, face, bay, level and position for racking (rk_x/F3-2-1), door id plus /dock, lane element id plus lane number, zone id plus /floor" },
+        "label": { "type": "string", "description": "The bin address from the layout's pattern, the door number, or a lane or floor label" },
+        "binType": { "enum": ["pallet", "shelf", "floor", "dock_door", "staging", "pack_station"], "description": "FinnWMS bin type (WmsVocabulary.BinTypes)" },
+        "zoneId": { "type": ["string", "null"] },
+        "aisleId": { "type": ["string", "null"] },
+        "level": { "type": ["integer", "null"], "description": "1 is the floor level; null for dock doors" },
+        "walkSequence": { "type": "integer" },
+        "maxPalletPositions": { "type": ["integer", "null"] },
+        "maxWeightKg": { "type": ["number", "null"] },
+        "maxVolumeCbm": { "type": ["number", "null"] },
+        "temperatureZone": { "oneOf": [{ "$ref": "#/$defs/temperatureZone" }, { "type": "null" }], "description": "Null inherits the zone's" },
+        "hazmatCertified": { "type": "boolean" },
+        "singleOwner": { "type": "boolean" },
+        "singleLot": { "type": "boolean" },
+        "singleExpiry": { "type": "boolean" },
+        "position": { "$ref": "#/$defs/point3", "description": "Centre of the bin's floor or load surface: plan x, y and height z" },
+        "size": { "$ref": "#/$defs/point3", "description": "Width, depth and clear height" },
+        "rotationDeg": { "type": "number" },
+        "source": {
+          "type": "object",
+          "required": ["elementId", "elementType"],
+          "properties": {
+            "elementId": { "type": "string" },
+            "elementType": { "type": "string" },
+            "face": { "enum": ["front", "back"] },
+            "bay": { "type": "integer" },
+            "level": { "type": "integer" },
+            "position": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "leveller": {
+      "type": "object",
+      "required": ["levellerType", "lengthMm", "widthMm"],
+      "properties": {
+        "levellerType": { "type": "string", "description": "hydraulic_swing_lip, hydraulic_telescopic, mechanical or edge. Open ended" },
+        "lengthMm": { "type": "number" },
+        "widthMm": { "type": "number" },
+        "capacityKg": { "type": "number" }
+      }
+    },
+    "dock": {
+      "type": "object",
+      "required": ["id", "doorNumber", "binId", "doorType", "direction", "zoneId", "leveller", "shelter", "widthMm", "heightMm", "position"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "The door's stable id" },
+        "doorNumber": { "type": "string" },
+        "binId": { "type": "string", "description": "The dock_door bin for this door" },
+        "doorType": { "type": "string", "description": "Always dock today" },
+        "direction": { "enum": ["inbound", "outbound", "both"] },
+        "zoneId": { "type": ["string", "null"] },
+        "leveller": { "oneOf": [{ "$ref": "#/$defs/leveller" }, { "type": "null" }] },
+        "shelter": { "type": "boolean" },
+        "widthMm": { "type": "number" },
+        "heightMm": { "type": "number" },
+        "position": { "$ref": "#/$defs/point" }
+      }
+    },
+    "yardSlot": {
+      "type": "object",
+      "required": ["id", "code", "kind", "elementId", "position", "rotationDeg", "size"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "code": { "type": "string" },
+        "kind": { "type": "string", "description": "parking_car, parking_van, parking_hgv or trailer_bay. Open ended" },
+        "elementId": { "type": "string" },
+        "position": { "$ref": "#/$defs/point" },
+        "rotationDeg": { "type": "number" },
+        "size": { "$ref": "#/$defs/point" }
+      }
+    }
+  }
+}
