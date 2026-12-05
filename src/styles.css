@@ -104,6 +104,7 @@
     --fd-cad: 200 25% 72%;
     --fd-kerb: 30 10% 78%;
     --fd-swept: 280 70% 66%;
+    --fd-dimension: 210 30% 82%;
   }
 
   [data-theme='light'] {
@@ -187,6 +188,56 @@
     --fd-cad: 215 25% 32%;
     --fd-kerb: 30 8% 42%;
     --fd-swept: 280 60% 50%;
+    --fd-dimension: 222 40% 18%;
+  }
+
+  /* Black and white sheets: every drawing colour a grey, so a plan reads the same on a mono printer. */
+  [data-print='mono'] {
+    --fd-canvas: 0 0% 100%;
+    --fd-grid-minor: 0 0% 94%;
+    --fd-grid-major: 0 0% 85%;
+    --fd-ground: 0 0% 92%;
+    --fd-floor: 0 0% 96%;
+    --fd-wall: 0 0% 10%;
+    --fd-column: 0 0% 20%;
+    --fd-rack-upright: 0 0% 15%;
+    --fd-rack-beam: 0 0% 30%;
+    --fd-rack-deck: 0 0% 55%;
+    --fd-pallet: 0 0% 55%;
+    --fd-load: 0 0% 75%;
+    --fd-door-dock: 0 0% 25%;
+    --fd-door-roller: 0 0% 40%;
+    --fd-door-personnel: 0 0% 55%;
+    --fd-leveller: 0 0% 50%;
+    --fd-aisle: 0 0% 45%;
+    --fd-road: 0 0% 82%;
+    --fd-marking: 0 0% 35%;
+    --fd-parking: 0 0% 88%;
+    --fd-gate: 0 0% 20%;
+    --fd-equipment: 0 0% 35%;
+    --fd-conveyor: 0 0% 30%;
+    --fd-mezzanine: 0 0% 35%;
+    --fd-area: 0 0% 40%;
+    --fd-logger: 0 0% 15%;
+    --fd-kerb: 0 0% 30%;
+    --fd-swept: 0 0% 40%;
+    --fd-dimension: 0 0% 5%;
+    --fd-cad: 0 0% 60%;
+    --fd-zone-ambient: 0 0% 30%;
+    --fd-zone-chilled: 0 0% 40%;
+    --fd-zone-frozen: 0 0% 50%;
+    --fd-zone-quarantine: 0 0% 20%;
+    --fd-zone-returns: 0 0% 35%;
+    --fd-zone-unknown: 0 0% 45%;
+    --fd-zone-restricted: 0 0% 25%;
+    --fd-zone-staging: 0 0% 55%;
+    --fd-zone-crossdock: 0 0% 38%;
+    --fd-zone-hazardous: 0 0% 15%;
+    --fd-zone-pick: 0 0% 42%;
+    --fd-zone-bulk: 0 0% 48%;
+    --fd-zone-receiving: 0 0% 33%;
+    --fd-zone-packing: 0 0% 52%;
+    --fd-zone-dispatch: 0 0% 28%;
   }
 }
 
@@ -255,6 +306,7 @@
   --color-cad: hsl(var(--fd-cad));
   --color-kerb: hsl(var(--fd-kerb));
   --color-swept: hsl(var(--fd-swept));
+  --color-dimension: hsl(var(--fd-dimension));
   --color-zone-ambient: hsl(var(--fd-zone-ambient));
   --color-zone-chilled: hsl(var(--fd-zone-chilled));
   --color-zone-frozen: hsl(var(--fd-zone-frozen));
@@ -306,5 +358,30 @@
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Printing a sheet: only the sheet goes to the printer, at its true size, with its fills. */
+.fd-print-host {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    overflow: visible !important;
+    height: auto !important;
+    background: white !important;
+  }
+  body > *:not(.fd-print-host) {
+    display: none !important;
+  }
+  .fd-print-host {
+    display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .fd-print-host svg {
+    display: block;
   }
 }

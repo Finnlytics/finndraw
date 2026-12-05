@@ -6,24 +6,25 @@
 import { findComponent } from '@/model/components';
 import { ZONE_LABELS, rackingPreset } from '@/model/defaults';
 import {
-  buildingEdge, clampDoorOffset, doorPlace, hitElement, mezzanineAt, nearestBuildingEdge, nearestWall, ofType, outlines, translateElement, uniquePoints,
+  buildingEdge, clampDoorOffset, doorPlace, hitElement, mezzanineAt, movingTogether, nearestBuildingEdge, nearestWall, ofType, outlines, translateElement, uniquePoints,
   wallEdge,
 } from '@/model/geometry';
 import { addElement, buildElement, type ElementInput } from '@/model/ops';
 import { faceProbe, runDepth, runFootprint, runLength } from '@/model/racking';
-import type { CadUnderlay, Element, Layout, Point, RackingRun, Underlay } from '@/model/types';
+import type { CadUnderlay, DimensionType, Element, Layout, Point, RackingRun, Underlay } from '@/model/types';
+import { dimensionDirection, dimensionGeometry, extensionLines } from '@/model/dimensions';
 import { scaleUnderlay, straightenUnderlay, underlaySize } from '@/model/underlay';
 import { scaleCad, straightenCad } from '@/model/cad';
 import { type Leg, sweptLegs, sweptPath } from '@/model/swept';
 import { parseLength } from '@/model/units';
-import { add, area, bounds, centroid, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
+import { add, area, bounds, centroid, deg, dist, dot, len, norm, perp, pointInPolygon, rotate, scale, signedArea, sub, tidy, tidyPoint } from '@/model/vec2';
 import type { Editor } from './editor';
 import { SNAP_LABEL, type Snap, type SnapKind, infer, snapColour } from './snap';
 
 export type ToolName =
   | 'select' | 'building' | 'wall' | 'columns' | 'door' | 'zone' | 'racking' | 'aisle' | 'road' | 'gate'
   | 'parking' | 'trailer_bays' | 'marshalling' | 'mezzanine' | 'conveyor' | 'equipment' | 'area'
-  | 'kerb' | 'swept_path' | 'picture_scale' | 'picture_straighten';
+  | 'kerb' | 'swept_path' | 'dimension' | 'picture_scale' | 'picture_straighten';
 
 export interface PtrEvt {
   /** Cursor on the plan, in millimetres. */
@@ -84,9 +85,8 @@ export class MoveDrag {
   started = false;
 
   constructor(private ed: Editor, readonly ids: string[], readonly grab: Point) {
-    // Racking on a mezzanine moves with it.
-    const decks = new Set(ids.filter((id) => ed.element(id)?.type === 'mezzanine'));
-    if (decks.size) this.ids = [...ids, ...ofType(ed.layout, 'racking_run').filter((r) => r.mezzanineId && decks.has(r.mezzanineId) && !ids.includes(r.id)).map((r) => r.id)];
+    // Racking on a mezzanine moves with it, and dimensions with what they were made for.
+    this.ids = movingTogether(ed.layout, ids);
     this.orig = new Map(this.ids.flatMap((id) => {
       const el = ed.element(id);
       if (!el) return [];
@@ -222,6 +222,12 @@ export function vertices(el: Element): { p: Point; set: (q: Point) => void }[] {
     case 'conveyor': return list(el.points);
     case 'wall':
     case 'aisle': return [{ p: el.start, set: (q) => { el.start = q; } }, { p: el.end, set: (q) => { el.end = q; } }];
+    // A dimension's points, and the middle of its line, which moves the line nearer or further.
+    case 'dimension': {
+      const g = dimensionGeometry(el);
+      const mid = g && scale(add(g.line[0], g.line[1]), 0.5);
+      return [...list(el.points), ...(g && mid ? [{ p: mid, set: (q: Point) => { el.offsetMm = tidy(dot(sub(q, el.points[0]), g.normal)); } }] : [])];
+    }
     // A mapping study's logger positions: dragging one moves every logger at that position.
     case 'mapping_study':
       return uniquePoints(el.loggers.map((l) => l.position)).map((p) => ({
@@ -1025,6 +1031,137 @@ class ColumnsTool extends Tool {
   }
 }
 
+// --- Dimensions ------------------------------------------------------------------
+
+const DIMENSION_HINTS: Record<DimensionType, string> = {
+  aligned: 'Click the two points to measure between (they snap to corners and edges), then click where the dimension line goes. Type a distance for the offset.',
+  linear: 'Click the two points to measure between, then move above or below them to measure across, or to the side to measure up, and click where the line goes.',
+  running: 'Click the first point, then each point to measure to from it, then Enter or double-click and click where the line goes.',
+};
+
+class DimensionTool extends Tool {
+  vcbLabel = 'Offset';
+  private pts: Point[] = [];
+  /** The points are in; the next click places the dimension line. */
+  private placing = false;
+
+  constructor(ed: Editor) {
+    super(ed);
+    this.hint = DIMENSION_HINTS[ed.options.dimensionType];
+  }
+
+  busy() { return this.pts.length > 0; }
+
+  private get kind(): DimensionType { return this.ed.options.dimensionType; }
+
+  /** The dimension with its line through the cursor: the axis for a linear one from where the cursor is. */
+  private input(cursor: Point, offset?: number): ElementInput & { points: Point[]; offsetMm: number; dimensionType: DimensionType; axis?: 'x' | 'y' } {
+    const pts = this.pts;
+    let axis: 'x' | 'y' | undefined;
+    if (this.kind === 'linear') {
+      const mid = scale(add(pts[0], pts[pts.length - 1]), 0.5);
+      axis = Math.abs(cursor[1] - mid[1]) >= Math.abs(cursor[0] - mid[0]) ? 'x' : 'y';
+    }
+    const dir = dimensionDirection({ dimensionType: this.kind, points: pts, axis });
+    const side = dot(sub(cursor, pts[0]), perp(dir));
+    const offsetMm = Math.round(offset === undefined ? side : Math.sign(side || 1) * Math.abs(offset));
+    return { type: 'dimension', dimensionType: this.kind, points: [...pts], offsetMm, ...(axis ? { axis } : {}) };
+  }
+
+  /** The dimension being placed, drawn as preview lines with its figures in the tip. */
+  private preview(o: Overlay, d: { points: Point[]; offsetMm: number; dimensionType: DimensionType; axis?: 'x' | 'y' }) {
+    const g = dimensionGeometry(d);
+    if (!g) return;
+    o.lines.push({ a: g.line[0], b: g.line[1], tone: 'preview' });
+    for (const [a, b] of extensionLines(g, this.ed.px(3), this.ed.px(6))) o.lines.push({ a, b, tone: 'preview', dashed: true });
+    o.tip = { text: g.segments.map((x) => this.ed.fmt(x.valueMm)).join(', '), p: g.line[1] };
+  }
+
+  onMove(e: PtrEvt) {
+    super.onMove(e);
+    const o = emptyOverlay();
+    if (this.placing) {
+      const d = this.input(e.p);
+      this.ed.setMeasure(Math.abs(d.offsetMm));
+      this.preview(o, d);
+      this.show(o);
+      return;
+    }
+    const from = this.pts[this.pts.length - 1];
+    const s = this.snap(e, from);
+    if (from) {
+      if (this.pts.length >= 1 && this.kind !== 'running') this.ed.setMeasure(dist(this.pts[0], s.p));
+      for (const p of this.pts) o.markers.push({ p, kind: 'endpoint' });
+    }
+    this.drawSnap(o, s, from, from ? this.ed.fmt(dist(this.pts[0], s.p)) : '');
+    this.show(o);
+  }
+
+  onDown(e: PtrEvt) {
+    if (this.placing) {
+      this.finish(this.input(e.p));
+      return;
+    }
+    const p = tidyPoint(this.snap(e, this.pts[this.pts.length - 1]).p);
+    const last = this.pts[this.pts.length - 1];
+    if (last && dist(last, p) < 1) return;
+    this.pts.push(p);
+    if (this.kind !== 'running' && this.pts.length === 2) this.startPlacing();
+    this.refresh();
+  }
+
+  private startPlacing() {
+    this.placing = true;
+    this.hint = 'Click where the dimension line goes, or type its distance from the points.';
+    this.ed.setHint(this.hint);
+  }
+
+  onEnter() {
+    if (this.placing && this.last) this.finish(this.input(this.last.p));
+    else if (this.pts.length >= 2) {
+      this.startPlacing();
+      this.refresh();
+    }
+  }
+
+  onDouble() {
+    if (!this.placing && this.pts.length >= 2) {
+      this.startPlacing();
+      this.refresh();
+    }
+  }
+
+  onVcb(text: string) {
+    const v = this.parse(text);
+    if (v === null || !this.pts.length) return false;
+    if (this.placing) {
+      if (!this.last) return false;
+      this.finish(this.input(this.last.p, v));
+      return true;
+    }
+    const from = this.pts[this.pts.length - 1];
+    const d = this.typedDir(from);
+    if (!d) return false;
+    this.pts.push(tidyPoint(add(from, scale(d, v))));
+    if (this.kind !== 'running' && this.pts.length === 2) this.startPlacing();
+    this.refresh();
+    return true;
+  }
+
+  private finish(input: ElementInput) {
+    this.place(input);
+    this.cancel();
+  }
+
+  cancel() {
+    this.pts = [];
+    this.placing = false;
+    this.hint = DIMENSION_HINTS[this.kind];
+    if (this.ed.toolName === 'dimension') this.ed.hint = this.hint;
+    super.cancel();
+  }
+}
+
 // --- Pictures to trace over -------------------------------------------------------
 
 /**
@@ -1152,5 +1289,6 @@ export function makeTool(name: ToolName, ed: Editor): Tool {
     case 'columns': return new ColumnsTool(ed);
     case 'kerb': return new LineTool(ed, 'kerb');
     case 'swept_path': return new LineTool(ed, 'swept_path');
+    case 'dimension': return new DimensionTool(ed);
   }
 }

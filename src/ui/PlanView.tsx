@@ -17,10 +17,11 @@ import { gridStep } from '@/editor/snap';
 import { type LineTone, type Overlay, type PtrEvt, pickElement, vertices } from '@/editor/tools';
 import { useEditor } from './useEditor';
 import { FrameButton } from './FrameButton';
+import { DimensionMarks } from './Dimensions';
 import { FloatingToolOptions } from './Sidebar';
 
 /** Classes per zone type. Written out in full so Tailwind finds them. */
-const ZONE_CLASS: Record<ZoneType, { fill: string; stroke: string; text: string }> = {
+export const ZONE_CLASS: Record<ZoneType, { fill: string; stroke: string; text: string }> = {
   ambient: { fill: 'fill-zone-ambient/15', stroke: 'stroke-zone-ambient', text: 'fill-zone-ambient' },
   chilled: { fill: 'fill-zone-chilled/15', stroke: 'stroke-zone-chilled', text: 'fill-zone-chilled' },
   frozen: { fill: 'fill-zone-frozen/15', stroke: 'stroke-zone-frozen', text: 'fill-zone-frozen' },
@@ -60,7 +61,7 @@ const pathOf = (polys: Point[][], closed = true) =>
 const NS = { vectorEffect: 'non-scaling-stroke' } as const;
 
 /** One element drawn on the plan, in plan millimetres. */
-function ElementShape({ layout, el, state }: { layout: Layout; el: Element; state: 'normal' | 'selected' | 'hover' | 'ghost' }) {
+export function ElementShape({ layout, el, state }: { layout: Layout; el: Element; state: 'normal' | 'selected' | 'hover' | 'ghost' }) {
   const sel = state === 'selected', hov = state === 'hover', ghost = state === 'ghost';
   const edge = sel ? 'stroke-select' : hov ? 'stroke-select/70' : undefined;
   const w = sel ? 2.5 : hov ? 2 : 1;
@@ -318,7 +319,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
 }
 
 /** Every element, in drawing order: zones under the building's contents, the yard first. */
-const ORDER: Record<Element['type'], number> = {
+export const ORDER: Record<Element['type'], number> = {
   road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
   area: 4, mezzanine: 6, conveyor: 7, equipment: 7, wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11, underlay: -1, cad_underlay: -1, kerb: 1, swept_path: 12, dimension: 13,
 };
@@ -507,7 +508,7 @@ const toScreen = (c: Cam, p: Point): Point => [(p[0] - c.cx) * c.z + c.w / 2, c.
 const toWorld = (c: Cam, x: number, y: number): Point => [(x - c.w / 2) / c.z + c.cx, (c.h / 2 - y) / c.z + c.cy];
 
 /** Names on the plan, in screen space so they stay upright and readable. */
-function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; heatStudy?: string }) {
+export function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; heatStudy?: string }) {
   const out: { key: string; p: Point; text: string; cls: string; size: number }[] = [];
   const dots: { key: string; p: Point }[] = [];
   /** A name that fits across its shape on screen, or its code when only that fits, or nothing. */
@@ -878,6 +879,7 @@ export function PlanView() {
         </g>
         <HeatLabels ed={ed} cam={cam} />
         <Labels layout={ed.layout} cam={cam} heatStudy={ed.heat?.studyId} />
+        <DimensionMarks dims={ofType(ed.layout, 'dimension')} cam={cam} units={ed.units} selected={new Set(ed.selection)} hover={ed.hoverId} />
         <Handles ed={ed} cam={cam} />
         <OverlayLayer overlay={ed.overlay} layout={ed.layout} cam={cam} />
       </svg>

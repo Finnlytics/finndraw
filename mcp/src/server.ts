@@ -8,7 +8,7 @@ import {
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
-  dimensionValues, addAutoDimensions,
+  dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -130,6 +130,34 @@ Yard
   ends inside the bay's lines.
 - site.designVehicle (a vehicle profile) is the yard's largest vehicle, for the apron and trailer bay checks; when
   missing, the region's usual one is used.
+
+Drawings for contractors and suppliers
+- dimension: { dimensionType aligned|linear|running, points (two or more plan points), offsetMm, axis x|y, text,
+  forId }. Aligned measures along the line from the first point to the last, linear along plan x or y (axis), running
+  from the first point to each of the others. Aligned and linear with more than two points are a chain, one figure
+  between each pair. The dimension line stands offsetMm from the first point, square to the direction measured:
+  positive to the left looking along it, negative to the right. Points are plan points: moving what they measure
+  doesn't move them, but the editor moves a dimension with the element named in forId. Drawing only: the checks,
+  the 3D view and FinnWMS leave dimensions out. add_dimension adds one; auto_dimensions makes the usual ones for a
+  racking run (bays, length, depth), an aisle (clear width between the racking faces, length) or a building
+  (overall width and depth, every edge of an outline that isn't a rectangle, dock door centres running along each
+  face with two or more doors), replacing the ones made for it before.
+- racking_run accessories: { decking none|mesh|timber|steel, palletSupports, rowSpacers, endProtection,
+  uprightGuards }, each optional with a default for the racking type (pallet supports when the pallet doesn't reach
+  from beam to beam, row spacers on back-to-back runs, end barriers and upright guards on racking worked by trucks,
+  guide rails instead of guards for very narrow aisle). They only change the bill of materials.
+- bill_of_materials takes off racking and equipment from the layout: frames by height and depth, beam pairs by
+  clear length and the load on a level, decking, pallet supports, row spacers, end-of-aisle barriers (only at run
+  ends open to the floor), upright guards, lane parts for drive-in, shuttle and push-back, shelving bays and
+  shelves, doors, levellers, shelters, restraints, conveyors by length, sorters and chutes, mezzanines, equipment
+  and pick-to-light modules, with counts and no prices. It can write CSV.
+- revisions (top level, optional): [{ number, date YYYY-MM-DD, by, description }], oldest first. A printed sheet's
+  title block shows the latest. add_revision adds one.
+- sheets (top level, optional): printable sheets the editor keeps: { id, title, paper A4..A0 or ANSI_A..ANSI_E,
+  orientation, scale (100 for 1:100, 0 to fit at a standard scale), colour, drawingNumber, drawnBy, hiddenTypes,
+  center, legend }. Printing is in the editor (Drawings, then Print or save as PDF).
+- compare_layouts lists what changed between two layout files, matched on element ids: added, removed, moved
+  (with how far), resized (with the sizes) and otherwise changed, and the site's own changes.
 
 Temperature mapping
 - mapping_study: loggers for a zone (zoneId), each { id, label like L03-2, position, heightMm, purpose }, with
@@ -902,6 +930,87 @@ export function createServer(o: ServerOptions = {}): McpServer {
       issues: issues.filter((i) => i.check?.startsWith('yard.')),
       checked: checked.filter((c) => c.id.startsWith('yard.')),
     });
+  }));
+
+  server.registerTool('add_dimension', {
+    description: 'Add a dimension to the plan, for drawings handed to contractors: aligned (along the line from the first point to the last), linear (along plan x or y) or running (from the first point to each of the others). More than two points on an aligned or linear dimension make a chain. Returns the figures it measures.',
+    inputSchema: {
+      path: pathArg,
+      dimensionType: z.enum(['aligned', 'linear', 'running']).optional().describe('Default aligned'),
+      points: z.array(point).min(2).describe('The points measured, in order'),
+      offsetMm: z.number().optional().describe('How far the dimension line stands from the first point, square to the direction measured: positive to the left looking along it, negative to the right. Default 1000'),
+      axis: z.enum(['x', 'y']).optional().describe('For linear: x measures across the plan (east), y up it (north). Default the larger'),
+      text: z.string().optional().describe('Shown instead of the figure, for a single dimension'),
+      forId: z.string().optional().describe('The element it dimensions, so the editor moves it with that element'),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, ...rest }) => {
+    const { result, issues } = change(path, (l) => addElement(l, { type: 'dimension', ...rest }, library));
+    const d = result as Element;
+    return text({ added: forReply(d), valuesMm: d.type === 'dimension' ? dimensionValues(d).map((v) => Math.round(v)) : [], issues });
+  }));
+
+  server.registerTool('auto_dimensions', {
+    description: 'Dimension a racking run (its bays, length and depth), an aisle (its clear width between the racking faces either side, and its length) or a building (overall width and depth, each edge of an outline that is not a rectangle, and the dock door centres running along each face with two or more doors). Replaces the dimensions made for that element before; hand-drawn ones are left alone. Pass several ids to do them all.',
+    inputSchema: {
+      path: pathArg,
+      ids: z.array(z.string()).min(1).describe('Racking runs, aisles or buildings'),
+    },
+  }, wrap(({ path, ids }) => {
+    const { result } = change(path, (l) => ids.flatMap((id) => {
+      const el = l.elements.find((e) => e.id === id);
+      if (!el) throw new Error(`No element with id ${id}`);
+      if (!(AUTO_DIMENSION_TYPES as readonly string[]).includes(el.type)) throw new Error(`${id} is a ${el.type}: automatic dimensions are for racking runs, aisles and buildings`);
+      return addAutoDimensions(l, id);
+    }));
+    const dims = (result as Element[]).filter((e): e is Extract<Element, { type: 'dimension' }> => e.type === 'dimension');
+    return text({ added: dims.map((d) => ({ id: d.id, name: d.name, forId: d.forId, dimensionType: d.dimensionType, valuesMm: dimensionValues(d).map((v) => Math.round(v)) })) });
+  }));
+
+  server.registerTool('bill_of_materials', {
+    description: 'Take off racking and equipment from the layout, counted from the model: upright frames by height and depth, beam pairs by clear length and the load on a level, decking, pallet supports, row spacers, end-of-aisle barriers, upright guards, lane parts (drive-in, shuttle, push-back carts, pallet flow lanes), shelving bays and shelves, doors, dock levellers, shelters and seals, vehicle restraints, conveyors by length, sorters and chutes, mezzanines, equipment and pick-to-light modules. No prices. Optionally writes CSV.',
+    inputSchema: {
+      path: pathArg,
+      csvPath: z.string().optional().describe('Where to write the bill of materials as CSV'),
+    },
+  }, wrap(({ path, csvPath }) => {
+    const layout = files.read(path);
+    const bom = billOfMaterials(layout);
+    if (csvPath) {
+      const file = files.resolve(csvPath);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, bomCsv(layout, bom));
+    }
+    return text({ written: csvPath ? files.resolve(csvPath) : undefined, lines: bom.lines, notes: bom.notes });
+  }));
+
+  server.registerTool('compare_layouts', {
+    description: 'Compare two layout files, such as two saved revisions of a design: which elements were added or removed, and which were moved (and how far), resized (which sizes, from what to what) or otherwise changed, plus changes to the site and new revisions. Elements are matched on their ids.',
+    inputSchema: {
+      before: z.string().describe('The earlier layout file'),
+      after: z.string().describe('The later layout file'),
+      units: z.enum(['metric', 'imperial']).optional().describe('How lengths are written in the details. Default metric'),
+    },
+  }, wrap(({ before, after, units }) => {
+    const c = compareLayouts(files.read(before), files.read(after), units ?? 'metric');
+    return text({ counts: c.counts, site: c.site, changes: c.changes, summary: comparisonText(c) });
+  }));
+
+  server.registerTool('add_revision', {
+    description: 'Add a revision to the layout\'s revision list (number, date, by, description). A printed sheet\'s title block shows the latest.',
+    inputSchema: {
+      path: pathArg,
+      number: z.string().min(1).describe('As the drawing office numbers them: A, B, C or P01, P02'),
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD, default today'),
+      by: z.string().optional(),
+      description: z.string().min(1),
+    },
+  }, wrap(({ path, number, date, by, description }) => {
+    const layout = files.read(path);
+    const r = { number, date: date ?? new Date().toISOString().slice(0, 10), description, ...(by ? { by } : {}) };
+    layout.revisions = [...(layout.revisions ?? []), r];
+    files.write(path, layout);
+    return text({ added: r, revisions: layout.revisions });
   }));
 
   server.registerTool('list_components', {

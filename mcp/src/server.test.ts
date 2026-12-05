@@ -43,11 +43,37 @@ describe('MCP server', () => {
   it('lists its tools', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_door', 'add_element', 'add_equipment',
-      'add_mezzanine', 'add_racking_run', 'add_wall', 'add_yard_element', 'add_zone', 'check_swept_path', 'create_site', 'describe_checks',
+      'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_dimension', 'add_door', 'add_element', 'add_equipment',
+      'add_mezzanine', 'add_racking_run', 'add_revision', 'add_wall', 'add_yard_element', 'add_zone', 'auto_dimensions', 'bill_of_materials',
+      'check_swept_path', 'compare_layouts', 'create_site', 'describe_checks',
       'describe_format', 'export_wms', 'generate_site', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements',
       'mapping_results', 'plan_mapping_study', 'remove_element', 'update_element', 'validate', 'yard_report',
     ]);
+  });
+
+  it('adds dimensions by hand and automatically, takes off a bill of materials, and compares two files', async () => {
+    await call('create_site', { path: 'a.finndraw.json', name: 'Take-off' });
+    const b = await call('add_building', { path: 'a.finndraw.json', rect: { x: 0, y: 0, width: 40000, depth: 30000 } });
+    const run = await call('add_racking_run', { path: 'a.finndraw.json', rackingType: 'selective_pallet', position: [5000, 10000], bays: 3, configuration: 'back_to_back', uprightHeightMm: 8000, levelHeightsMm: [0, 1800, 3600, 5400] });
+    const d = await call('add_dimension', { path: 'a.finndraw.json', dimensionType: 'running', points: [[0, 0], [4000, 0], [8000, 0]], offsetMm: -1500 });
+    expect(d.valuesMm).toEqual([4000, 8000]);
+    const auto = await call('auto_dimensions', { path: 'a.finndraw.json', ids: [run.added.id, b.added.id] });
+    expect(auto.added.find((x: { name: string }) => x.name.endsWith('bays')).valuesMm).toEqual([2700, 2700, 2700]);
+    expect(auto.added.find((x: { name: string }) => x.name.endsWith('width')).valuesMm).toEqual([40000]);
+    expect(await callError('auto_dimensions', { path: 'a.finndraw.json', ids: [d.added.id] })).toMatch(/racking runs, aisles and buildings/);
+    const bom = await call('bill_of_materials', { path: 'a.finndraw.json', csvPath: 'a.bom.csv' });
+    expect(bom.lines.find((l: { item: string }) => l.item === 'Upright frame').quantity).toBe(8);
+    expect(bom.lines.find((l: { item: string }) => l.item === 'Beam pair').quantity).toBe(18);
+    expect(readFileSync(join(root, 'a.bom.csv'), 'utf8')).toMatch(/^Group,Item,Specification,Quantity,Unit,From,Note/);
+    await call('add_revision', { path: 'a.finndraw.json', number: 'A', date: '2026-12-01', description: 'First issue' });
+    writeFileSync(join(root, 'b.finndraw.json'), readFileSync(join(root, 'a.finndraw.json')));
+    await call('update_element', { path: 'b.finndraw.json', id: run.added.id, changes: { bays: 5 } });
+    await call('add_revision', { path: 'b.finndraw.json', number: 'B', by: 'DF', description: 'Run lengthened' });
+    const c = await call('compare_layouts', { before: 'a.finndraw.json', after: 'b.finndraw.json' });
+    expect(c.counts).toMatchObject({ resized: 1, added: 0, removed: 0 });
+    expect(c.site).toEqual(['revision B added']);
+    expect(c.summary).toContain('bays 3 to 5');
+    expect(await call('describe_format')).toContain('bill_of_materials');
   });
 
   it('imports a DXF drawing to trace over, with walls and columns from its layers', async () => {

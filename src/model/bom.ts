@@ -172,8 +172,12 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
     'Not counted: base plates and anchors, bracing, beam locks, shims, floor fixings, signage and load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
     'Beam lengths are the clear length between frames: the bay width less one upright.',
   );
-  const order = (l: BomLine) => BOM_GROUPS.indexOf(l.group);
-  return { lines: [...lines.values()].sort((a, b) => order(a) - order(b)), notes };
+  // By group, then each item where it first came up, so the sizes of one item sit together.
+  const all = [...lines.values()];
+  const first = new Map<string, number>();
+  all.forEach((l, i) => { if (!first.has(l.item)) first.set(l.item, i); });
+  const order = (l: BomLine) => BOM_GROUPS.indexOf(l.group) * 1e6 + first.get(l.item)!;
+  return { lines: all.sort((a, b) => order(a) - order(b)), notes };
 }
 
 type Add = (group: BomGroup, item: string, spec: string, quantity: number, id: string, o?: { unit?: BomLine['unit']; note?: string }) => void;

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import {
-  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, Columns2, Download, Eye, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, LayoutGrid, Map as MapIcon, Menu, PanelLeftOpen, PanelRightOpen, Redo2, Save, Share2, SquarePen, TriangleAlert, Undo2, Warehouse, X,
+  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, ClipboardList, Columns2, Download, Eye, FileDiff, Printer, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, LayoutGrid, Map as MapIcon, Menu, PanelLeftOpen, PanelRightOpen, Redo2, Save, Share2, SquarePen, TriangleAlert, Undo2, Warehouse, X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import {
@@ -17,6 +17,8 @@ import { DrawingDialog } from './DrawingDialog';
 import { FinnWmsDialog } from './FinnWmsDialog';
 import { BriefDialog } from './BriefDialog';
 import { ShareDialog } from './ShareDialog';
+import { PrintDialog } from './PrintSheet';
+import { BomDialog, CompareDialog } from './DrawingsDialogs';
 import { SAMPLES } from '@/editor/samples';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
@@ -75,6 +77,26 @@ function RecentMenu() {
         })}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
+  );
+}
+
+/** Drawings for contractors and suppliers: a printed sheet, the bill of materials, and what changed since a saved file. */
+function DrawingsMenu({ viewer = false }: { viewer?: boolean }) {
+  const ed = useEditor();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button aria-label="Drawings" type="button" title="Print a sheet, the bill of materials, compare with a saved file" className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground sm:px-3">
+          <Printer className="h-4 w-4" />
+          <span className="hidden lg:inline">Drawings</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={viewer ? 'end' : 'start'} className="w-64">
+        <DropdownMenuItem onClick={() => ed.setDrawings('print')}><Printer />Print or save as PDF<DropdownMenuShortcut>⌘P</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onClick={() => ed.setDrawings('bom')}><ClipboardList />Bill of materials</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => ed.setDrawings('compare')}><FileDiff />Compare with a saved file</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -137,6 +159,7 @@ function ViewerHeader() {
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{ed.layout.elements.length ? ed.layout.name : ''}</span>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <button type="button" className={iconButton} onClick={() => void ed.open()} title="Open a layout file to view (Ctrl or Cmd+O)" aria-label="Open a layout file"><FolderOpen className="h-4 w-4" /></button>
+        {ed.layout.elements.length > 0 && <DrawingsMenu viewer />}
         <ViewToggle />
         <ViewButtons />
         <button type="button" onClick={() => ed.editCopy()} title="Edit a copy of this layout in FinnDraw, kept in this browser"
@@ -217,6 +240,7 @@ export function App() {
             <DropdownMenuItem onClick={() => ed.setFinnWmsDialog('open')}><ArrowDownToLine />Open a layout from FinnWMS</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <DrawingsMenu />
 
         <div className="hidden min-w-0 flex-1 items-center gap-2 sm:flex">
           <span className="truncate text-sm font-medium">{ed.layout.name}</span>
@@ -266,6 +290,9 @@ export function App() {
       <FinnWmsDialog />
       <BriefDialog />
       <ShareDialog />
+      <PrintDialog />
+      <BomDialog />
+      <CompareDialog />
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { ELEMENT_LABELS, RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSetting
 import { STAIR_GOING_MM, STAIR_RISE_MM, doorPlace, mezzanineStairs, ofType, sorterDestinations } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
-  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay, type CadUnderlay, type SweptPath,
+  AREA_TYPES, type BinRules, CONVEYOR_TYPES, DECKING_TYPES, DOOR_TYPES, EQUIPMENT_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS, type Underlay, type CadUnderlay, type SweptPath,
   SORTER_TYPES, type Sorter, TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
 } from '@/model/types';
 import { editLength, formatArea, parseLength } from '@/model/units';
@@ -22,6 +22,8 @@ import { underlaySize } from '@/model/underlay';
 import { cadExtent } from '@/model/cad';
 import { formatAddress } from '@/model/address';
 import { DEFAULT_LEVELLER } from '@/model/ops';
+import { AUTO_DIMENSION_TYPES, dimensionText, dimensionValues, dimensionsFor } from '@/model/dimensions';
+import { rackAccessories } from '@/model/bom';
 import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectField, Stat, TextField } from './Fields';
 import { StudyResults } from './StudyResults';
 import { useEditor } from './useEditor';
@@ -229,10 +231,12 @@ function ElementPanel({ el }: { el: Element }) {
       <Section title={TYPE_LABEL[el.type]}>
         <TextField label="Name" value={el.name} onChange={(v) => set({ name: v })} />
         <Body el={el} set={set} />
+        <AutoDimensions el={el} />
         <TextField label="Notes" value={el.notes} onChange={(v) => set({ notes: v })} />
         <p className="font-mono text-[11px] text-muted-foreground" title="Stable id: FinnWMS matches on it when it re-imports">{el.id}</p>
         <SelectionActions />
       </Section>
+      {el.type === 'racking_run' && <AccessoriesSection el={el} set={set} />}
       {comp && (
         <Section title="Component">
           <p className="text-sm font-medium">{comp.name}</p>
@@ -685,6 +689,33 @@ function Body({ el, set }: { el: Element; set: Setter }) {
       );
     case 'swept_path':
       return <SweptBody el={el} set={set} />;
+    case 'dimension': {
+      const values = dimensionValues(el);
+      const forEl = el.forId ? ed.element(el.forId) : undefined;
+      return (
+        <>
+          <SelectField
+            label="Type"
+            value={el.dimensionType}
+            options={[{ value: 'aligned', label: 'Aligned' }, { value: 'linear', label: 'Linear' }, { value: 'running', label: 'Running' }]}
+            onChange={(v) => set({ dimensionType: v, ...(v === 'linear' ? { axis: el.axis ?? 'x' } : { axis: undefined }) })}
+          />
+          {el.dimensionType !== 'aligned' && (
+            <SelectField
+              label="Measures"
+              value={el.axis ?? '_along'}
+              options={[...(el.dimensionType === 'running' ? [{ value: '_along', label: 'Along the line from the first point' }] : []), { value: 'x', label: 'Across the plan (x)' }, { value: 'y', label: 'Up the plan (y)' }]}
+              onChange={(v) => set({ axis: v === '_along' ? undefined : v })}
+            />
+          )}
+          <LengthField label="Offset" value={el.offsetMm} min={-1e9} onChange={(v) => set({ offsetMm: v })} hint="How far the line stands from the first point: positive to the left looking along it, negative to the right. Or drag the handle in the middle of the line" />
+          {values.length === 1 && <TextField label="Text" value={el.text} placeholder={dimensionText(values[0], ed.units)} onChange={(v) => set({ text: v || undefined })} />}
+          <Stat label={values.length === 1 ? 'Measures' : 'Figures'} value={values.map((v) => ed.fmt(v)).join(', ')} />
+          <Stat label="Points" value={el.points.length} />
+          {forEl && <Stat label="Made for" value={forEl.name ?? TYPE_LABEL[forEl.type]} />}
+        </>
+      );
+    }
     case 'road':
       return (
         <>
@@ -1107,5 +1138,44 @@ function DesignVehicleField() {
         else delete x.site.designVehicle;
       })}
     />
+  );
+}
+
+/** Dimensions made automatically for a racking run, an aisle or a building. */
+function AutoDimensions({ el }: { el: Element }) {
+  const ed = useEditor();
+  if (ed.readOnly || !(AUTO_DIMENSION_TYPES as readonly string[]).includes(el.type)) return null;
+  const has = dimensionsFor(ed.layout, el.id).length;
+  const what = el.type === 'racking_run' ? 'its bays, length and depth' : el.type === 'aisle' ? 'its clear width and length' : 'its overall sizes and dock door centres';
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-xs text-muted-foreground">
+      <span>{has ? `${has} dimensions made for it. Again replaces them.` : `Dimensions for ${what}.`}</span>
+      <Button size="sm" variant="outline" onClick={() => ed.autoDimension(el.id)}><Ruler />{has ? 'Again' : 'Add'}</Button>
+    </div>
+  );
+}
+
+/** What's fitted to a run besides frames and beams, for the bill of materials. */
+function AccessoriesSection({ el, set }: { el: Extract<Element, { type: 'racking_run' }>; set: Setter }) {
+  const d = rackAccessories({ ...el, accessories: undefined });
+  const a = el.accessories ?? {};
+  const put = (patch: Partial<NonNullable<typeof el.accessories>>) => {
+    const next = { ...a, ...patch };
+    for (const k of Object.keys(next) as (keyof typeof next)[]) if (next[k] === undefined) delete next[k];
+    set({ accessories: Object.keys(next).length ? next : undefined });
+  };
+  return (
+    <Section title="For the bill of materials">
+      <SelectField
+        label="Decking"
+        value={a.decking ?? '_auto'}
+        options={[{ value: '_auto', label: `${cap(d.decking)} (default)` }, ...opts(DECKING_TYPES, cap)]}
+        onChange={(v) => put({ decking: v === '_auto' ? undefined : v })}
+      />
+      <CheckField label="Pallet supports" value={a.palletSupports} fallback={d.palletSupports} onChange={(v) => put({ palletSupports: v })} hint="Two cross bars on each position, for pallets that don't reach from beam to beam" />
+      {el.configuration === 'back_to_back' && <CheckField label="Row spacers" value={a.rowSpacers} fallback={d.rowSpacers} onChange={(v) => put({ rowSpacers: v })} />}
+      <CheckField label="End-of-aisle barriers" value={a.endProtection} fallback={d.endProtection} onChange={(v) => put({ endProtection: v })} hint="At each end open to the floor" />
+      <CheckField label="Upright guards" value={a.uprightGuards} fallback={d.uprightGuards} onChange={(v) => put({ uprightGuards: v })} hint="On each upright along a face worked by trucks" />
+    </Section>
   );
 }

@@ -189,7 +189,8 @@ export function buildingDimensions(layout: Layout, id: string): DimInput[] {
     on.sort((p, q) => dot(sub(p, e.a), e.dir) - dot(sub(q, e.a), e.dir));
     // Outside is against the inward normal; the left of the edge's direction is perp(dir).
     const outside = dot(perp(e.dir), e.inward) < 0 ? 1 : -1;
-    out.push(dim(bld.id, `${name} doors, face ${i + 1}`, 'running', [e.a, ...on], outside * AUTO_OFFSET_MM));
+    // Clear of the door numbers on the plan, which stand AUTO_OFFSET_MM out.
+    out.push(dim(bld.id, `${name} doors, face ${i + 1}`, 'running', [e.a, ...on], outside * (AUTO_OFFSET_MM + AUTO_STEP_MM)));
     faces.add(i);
   }
   const rect = bld.outline.length === 4 && bld.outline.every((p) => (Math.abs(p[0] - b.min[0]) < 1 || Math.abs(p[0] - b.max[0]) < 1) && (Math.abs(p[1] - b.min[1]) < 1 || Math.abs(p[1] - b.max[1]) < 1));
@@ -198,11 +199,12 @@ export function buildingDimensions(layout: Layout, id: string): DimInput[] {
       const e = buildingEdge(bld, i);
       if (!e || e.length < 1) continue;
       const outside = dot(perp(e.dir), e.inward) < 0 ? 1 : -1;
-      out.push(dim(bld.id, `${name} edge ${i + 1}`, 'aligned', [e.a, e.b], outside * (faces.has(i) ? AUTO_OFFSET_MM + AUTO_STEP_MM : AUTO_OFFSET_MM)));
+      out.push(dim(bld.id, `${name} edge ${i + 1}`, 'aligned', [e.a, e.b], outside * (faces.has(i) ? AUTO_OFFSET_MM + 4 * AUTO_STEP_MM : AUTO_OFFSET_MM)));
     }
   }
   // The overall sizes, beyond the rest.
-  const far = AUTO_OFFSET_MM + AUTO_STEP_MM * (rect ? 1 : 2);
+  // Beyond any running dimensions of the doors, whose figures are written across their line.
+  const far = AUTO_OFFSET_MM + AUTO_STEP_MM * (rect ? 1 : 2) + (faces.size ? 4 * AUTO_STEP_MM : 0);
   out.push(dim(bld.id, `${name} width`, 'linear', [b.min, [b.max[0], b.min[1]]], -far, 'x'));
   out.push(dim(bld.id, `${name} depth`, 'linear', [b.min, [b.min[0], b.max[1]]], far, 'y'));
   return out;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   AlignJustify, BrickWall, Car, ChevronDown, ChevronRight, DoorOpen, Fence, Grid2x2, LandPlot, Layers, type LucideIcon,
-  Layers2, MousePointer2, MoveHorizontal, Package, PanelLeftOpen, Route, Spline, SquareDashed, SquareRoundCorner, Truck, Warehouse, Waypoints, X,
+  Layers2, MousePointer2, MoveHorizontal, Package, PanelLeftOpen, Route, RulerDimensionLine, Spline, SquareDashed, SquareRoundCorner, Truck, Warehouse, Waypoints, X,
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -42,6 +42,9 @@ const SECTIONS: { title: string; items: ToolItem[] }[] = [
     { tool: 'marshalling', icon: AlignJustify, label: 'Marshalling lanes', key: 'M' },
     { tool: 'kerb', icon: SquareRoundCorner, label: 'Kerb', key: 'J' },
     { tool: 'swept_path', icon: Spline, label: 'Swept path', key: 'S' },
+  ] },
+  { title: 'Drawing', items: [
+    { tool: 'dimension', icon: RulerDimensionLine, label: 'Dimension', key: 'H' },
   ] },
 ];
 
@@ -222,6 +225,16 @@ function ToolOptions({ floating = false }: { floating?: boolean }) {
     case 'gate':
       body = <Check label="Turn a quarter (Tab)" checked={o.flip} onChange={(v) => ed.setOption('flip', v)} />;
       break;
+    case 'dimension':
+      body = (
+        <OptionSelect
+          label="Dimension"
+          value={o.dimensionType}
+          options={[{ value: 'aligned', label: 'Aligned: along the line measured' }, { value: 'linear', label: 'Linear: across or up the plan' }, { value: 'running', label: 'Running: each from the first point' }]}
+          onChange={(v) => { ed.setOption('dimensionType', v as typeof o.dimensionType); ed.setTool('dimension'); }}
+        />
+      );
+      break;
     default:
       break;
   }
@@ -288,6 +301,7 @@ const GROUPS: { type: Element['type'][]; title: string }[] = [
   { type: ['mezzanine', 'conveyor', 'equipment', 'area'], title: 'Equipment and areas' },
   { type: ['road', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes', 'kerb', 'swept_path'], title: 'Yard' },
   { type: ['mapping_study'], title: 'Mapping studies' },
+  { type: ['dimension'], title: 'Dimensions' },
   { type: ['underlay', 'cad_underlay'], title: 'Pictures and drawings' },
 ];
 

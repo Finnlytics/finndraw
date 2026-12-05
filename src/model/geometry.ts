@@ -420,3 +420,25 @@ export function sorterDestinations(c: Extract<Element, { type: 'conveyor' }>): S
   }
   return out;
 }
+
+/**
+ * The elements that move with a set being moved: racking standing on a mezzanine that moves, and dimensions made for
+ * an element that moves. The ids given come first.
+ */
+export function movingTogether(layout: Layout, ids: string[]): string[] {
+  const out = [...ids];
+  const has = new Set(ids);
+  const decks = new Set(ids.filter((id) => layout.elements.find((e) => e.id === id)?.type === 'mezzanine'));
+  for (const e of layout.elements) {
+    if (has.has(e.id)) continue;
+    if ((e.type === 'racking_run' && e.mezzanineId && decks.has(e.mezzanineId)) || (e.type === 'dimension' && e.forId && has.has(e.forId))) {
+      out.push(e.id);
+      has.add(e.id);
+    }
+  }
+  // Dimensions of racking that moved with its deck.
+  for (const e of layout.elements) {
+    if (e.type === 'dimension' && e.forId && has.has(e.forId) && !has.has(e.id)) out.push(e.id);
+  }
+  return out;
+}

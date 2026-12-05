@@ -9,9 +9,9 @@ import { type ComponentLibrary } from '@/model/components';
 import { deriveWms } from '@/model/derive';
 import { layoutText, layoutWithoutExtras } from '@/model/serialise';
 import { finnWmsFileName, readLayoutFile } from '@/model/finnwms';
-import { cornerPoints, elementPoints, findElement, translateElement } from '@/model/geometry';
+import { cornerPoints, elementPoints, findElement, movingTogether, translateElement } from '@/model/geometry';
 import { mappingStudyInput, planLoggers, pruneResults } from '@/model/mapping';
-import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
+import { addAutoDimensions, addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
 import type { GeneratedSite } from '@/model/generate';
 import { newId } from '@/model/ids';
 import { decodeShare } from '@/model/share';
@@ -41,7 +41,7 @@ const VIEW_HINT = 'Viewing only. Click to select and see its properties; drag or
 export const TOOL_KEYS: Record<string, ToolName> = {
   ' ': 'select', v: 'select', b: 'building', w: 'wall', c: 'columns', d: 'door', z: 'zone', r: 'racking', a: 'aisle',
   o: 'road', g: 'gate', p: 'parking', t: 'trailer_bays', m: 'marshalling', n: 'mezzanine', k: 'conveyor', e: 'equipment', u: 'area',
-  j: 'kerb', s: 'swept_path',
+  j: 'kerb', s: 'swept_path', h: 'dimension',
 };
 
 /** Keys that start a measurements box entry, and keys that can continue one. */
@@ -106,6 +106,8 @@ export interface ToolOptions {
   truckComponentId: string;
   /** The vehicle new swept paths are drawn for. */
   vehicleComponentId: string;
+  /** What the dimension tool draws. */
+  dimensionType: import('@/model/types').DimensionType;
 }
 
 export class Editor {
@@ -136,6 +138,7 @@ export class Editor {
     areaComponentId: 'area.mhe-charging.eu',
     truckComponentId: '',
     vehicleComponentId: 'vehicle.artic-16.5m.eu',
+    dimensionType: 'aligned',
   };
 
   overlay: Overlay = emptyOverlay();
@@ -602,6 +605,13 @@ export class Editor {
     this.commit(() => fn(this.layout));
   }
 
+  /** Dimension a racking run, an aisle or a building automatically, replacing the dimensions made for it before. */
+  autoDimension(id: string) {
+    const made = this.commit(() => addAutoDimensions(this.layout, id));
+    if (!made?.length) return;
+    this.flash(`Added ${made.length} dimensions. Drag the middle of a line to move it, or select one to change it`);
+  }
+
   /** Plan a temperature mapping study for a zone from the WHO guidance, and select it. */
   planMappingStudy(zoneId: string) {
     const zone = findElement(this.layout, zoneId, 'zone');
@@ -838,10 +848,8 @@ export class Editor {
   }
 
   nudge(d: Point) {
-    const picked = this.selection.filter((id) => !this.pinned(this.element(id)));
-    // Racking on a mezzanine moves with it.
-    const decks = new Set(picked.filter((id) => this.element(id)?.type === 'mezzanine'));
-    const ids = [...picked, ...this.layout.elements.filter((e) => e.type === 'racking_run' && e.mezzanineId && decks.has(e.mezzanineId) && !picked.includes(e.id)).map((e) => e.id)];
+    // Racking on a mezzanine moves with it, and dimensions with what they were made for.
+    const ids = movingTogether(this.layout, this.selection.filter((id) => !this.pinned(this.element(id))));
     if (!ids.length) return;
     this.commit(() => {
       for (const id of ids) {
@@ -1159,6 +1167,37 @@ export class Editor {
     return true;
   }
 
+  /** The drawings dialogs: printing a sheet, the bill of materials, and comparing with a saved file. */
+  drawings: 'print' | 'bom' | 'compare' | null = null;
+
+  setDrawings(d: 'print' | 'bom' | 'compare' | null) {
+    this.tool.cancel();
+    this.drawings = d;
+    this.emit();
+  }
+
+  /** Pick a layout file and read it without opening it, for comparing. A FinnWMS layout answer is read too. */
+  async pickLayout(): Promise<{ layout: Layout; fileName: string } | null> {
+    try {
+      const file = await new Promise<File>((resolve, reject) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.onchange = () => (input.files?.[0] ? resolve(input.files[0]) : reject(Object.assign(new Error('No file'), { name: 'AbortError' })));
+        input.click();
+      });
+      const r = readLayoutFile(JSON.parse(await file.text()));
+      if (!r.ok) {
+        this.flash(r.error);
+        return null;
+      }
+      return { layout: r.layout as Layout, fileName: file.name };
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') this.flash(`Couldn't read the file: ${(e as Error).message}`);
+      return null;
+    }
+  }
+
   /** The Share a view dialog. */
   shareOpen = false;
 
@@ -1245,6 +1284,7 @@ export class Editor {
     if (this.readOnly) {
       const run = (fn: () => void) => { e.preventDefault(); fn(); };
       if (mod && k === 'o') return run(() => void this.open());
+      if (mod && k === 'p') return run(() => this.setDrawings('print'));
       if (mod && k === 'a') return run(() => this.select(this.layout.elements.map((el) => el.id)));
       if (mod) return;
       if (e.key === 'Escape') {
@@ -1264,6 +1304,7 @@ export class Editor {
       if (k === 'z' || k === 'y') return run(() => (k === 'y' ? this.redo() : this.undo()));
       if (k === 's') return run(() => this.save(e.shiftKey));
       if (k === 'o') return run(() => this.open());
+      if (k === 'p') return run(() => this.setDrawings('print'));
       if (k === 'd') return run(() => this.duplicateSelection());
       if (k === 'a') return run(() => this.select(this.layout.elements.filter((el) => !this.pinned(el)).map((el) => el.id)));
       return;
