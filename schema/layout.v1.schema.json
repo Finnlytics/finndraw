@@ -951,7 +951,8 @@
             "quarantine",
             "inspection",
             "returns",
-            "cross_dock"
+            "cross_dock",
+            "unknown_goods"
           ]
         },
         "temperatureZone": {

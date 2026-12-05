@@ -220,6 +220,7 @@ export const WMS_ZONE_TYPES = [
   'inspection',
   'returns',
   'cross_dock',
+  'unknown_goods',
 ] as const;
 export type WmsZoneType = (typeof WMS_ZONE_TYPES)[number];
 

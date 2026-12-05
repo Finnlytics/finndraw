@@ -145,7 +145,7 @@ describe('FinnWMS export', () => {
 describe('zone settings', () => {
   it('fill in from the zone type and let the zone override them', () => {
     const z = { id: 'z', type: 'zone' as const, name: 'x', polygon: rect(0, 0, 1, 1) };
-    expect(zoneSettings({ ...z, zoneType: 'unknown_goods' })).toMatchObject({ wmsZoneType: 'inspection', allocatable: false });
+    expect(zoneSettings({ ...z, zoneType: 'unknown_goods' })).toMatchObject({ wmsZoneType: 'unknown_goods', allocatable: false });
     expect(zoneSettings({ ...z, zoneType: 'pick', temperatureZone: 'frozen' })).toMatchObject({ wmsZoneType: 'pick_face', temperatureRangeC: { minC: -25, maxC: -15 } });
     expect(zoneSettings({ ...z, zoneType: 'hazardous' })).toMatchObject({ hazmatCertified: true, restrictedAccess: true });
   });

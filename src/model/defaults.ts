@@ -47,8 +47,9 @@ export const ZONE_DEFAULTS: Record<ZoneType, ZoneSettings> = {
   frozen: storage('frozen'),
   quarantine: held('quarantine', true),
   returns: held('returns', false),
-  // Stock FinnWMS doesn't know yet is held until it does, and checked in an inspection zone.
-  unknown_goods: held('inspection', false),
+  // FinnWMS's own unknown goods zone: stock of a product it doesn't know yet goes there and isn't
+  // allocatable until the product is known (open_tms #186).
+  unknown_goods: held('unknown_goods', false),
   restricted: { ...storage(), restrictedAccess: true },
   staging: held('staging', false),
   cross_dock: held('cross_dock', false),

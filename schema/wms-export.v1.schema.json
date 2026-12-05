@@ -46,7 +46,7 @@
         "code": { "type": "string" },
         "name": { "type": "string" },
         "zoneType": {
-          "enum": ["receiving", "bulk_storage", "pick_face", "staging", "packing", "shipping_dock", "quarantine", "inspection", "returns", "cross_dock"],
+          "enum": ["receiving", "bulk_storage", "pick_face", "staging", "packing", "shipping_dock", "quarantine", "inspection", "returns", "cross_dock", "unknown_goods"],
           "description": "FinnWMS zone type (WmsVocabulary.ZoneTypes)"
         },
         "finnDrawZoneType": { "type": "string", "description": "The zone type in the layout (ambient, chilled, quarantine and so on). Open ended: new layout zone types can appear" },
