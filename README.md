@@ -187,11 +187,13 @@ a racking, fire or dock specialist should still check the design.
 | Dock height | 1168 to 1321 mm (46 to 52 in) in North America; 1100 to 1300 mm in Europe and the UK | MHI Dock Planning 101 | NA yes, EU no |
 | Door clear widths | Dock doors 2743 mm (9 ft) NA, 2400 mm EU; personnel doors 815 mm (32 in) NA, 800 mm UK and EU | MMH; ADA 2010 404.2.3; Approved Document M | NA yes, UK and EU no |
 | Top of load to sprinkler deflectors | 457 mm (18 in), where the building has sprinklers | NFPA 13 (2007) 8.5.6.4 via an OSHA interpretation; a placeholder outside North America until EN 12845 is read | NA yes, elsewhere no |
-| Flue spaces | Longitudinal 152 mm NA, 150 mm elsewhere, between the rows of a back-to-back run and between separate runs standing back to back (backs within 1 m); transverse 76 mm NA, 75 mm elsewhere | Reseller and code citations of NFPA 13 and EN 12845 | No |
+| Flue spaces | Longitudinal 152 mm NA, 150 mm elsewhere, between the rows of a back-to-back run and between separate runs standing back to back (backs within 1 m); transverse 76 mm NA, 75 mm elsewhere, between loads in a bay and between the loads of runs standing end to end (within 1 m: the gap, plus each end bay's upright and space to its first load) | Reseller and code citations of NFPA 13 and EN 12845 | No |
 | Aisle width for a truck | Toyota's right-angle stacking aisle (Ast) from the truck's Wa, x and b13 and the pallet of the racking facing the aisle | Toyota aisle width guide | Formula yes; the stock truck profiles are typical figures, not a maker's |
 | Lift height | The top level of racking facing an aisle against the truck's lift | The truck profile | |
 | Racking overlaps | Racking runs into building walls, walls, columns, doors, other racking or placed equipment | Geometry | |
 | Racking to walls | 2% of the upright height from a wall behind or in front of a run, 5% at the end of a run | RMI and ANSI seismic separation guidance, as cited by Damotech | No |
+| Racking to columns | The same 2% and 5% to the nearest column | As racking to walls | No |
+| Columns in aisles | A column standing in an aisle, the width left beside it, and the truck's Ast when the aisle has a truck | Geometry; Toyota's aisle width guide | Formula yes |
 | Racking on a mezzanine | The run's full load over its footprint against the deck's rated load; runs off the edge of the deck; floor racking reaching into a deck above; uprights above the building | The deck's rating as entered | |
 | Temperature mapping grid and heights | A logger every 5 to 10 m; at floor, 1.2 m and 3.0 m up to a 3.6 m ceiling, a vertical array above | WHO TRS 992 Annex 5, Supplement 8 | Yes |
 | Temperature mapping results | Readings outside the zone's range, loggers with no readings, readings shorter than the planned study | The zone's range | |

@@ -181,13 +181,14 @@ function sprinklerChecks(layout: Layout, c: Collector) {
     }
   }
   const pairs = separateFlues(layout, lf, c);
+  const ends = endToEndFlues(layout, tf, c);
   const none = !sprinklered.length;
   c.summary('sprinkler.clearance', 'Clearance to sprinkler deflectors', runs,
     none ? 'No building is marked as sprinklered (set it on the building)'
       : `${runs} racking runs in sprinklered buildings${assumed ? `; ${assumed} with the deflectors taken as 300 mm below the building height because it isn't set` : ''}. Top of load is the top level plus the load height`,
     none ? null : cf);
   c.summary('sprinkler.flue', 'Flue spaces', b2b + transverse,
-    none ? 'No building is marked as sprinklered' : `${b2b} back-to-back runs and ${pairs} pairs of separate runs standing back to back (backs within ${mm(FLUE_PAIR_MM)}) for the longitudinal flue, ${transverse} runs with a pallet set for the transverse flue`,
+    none ? 'No building is marked as sprinklered' : `${b2b} back-to-back runs and ${pairs} pairs of separate runs standing back to back (backs within ${mm(FLUE_PAIR_MM)}) for the longitudinal flue, ${transverse} runs with a pallet set and ${ends} pairs of runs end to end (within ${mm(FLUE_PAIR_MM)}) for the transverse flue. Between runs end to end the flue is the gap plus, in each end bay, the upright and the space to the first load (none when no pallet is set)`,
     none ? null : lf);
 }
 
@@ -233,6 +234,52 @@ function separateFlues(layout: Layout, f: Figure, c: Collector): number {
       pairs++;
       if (worst > OVERLAP_MM && worst < f.value) {
         c.warn('sprinkler.flue', `${label(runs[i])} and ${label(runs[j])} stand back to back with ${mm(worst)} between them, under the ${f.name} of ${mm(f.value)}`, runs[j].id, f);
+      }
+    }
+  }
+  return pairs;
+}
+
+/** Clear space inside a run's end bay from its end to the first load: the upright and the gap to the load. */
+function endSpace(run: RackingRun): number {
+  const face = palletFaceMm(run);
+  if (face === null) return UPRIGHT_MM;
+  const n = Math.max(1, Math.floor(run.positionsPerLevel));
+  // Negative when the loads are wider than the bay allows; the transverse check within a bay flags that too.
+  return UPRIGHT_MM + (run.bayWidthMm - UPRIGHT_MM - n * face) / (n + 1);
+}
+
+/** Two runs in line, end to end: the gap between their ends, or null when they aren't. */
+export function endGap(a: RackingRun, b: RackingRun): number | null {
+  const along = rotate([1, 0], a.rotationDeg);
+  if (Math.abs(dot(along, rotate([1, 0], b.rotationDeg))) < 0.999) return null;
+  const local = runFootprint(b).map((p) => rotate(sub(p, a.position), -a.rotationDeg));
+  const xs = local.map((p) => p[0]), ys = local.map((p) => p[1]);
+  const L = runLength(a), D = runDepth(a);
+  // Side by side across the run, not just touching at a corner.
+  if (Math.min(D, Math.max(...ys)) - Math.max(0, Math.min(...ys)) < 100) return null;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  if (x0 >= L - OVERLAP_MM) return x0 - L;
+  if (x1 <= OVERLAP_MM) return -x1;
+  return null;
+}
+
+/**
+ * Transverse flues between separate runs standing end to end, in a sprinklered building. Returns
+ * how many pairs it looked at.
+ */
+function endToEndFlues(layout: Layout, f: Figure, c: Collector): number {
+  const runs = ofType(layout, 'racking_run').filter((r) => buildingOf(layout, centroid(runFootprint(r)))?.sprinklers);
+  let pairs = 0;
+  for (let i = 0; i < runs.length; i++) {
+    for (let j = i + 1; j < runs.length; j++) {
+      if (runBase(layout, runs[i]) !== runBase(layout, runs[j])) continue;
+      const gap = endGap(runs[i], runs[j]);
+      if (gap === null || gap > FLUE_PAIR_MM) continue;
+      pairs++;
+      const flue = Math.max(0, gap) + endSpace(runs[i]) + endSpace(runs[j]);
+      if (flue < f.value) {
+        c.warn('sprinkler.flue', `${label(runs[i])} and ${label(runs[j])} stand end to end with about ${mm(Math.max(0, flue))} between their loads, under the ${f.name} of ${mm(f.value)}`, runs[j].id, f);
       }
     }
   }
@@ -296,8 +343,81 @@ function wallChecks(layout: Layout, c: Collector) {
     if (near) looked++;
   }
   c.summary('racking.wall', 'Racking clear of walls', looked,
-    runs.length ? `${looked} of ${runs.length} racking runs are within reach of a building wall or wall: ${cross.shown} across the aisle and ${down.shown} at the end of a run, from the upright height. Columns and other structure aren't included` : 'No racking',
+    runs.length ? `${looked} of ${runs.length} racking runs are within reach of a building wall or wall: ${cross.shown} across the aisle and ${down.shown} at the end of a run, from the upright height. Columns have their own check` : 'No racking',
     looked ? cross : null);
+}
+
+// --- racking and aisles against columns -------------------------------------------------
+
+/** Every column on the plan, as a square, with what to call it. */
+function columnList(layout: Layout): { id: string; what: string; poly: Point[] }[] {
+  const out: { id: string; what: string; poly: Point[] }[] = [];
+  for (const el of layout.elements) {
+    if (el.type !== 'column' && el.type !== 'column_grid') continue;
+    for (const q of columnSquares(el)) out.push({ id: el.id, what: `a column of ${label(el)}`, poly: q });
+  }
+  return out;
+}
+
+function columnClearanceChecks(layout: Layout, c: Collector) {
+  const runs = ofType(layout, 'racking_run');
+  const cols = columnList(layout);
+  const cross = FIGURES.rackWallCross, down = FIGURES.rackWallDown;
+  let looked = 0;
+  for (const run of runs) {
+    const need = { cross: (run.uprightHeightMm * cross.value) / 100, down: (run.uprightHeightMm * down.value) / 100 };
+    const reach = Math.max(need.cross, need.down);
+    const along = rotate([1, 0], run.rotationDeg);
+    const fp = runFootprint(run);
+    let near = false, worst: { d: number; isEnd: boolean; what: string } | null = null;
+    for (const col of cols) {
+      const g = polygonGap(fp, col.poly);
+      if (g.d > reach + 1) continue;
+      near = true;
+      // Overlaps are the overlap check's.
+      if (g.d <= OVERLAP_MM || convexOverlap(fp, col.poly) > OVERLAP_MM) continue;
+      const v = sub(g.to, g.from);
+      const isEnd = Math.abs(dot(v, along)) > Math.abs(dot(v, rotate([0, 1], run.rotationDeg)));
+      const want = isEnd ? need.down : need.cross;
+      if (g.d < want && (!worst || g.d < worst.d)) worst = { d: g.d, isEnd, what: col.what };
+    }
+    if (near) looked++;
+    if (worst) {
+      const f = worst.isEnd ? down : cross;
+      c.warn('racking.column', `${label(run)}: its ${worst.isEnd ? 'end' : 'side'} is ${mm(worst.d)} from ${worst.what}; ${f.shown} of its ${mm(run.uprightHeightMm)} uprights is ${mm(worst.isEnd ? need.down : need.cross)}`, run.id, f);
+    }
+  }
+  c.summary('racking.column', 'Racking clear of columns', looked,
+    runs.length ? `${looked} of ${runs.length} racking runs are within reach of a column: ${cross.shown} across the aisle and ${down.shown} at the end of a run, from the upright height. The closest column to each run is reported` : 'No racking',
+    looked ? cross : null);
+
+  // Columns standing in aisles narrow them.
+  const aisles = ofType(layout, 'aisle');
+  let inAisles = 0;
+  for (const a of aisles) {
+    const len0 = Math.hypot(a.end[0] - a.start[0], a.end[1] - a.start[1]);
+    if (len0 < 1) continue;
+    const dir: Point = [(a.end[0] - a.start[0]) / len0, (a.end[1] - a.start[1]) / len0];
+    const across: Point = [-dir[1], dir[0]];
+    const half = a.widthMm / 2;
+    let clear = a.widthMm, what: string | null = null;
+    for (const col of cols) {
+      const u = col.poly.map((p) => dot(sub(p, a.start), across)), t = col.poly.map((p) => dot(sub(p, a.start), dir));
+      const u0 = Math.min(...u), u1 = Math.max(...u);
+      if (Math.max(...t) <= 0 || Math.min(...t) >= len0 || u1 <= -half || u0 >= half) continue;
+      // The wider of the two ways past it.
+      const left = Math.max(0, half - u1), right = Math.max(0, u0 + half);
+      const past = Math.max(left, right);
+      if (past < clear) { clear = past; what = col.what; }
+    }
+    if (!what) continue;
+    inAisles++;
+    const need = a.truck ? aisleNeeded(a.truck, aisleLoad(layout, a)) : null;
+    const tname = a.truck ? a.truck.name ?? a.truck.id : null;
+    c.warn('aisle.column', `Aisle ${a.code}: ${what} stands in it, leaving ${mm(clear)} of its ${mm(a.widthMm)}${need && tname ? `; ${tname} needs ${mm(need.widthMm)}` : ''}`, a.id, need ? FIGURES.aisleFormula : undefined);
+  }
+  c.summary('aisle.column', 'Columns in aisles', aisles.length,
+    aisles.length ? `${aisles.length} aisles against ${cols.length} columns: a column standing in an aisle, with the width left beside it${inAisles ? '' : '. None found'}` : 'No aisles');
 }
 
 // --- racking on mezzanines -------------------------------------------------------------
@@ -509,6 +629,7 @@ export function standardsChecks(layout: Layout, library: ComponentLibrary = []):
   aisleChecks(layout, c);
   overlapChecks(layout, c);
   wallChecks(layout, c);
+  columnClearanceChecks(layout, c);
   mezzanineChecks(layout, c);
   mappingChecks(layout, c);
   resultsChecks(layout, c);
@@ -533,11 +654,13 @@ export const CHECKS: CheckInfo[] = [
   { id: 'dock.height', title: 'Dock heights', looksAt: 'Each dock door\'s sill height against the regional range', figures: refs('dockHeightNa', 'dockHeightEu') },
   { id: 'door.width', title: 'Door clear widths', looksAt: 'Dock and personnel doors against the regional minimum width, and levellers wider than their door', figures: refs('dockDoorWidthNa', 'dockDoorWidthEu', 'doorClearWidthNa', 'doorClearWidthUk', 'doorClearWidthEu') },
   { id: 'sprinkler.clearance', title: 'Clearance to sprinkler deflectors', looksAt: 'In buildings marked as sprinklered: the top of each run\'s loads (deck height, top level and load height) against the deflectors (300 mm below the building height when not set)', figures: refs('sprinklerClearanceNa', 'sprinklerClearanceEu') },
-  { id: 'sprinkler.flue', title: 'Flue spaces', looksAt: 'In sprinklered buildings: the flue between the rows of back-to-back runs and between separate runs standing back to back within 1 m, and the gap between loads side by side in a bay', figures: refs('flueLongitudinalNa', 'flueLongitudinalEu', 'flueTransverseNa', 'flueTransverseEu') },
+  { id: 'sprinkler.flue', title: 'Flue spaces', looksAt: 'In sprinklered buildings: the flue between the rows of back-to-back runs and between separate runs standing back to back within 1 m, the gap between loads side by side in a bay, and between the loads of runs standing end to end within 1 m', figures: refs('flueLongitudinalNa', 'flueLongitudinalEu', 'flueTransverseNa', 'flueTransverseEu') },
   { id: 'aisle.width', title: 'Aisle widths for the truck', looksAt: 'Aisles with a truck profile: the width against the right-angle stacking aisle for the truck and the pallet of the racking facing the aisle', figures: refs('aisleFormula') },
   { id: 'aisle.lift', title: 'Lift height for the top level', looksAt: 'The top level of each run facing an aisle with a truck, against the truck\'s lift height', figures: [] },
   { id: 'racking.overlap', title: 'Racking clear of walls, columns, doors and other racking', looksAt: 'Each row of racking against building walls, walls, columns, doors, conveyors, equipment and other runs on the same floor, as drawn', figures: [] },
   { id: 'racking.wall', title: 'Racking clear of walls', looksAt: 'The gap from each run to building walls and walls: a percentage of the upright height across the aisle and at the end of a run', figures: refs('rackWallCross', 'rackWallDown') },
+  { id: 'racking.column', title: 'Racking clear of columns', looksAt: 'The gap from each run to the nearest columns: a percentage of the upright height across the aisle and at the end of a run, as for walls', figures: refs('rackWallCross', 'rackWallDown') },
+  { id: 'aisle.column', title: 'Columns in aisles', looksAt: 'Columns standing in an aisle, with the width left beside them, against the truck\'s aisle when the aisle has one', figures: refs('aisleFormula') },
   { id: 'mezzanine.load', title: 'Racking on mezzanines', looksAt: 'Runs standing on a mezzanine: inside the deck, full load over the footprint against the deck\'s rating, uprights below the building; floor runs reaching into a deck above', figures: [] },
   { id: 'mapping.grid', title: 'Temperature mapping logger grid', looksAt: 'Each mapping study\'s logger positions: inside its zone, and no point of the zone further from a logger than a 10 m grid allows; temperature controlled zones without a study', figures: refs('whoGrid') },
   { id: 'mapping.heights', title: 'Temperature mapping logger heights', looksAt: 'The heights at each grid position against the WHO heights for the ceiling', figures: refs('whoHeights') },

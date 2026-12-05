@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
   type Layout, type RackingRun, deriveWms, removeElement, runBase, sceneSolids, type MappingStudy, type Point, type TruckProfile, addElement, aisleNeeded, checkLayout, convexOverlap, createLayout,
-  apronDepth, apronExtraNa, farthestFrom, findComponent, gridPoints, loggerPositions, mappingStudyInput, planLoggers, standardsChecks, truckFrom, whoLoggerHeights,
+  apronDepth, apronExtraNa, endGap, farthestFrom, findComponent, gridPoints, loggerPositions, mappingStudyInput, planLoggers, standardsChecks, truckFrom, whoLoggerHeights,
 } from './index';
 
 const lib = loadLibrary('components');
@@ -263,7 +263,7 @@ describe('checkLayout', () => {
     const r = checkLayout(l, lib);
     expect(r.checked.map((c) => c.id)).toEqual([
       'dock.centres', 'dock.height', 'door.width', 'sprinkler.clearance', 'sprinkler.flue', 'aisle.width', 'aisle.lift',
-      'racking.overlap', 'racking.wall', 'mezzanine.load', 'mapping.grid', 'mapping.heights', 'mapping.results',
+      'racking.overlap', 'racking.wall', 'racking.column', 'aisle.column', 'mezzanine.load', 'mapping.grid', 'mapping.heights', 'mapping.results',
       'yard.swept', 'yard.apron', 'yard.bays',
     ]);
     const { CHECKS } = await import('./checks');
@@ -483,5 +483,71 @@ describe('the yard', () => {
     l.elements = l.elements.filter((e) => e.id !== 'cars');
     (l.elements.find((e) => e.id === 'p') as never as { points: Point[] }).points = [[-20000, -30000], [-14000, -30000], [-14000, -24000]];
     expect(flagged(l, 'yard.swept')[0].message).toMatch(/rounded to 6 m, tighter than the Articulated lorry, 16.5 m can turn \(10.8 m\)/);
+  });
+});
+
+describe('columns and racking', () => {
+  it('flags racking too close to a column, from 2% across the aisle and 5% at the end of a run', () => {
+    const l = site('uk');
+    addElement(l, { type: 'racking_run', id: 'r', position: [10000, 20000], rotationDeg: 0, bays: 4 });
+    // Its back is at y 21100; a 400 mm column 100 mm behind it.
+    addElement(l, { type: 'column', id: 'c', name: 'Column A', position: [12000, 21400], widthMm: 400, depthMm: 400, heightMm: 10000 });
+    const [i] = flagged(l, 'racking.column');
+    expect(i.message).toMatch(/its side is 100 mm from a column of Column A; 2% of the racking height of its 8000 mm uprights is 160 mm/);
+    expect(i.ref).toMatchObject({ figureId: 'rack.wall.cross-aisle', confirmed: false });
+    (l.elements.find((e) => e.id === 'c') as never as { position: Point }).position = [9500, 20500];
+    expect(flagged(l, 'racking.column')[0].message).toMatch(/its end is 300 mm from .* 5% .* is 400 mm/);
+    expect(summary(l, 'racking.column')).toMatchObject({ checked: 1, flagged: 1 });
+  });
+
+  it('leaves columns well clear, and overlaps to the overlap check', () => {
+    const l = site('uk');
+    addElement(l, { type: 'racking_run', id: 'r', position: [10000, 20000], rotationDeg: 0, bays: 4 });
+    addElement(l, { type: 'column_grid', origin: [6000, 6000], countX: 5, countY: 3, spacingXMm: 12000, spacingYMm: 12000 });
+    expect(flagged(l, 'racking.column')).toEqual([]);
+    addElement(l, { type: 'column', position: [12000, 20500], widthMm: 400, depthMm: 400, heightMm: 10000 });
+    expect(flagged(l, 'racking.column')).toEqual([]);
+    expect(flagged(l, 'racking.overlap')).toHaveLength(1);
+  });
+
+  it('flags a column standing in an aisle, with the width left beside it against the truck', () => {
+    const l = site('uk');
+    addElement(l, { type: 'aisle', id: 'a', code: '07', start: [0, 15000], end: [40000, 15000], widthMm: 3200, truckComponentId: 'truck.reach-1.6t' }, lib);
+    addElement(l, { type: 'column', name: 'Column B', position: [20000, 15800], widthMm: 400, depthMm: 400, heightMm: 10000 });
+    const [i] = flagged(l, 'aisle.column');
+    expect(i.message).toMatch(/^Aisle 07: a column of Column B stands in it, leaving 2200 mm of its 3200 mm; Reach truck, 1.6 t needs \d+ mm/);
+    expect(i.ref?.figureId).toBe('aisle.ast');
+    expect(summary(l, 'aisle.column')).toMatchObject({ checked: 1, flagged: 1 });
+  });
+});
+
+describe('transverse flues between runs end to end', () => {
+  const line = (gap: number, pallet?: { id: string; lengthMm: number; widthMm: number }) => {
+    const l = site('uk');
+    l.elements[0] = { ...l.elements[0], sprinklers: { deflectorHeightMm: 9500 } } as Layout['elements'][number];
+    const a = addElement(l, { type: 'racking_run', id: 'r1', position: [5000, 10000], rotationDeg: 0, bays: 4, uprightHeightMm: 6000, pallet }) as RackingRun;
+    addElement(l, { type: 'racking_run', id: 'r2', position: [5000 + a.bays * a.bayWidthMm + gap, 10000], rotationDeg: 0, bays: 4, uprightHeightMm: 6000, pallet });
+    return l;
+  };
+
+  it('finds runs in line end to end, and not runs side by side or overlapping', () => {
+    const l = line(50);
+    const [a, b] = l.elements.filter((e) => e.type === 'racking_run') as RackingRun[];
+    expect(endGap(a, b)).toBeCloseTo(50);
+    expect(endGap(b, a)).toBeCloseTo(50);
+    b.position = [a.position[0], a.position[1] + 3000];
+    expect(endGap(a, b)).toBeNull();
+    expect(summary(line(50), 'sprinkler.flue').note).toContain('1 pairs of runs end to end');
+    expect(summary(line(2000), 'sprinkler.flue').note).toContain('0 pairs of runs end to end');
+  });
+
+  it('counts the uprights and the space to the first load in each end bay, and flags loads that leave too little', () => {
+    expect(flagged(line(0), 'sprinkler.flue').filter((i) => i.message.includes('end to end'))).toEqual([]);
+    // Pallets 960 wide, three to a 2700 mm bay: 70 mm too wide, so the loads reach past the uprights.
+    const tight = line(0, { id: 'wide', lengthMm: 1200, widthMm: 960 });
+    for (const r of tight.elements) if (r.type === 'racking_run') Object.assign(r, { bayWidthMm: 2700, positionsPerLevel: 3, palletOrientation: 'short_side_to_aisle' });
+    const [i] = flagged(tight, 'sprinkler.flue').filter((x) => x.message.includes('end to end'));
+    expect(i.message).toMatch(/Run 1 and Run 2 stand end to end with about 60 mm between their loads/);
+    expect(i.ref?.figureId).toBe('flue.transverse.eu');
   });
 });
