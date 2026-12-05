@@ -37,7 +37,9 @@ There are four samples on the File menu, under "Open a sample":
 - **The cold chain sample**, a small made-up cold chain warehouse with dock doors (with shelters
   and wheel restraints), chilled and ambient stores behind cold room panels, a quarantine cage, an unknown goods area, selective
   racking, a pick area with shelving, packing benches under an office mezzanine, a charging area, a
-  temperature mapping study of the chilled store and a yard.
+  temperature mapping study of the chilled store and a yard. It also has dimensions on the building, a
+  chilled run and its aisle, two sheets to print (the general arrangement, and the chilled store's
+  racking in black and white at 1:200) and its first revision.
 - **The Sawley RDC sample**, a large grocery regional distribution centre based on a real one near
   Sawley, Derbyshire: an ambient warehouse with 55 dock doors on two faces, a temperature controlled
   warehouse beside it with doors 56 to 80 and a frozen store inside, the office block, the trailer
@@ -85,7 +87,7 @@ and stops if a sample has a problem.
 - **Tools** are on the left, each with a key: B building, D door, W wall, C columns, Z zone,
   R racking, A aisle, O, G, P, T and M for roads, gates, parking, trailer bays and marshalling
   lanes, J and S for kerbs and swept paths, and N, K, E and U for mezzanines, conveyors, equipment (packing benches, chargers, sprinkler
-  tanks) and areas (MHE charging, ante rooms, offices, plant). V or Space selects. The Wall tool
+  tanks) and areas (MHE charging, ante rooms, offices, plant). H draws dimensions. V or Space selects. The Wall tool
   draws partitions, fire walls, mesh cages or cold room panels, and the Door tool puts doors in
   those walls as well as the building's outside walls, including high speed doors, strip curtains
   and cold room doors.
@@ -113,6 +115,108 @@ and stops if a sample has a problem.
 
 The keyboard button at the top, or ?, lists every key. With nothing drawn, the plan offers a blank
 site, a picture to trace over, a site from a brief and the four samples.
+
+## Drawings for contractors and suppliers
+
+The Drawings menu (also in the viewer, so whoever you send a link to can print it too) has what goes
+to a racking supplier, a builder or a door contractor.
+
+### Dimensions
+
+The Dimension tool (H) draws three kinds, snapping to corners, edges and points as every tool does:
+
+- **Aligned** measures along the line between the two points clicked.
+- **Linear** measures across the plan (x) or up it (y): move above or below the points to measure
+  across, or to the side to measure up.
+- **Running** measures from the first point to each of the others, as running (ordinate) dimensions do:
+  click the points, then Enter.
+
+Then click where the dimension line goes, or type its distance from the points. Select a dimension to
+drag its points or the middle of its line, change its kind, offset or text, or see what it measures.
+Figures are whole millimetres with no unit (or feet and inches), as drawings write them; where a chain
+is too crowded at the plan's zoom, the figures that don't fit are left off until you zoom in.
+
+A racking run, an aisle or a building can be dimensioned for you: select it and press Add under its
+properties. A run gets its bays along the front, its length and its depth across the end (each row and
+the flue for back-to-back); an aisle its clear width between the racking faces either side (not its own
+edges) and its length; a building its overall width and depth, every edge of an outline that isn't a
+rectangle, and its dock doors' centres running along each face with two or more doors, outside the
+building and clear of the door numbers. Pressing it again replaces those dimensions and leaves the ones
+you drew; moving the element moves its dimensions with it, and deleting it deletes them. Dimensions are
+kept in the layout and are drawing only: the checks, the 3D view and FinnWMS leave them out.
+
+### Printing a sheet
+
+Drawings, then "Print or save as PDF" (Ctrl or Cmd+P), shows the sheet as it will print, with its
+settings beside it:
+
+- **Paper**: A4 to A0, or US letter (ANSI A), tabloid (ANSI B), ANSI C, D and E, landscape or portrait.
+- **Scale**: 1:100, 1:200, 1:500, 1:1000, or fit, which takes the largest standard scale (1:50 up to
+  1:20,000, by way of 1:250 and 1:1250) at which everything drawn fits, so the sheet can still be
+  measured with a scale rule. At a fixed scale that doesn't fit, it says which paper would; centre the
+  sheet on the plan view to print part of a big site.
+- **What it shows**: everything, racking only (the building, walls, columns, doors, racking, aisles,
+  mezzanines and dimensions), yard only, or zones, or any element types ticked one by one. Pictures and
+  CAD drawings traced over are never printed.
+- **Colour or black and white**: black and white draws every colour as a grey, for a mono printer.
+- **The title block**, bottom right: the site's name, the drawing's title, its number, the latest
+  revision and its date, drawn by, the scale, the sheet size, a north arrow (from the site's north) and
+  a scale bar. To its left go the revisions (latest first) and a legend of what's drawn, or in a strip
+  above on a narrow sheet.
+
+The browser makes the PDF: in its print dialog choose Save as PDF, the same paper size and a scale of
+100% (no fitting to the page), so the scale on the sheet measures true. FinnDraw sets the page size for
+the sheet, and only the sheet prints. Nothing is sent anywhere. The editor keeps each sheet in the layout
+(`sheets`), so it prints the same next time, and a layout can have several; the viewer keeps changes
+only while the dialog is open.
+
+### Revisions
+
+The print dialog lists the drawing's revisions and adds one (number, date, by and what changed; it
+suggests B after A, P02 after P01). They're kept in the layout (`revisions`), and the title block shows
+the latest.
+
+### The bill of materials
+
+Drawings, then "Bill of materials", lists the racking and equipment in the layout, counted from the
+model rather than typed in, with a CSV to send. No prices. What it counts
+([`src/model/bom.ts`](src/model/bom.ts)), following how each racking type is drawn in 3D:
+
+| Item | Counted as |
+|---|---|
+| Upright frames, by height and depth | One at each end of each bay, on each row: bays + 1 a row |
+| Beam pairs, by clear length and the load on a level | One a bay, on every level above the floor (above the base, for mobile racking), on each row; the load is the level's positions, pallets deep and load weight |
+| Decking panels | One a position on each beam level, when the run has decking |
+| Pallet supports | Two a position on each beam level, when the pallet doesn't reach from beam to beam (its depth into the rack is less than the frame's), or when set |
+| Row spacers | On each frame line of a back-to-back run: one for every 3 m of frame height, at least two (a planning figure) |
+| End-of-aisle barriers | At each end of a run open to the floor: not against another run, a wall or the building's outside wall |
+| Upright guards | On each upright along a face worked by trucks (not very narrow aisle racking, which gets guide rails along its faces, in metres) |
+| Drive-in, drive-through and shuttle | Uprights at each lane line, front and back and about every 2.5 m between; two rails a lane on each level above the floor; top tie beams; drive-in back beams |
+| Push-back and pallet flow | A cart set (a cart for each pallet but the last) or a roller lane for each lane on each level |
+| Mobile racking | One base a run |
+| Carton flow | Frames, and a bed a bay on each level |
+| Cantilever | Columns, arms (each taking half a bay's level) and a bracing set a bay |
+| Shelving | Starter bays (one a row) and add-on bays, and shelves |
+| Doors, levellers, shelters and seals, restraints | By type and size |
+| Conveyors | Roller and belt by width, in metres; spirals, sorters and their chutes or spurs each |
+| Mezzanines | Each deck with its rating, its floor area and its stair flights |
+| Equipment | By type and size; battery chargers from charging areas too |
+| Pick-to-light and put-to-light | One module a lit position |
+
+A run's "For the bill of materials" properties change its decking and turn its pallet supports, row
+spacers, end barriers and upright guards on or off; each shows its default. Base plates, anchors,
+bracing, beam locks, signs and load notices, sprinklers, lighting and shuttle carriers aren't counted,
+and the list says so. Sizes are planning figures: the racking maker sizes the real parts and checks the
+loads against EN 15512 or ANSI MH16.1.
+
+### Comparing with a saved file
+
+Drawings, then "Compare with a saved file", reads an earlier file (in the browser) and lists what
+changed between it and the open layout, or between it and another file: elements added or removed,
+moved or turned (and how far), resized or reshaped (which sizes, from what to what) and otherwise
+changed, with changes to the site and new revisions. Elements are matched on their ids, which never
+change, so it works between saved versions of one design; a click on an element shows it on the plan.
+"Copy the list" copies it as text.
 
 ## Sharing a view
 
@@ -153,9 +257,9 @@ site from a few numbers, so a design starts close to right and you change it fro
 - **Clear height**, **dock doors** and **which faces** they're on (goods in on the first),
   **temperature zones** and their share of the storage floor, **racking type**, **aisle truck**,
   **yard size**, sprinklers and region.
-- **Columns** in the racking's flues (on by default, off for a store), **offices and welfare**
-  (on by default), a **pick mezzanine** of a given area, and a **sorter** with a given number of
-  spurs.
+- **Columns** (on by default, off for a store), **offices and welfare** (on by default, sized by the
+  office staff and the busiest shift when given), a **pick mezzanine** of a given area, and a
+  **sorter** with a given number of spurs.
 
 The dialog shows what the brief gives as you type (the building, positions, levels, aisles, doors
 and bins, anything it couldn't fit, and whether the checks flag anything), with four presets to
@@ -188,12 +292,22 @@ How it lays a site out ([`src/model/generate.ts`](src/model/generate.ts)):
 - **Columns** stand in the flues of back-to-back runs, widened so each row keeps 2% of its
   uprights clear of them (the racking to columns check's figure), every few back-to-back runs
   across the aisles (about 24 m) and every few bays along them (about 12 m, a whole number of
-  bays, so each stands where an upright would). So they miss the aisles and the checks pass. The
-  columns in the outside walls and over the dock floor aren't drawn, and a block with no
-  back-to-back runs (a cross dock's little racking, a narrow cold store) is left a clear span.
+  bays, so each stands where an upright would). So they miss the aisles and the checks pass. A block
+  with no back-to-back runs (a cross dock's little racking, a narrow cold store) is left a clear span.
+  The outside walls have columns too, as thick as the wall so they stand inside its line: at the
+  corners, where the grid's lines meet the walls at the ends of the aisles, and at the grid's spacing
+  along the walls beside them (about 12 m apart with no grid). One that would stand in a door's
+  opening moves along the wall to the nearest gap, or is left out. Over a dock floor the grid's lines
+  carry on at its spacing, at least 6 m in from the dock wall (clear of the levellers) and short of a
+  sorter; a cross dock's floor, all staging lanes, has none.
 - **Offices and welfare** at the end of the goods in face, as deep as its dock floor: 12 m and 9 m
   along the face (6 and 5 m for a building under 3,000 m² or 1,500 positions, 3 and 4 m in a
-  store), with the staff entrance into the offices. The dock floor's zones stop short of them.
+  store), with the staff entrance into the offices. The dock floor's zones stop short of them. Given
+  the office staff and the people on the busiest shift, they're sized at 10 m² a person for offices
+  and 2 m² for welfare (canteen, lockers and toilets), in half metres and at least 3 m along the
+  face. Those are FinnDraw's planning figures, not a standard's: check offices against the British
+  Council for Offices' occupancy guide and welfare against the Workplace (Health, Safety and Welfare)
+  Regulations 1992 or the local equivalent.
 - **A pick mezzanine**, when the brief gives its area: a deck from the library over the first
   ambient zone at the far end of its aisles, with shelving on it (aisles M01, M02 and so on along
   the deck's long side, each location taken at 40 kg so the deck's rating holds), packing benches
@@ -217,9 +331,10 @@ How it lays a site out ([`src/model/generate.ts`](src/model/generate.ts)):
 - **The same brief gives the same site**: ids come from what each element is, and the layout's id
   from the brief, which the layout keeps in `meta.generatedFrom`. The editor gives an opened site an
   id of its own, so laying out the same brief again never replaces a copy kept in the browser.
-- **Not laid out**: the columns in the outside walls and over the dock floor, conveyors other than
-  the sorter, a sorter's induction, two-storey offices, and mapping studies (plan one from a cold
-  zone's properties). Figures are planning figures for a first layout, not a design.
+- **Not laid out**: columns over a dock floor on a face along the aisles (only the faces at their
+  ends get them), conveyors other than the sorter, a sorter's induction, two-storey offices, and
+  mapping studies (plan one from a cold zone's properties). Figures are planning figures for a first
+  layout, not a design.
 
 ## Tracing over a picture
 
@@ -482,8 +597,8 @@ The rules that matter:
   and `hidden`; drawing only) and `cad_underlay` (lines from a DXF drawing to trace over: `source`
   with the file name, units and the drawing's own `origin`, `position`, `rotationDeg`,
   `mmPerUnit`, `layers`, and `paths` (flat lists of x and y), `circles` and `texts` in drawing
-  units from the origin; drawing only). A reader should skip element types it doesn't know: new ones are
-  added within v1.
+  units from the origin; drawing only) and `dimension` (see below). A reader should skip element types
+  it doesn't know: new ones are added within v1.
 - **Columns.** A `column` is its middle (`position`), `widthMm` by `depthMm` and `heightMm`, with an
   optional `rotationDeg` turning it about its middle; a `column_grid`'s `rotationDeg` turns the grid
   and each of its columns.
@@ -528,6 +643,20 @@ The rules that matter:
   drawing colour, so they follow the theme. The packing bench model in
   [`components/equipment/`](components/equipment/) is made from boxes by `npm run models`
   ([`scripts/make-models.ts`](scripts/make-models.ts)), so it carries no third-party licence.
+- **Dimensions.** A `dimension` has `dimensionType` (`aligned`, `linear` or `running`), `points` (two
+  or more plan points, in order), `offsetMm` (the dimension line's distance from the first point,
+  square to the direction measured: positive to the left looking along it, negative to the right), and
+  optionally `axis` (`x` or `y`, for linear), `text` (shown instead of the figure) and `forId` (the
+  element it was made for). Aligned and linear dimensions with more than two points are a chain. Its
+  fields give FinnWMS's site view no shape to draw, so it leaves them out. Drawing only.
+- **Racking accessories.** A run's optional `accessories` (`decking` none, mesh, timber or steel,
+  `palletSupports`, `rowSpacers`, `endProtection`, `uprightGuards`) only change the bill of materials;
+  each left out takes its default for the racking type.
+- **Revisions and sheets.** `revisions` (top level, optional) lists the drawing's revisions oldest
+  first, each `{ number, date, by, description }` with the date as YYYY-MM-DD. `sheets` (top level,
+  optional) are the printable sheets: `{ id, title, paper, orientation, scale, colour, drawingNumber,
+  drawnBy, hiddenTypes, center, legend }`, `paper` being `A4` to `A0` or `ANSI_A` to `ANSI_E` and
+  `scale` the denominator (0 fits it). Readers can ignore both.
 - `meta.generatedFrom` holds the brief a generated site was laid out from. Optional; readers can
   ignore it.
 - Fields starting `x-` are extensions: kept, not read. A breaking change to the format means a new
@@ -670,6 +799,10 @@ The tools:
 | `import_dxf` | Read a DXF drawing into the layout as lines to trace over, and walls and columns from the layers named; `dryRun` reports its units, scale check and layers first |
 | `list_components` | The component library, with defaults for each part |
 | `export_wms` | What FinnWMS would import: zones, aisles, bins, docks and yard slots |
+| `add_dimension`, `auto_dimensions` | A dimension (aligned, linear or running) with the figures it measures; the usual dimensions for racking runs, aisles and buildings |
+| `bill_of_materials` | The racking and equipment take-off, counted from the layout, optionally as CSV |
+| `compare_layouts` | What changed between two layout files: added, removed, moved, resized and otherwise changed |
+| `add_revision` | A revision on the layout's revision list, which a printed sheet's title block shows |
 
 Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
 file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any
@@ -700,6 +833,10 @@ Things to ask Claude, then open the file in FinnDraw:
   run, import the CSV files in `./loggers/` and tell me which loggers went outside 2 to 8 °C and
   for how long."
 - "Which checks use unconfirmed figures, and what should I check each one against?"
+- "Dimension every racking run and aisle in `dc.finndraw.json`, add revision C for the longer runs, and
+  write the bill of materials to `dc.bom.csv`. How many beam pairs of each length are there?"
+- "Compare `dc-rev-b.finndraw.json` with `dc-rev-c.finndraw.json` and write me a list of the changes for
+  the racking contractor."
 
 ## Contributing components
 
@@ -753,9 +890,17 @@ Not built yet, in no particular order:
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
 - From DXF: hatches, raster images and paper space layouts aren't read. Reading wall thickness
   from hatches would help with real drawings.
-- The site generator: columns in the outside walls and across the dock floor (the grid is only in
-  the racking's flues), a mezzanine beside the racking rather than across the zone's whole width,
-  loop sorters (cross-belt and tilt-tray), two-storey offices, and offices sized by headcount.
+- The site generator: a mezzanine beside the racking rather than across the zone's whole width, loop
+  sorters (cross-belt and tilt-tray), two-storey offices, and columns over a dock floor along the
+  aisles' sides.
+- Dimensions that follow what they measure when it's reshaped (they move with it, but their points
+  stay put if the run gets longer: dimension it again), and dimensions in the 3D view.
+- A sheet with more than one view (a plan and a detail, or a section), title blocks in a company's
+  own layout, and the browser's print dialog set up for you (FinnDraw can set the page size, but the
+  person still chooses Save as PDF and 100%).
+- Prices in the bill of materials, makers' part numbers, and the parts it leaves out (base plates,
+  anchors, bracing, beam locks, signs).
+- Comparing two files on the plan itself (changes picked out in colour), not only as a list.
 - On touch, the finger hides the point being placed; a loupe or an offset cursor would help for
   precise points. The tool options are only in the drawer on a phone.
 - A shared view with its pictures and readings (they make links too long; send the file), and the
