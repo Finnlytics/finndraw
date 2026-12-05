@@ -12,7 +12,7 @@ import { addElement, buildElement, type ElementInput } from '@/model/ops';
 import { faceProbe, runDepth, runLength } from '@/model/racking';
 import type { Element, Layout, Point, RackingRun } from '@/model/types';
 import { parseLength } from '@/model/units';
-import { add, area, deg, dist, len, norm, pointInPolygon, rotate, scale, sub, tidyPoint } from '@/model/vec2';
+import { add, area, deg, dist, len, norm, pointInPolygon, rotate, scale, signedArea, sub, tidyPoint } from '@/model/vec2';
 import type { Editor } from './editor';
 import { SNAP_LABEL, type Snap, type SnapKind, infer, snapColour } from './snap';
 
@@ -370,7 +370,9 @@ class OutlineTool extends Tool {
   }
 
   private finish() {
-    const outline = this.pts.map(tidyPoint);
+    let outline = this.pts.map(tidyPoint);
+    // Keep outlines anticlockwise, so edge 0 of a rectangle drawn either way is its south side.
+    if (signedArea(outline) < 0) outline = [outline[0], ...outline.slice(1).reverse()];
     this.pts = [];
     this.down = null;
     if (area(outline) < 1000) return this.cancel();

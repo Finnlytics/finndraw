@@ -204,7 +204,11 @@ function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
     if (el.type === 'zone') {
       if (a > 3000) out.push({ key: el.id, p: centroid(el.polygon), text: el.name, cls: ZONE_CLASS[el.zoneType].text, size: 12 });
     } else if (el.type === 'aisle') {
-      if (el.widthMm * cam.z > 9) out.push({ key: el.id, p: el.start, text: el.code, cls: 'fill-aisle', size: 11 });
+      // At the start of the aisle, a little way in, so it doesn't sit on a zone line.
+      const l = Math.hypot(el.end[0] - el.start[0], el.end[1] - el.start[1]) || 1;
+      const inset = Math.min(l / 2, 14 / cam.z);
+      const at: Point = [el.start[0] + ((el.end[0] - el.start[0]) / l) * inset, el.start[1] + ((el.end[1] - el.start[1]) / l) * inset];
+      if (el.widthMm * cam.z > 9) out.push({ key: el.id, p: at, text: el.code, cls: 'fill-aisle', size: 11 });
     } else if (el.type === 'door') {
       const p = doorPlace(layout, el);
       if (p && el.doorNumber && el.widthMm * cam.z > 14) out.push({ key: el.id, p: sub(p.center, scale(p.edge.inward, 1500)), text: el.doorNumber, cls: 'fill-foreground', size: 10 });

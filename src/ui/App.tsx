@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Box, Boxes, Columns2, Download, FileBraces, FilePlus, FolderOpen, Keyboard, Map as MapIcon, Menu, Redo2, Save, Undo2, Warehouse,
 } from 'lucide-react';
@@ -13,9 +13,11 @@ import { PlanView } from './PlanView';
 import { PropertiesPanel } from './PropertiesPanel';
 import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
-import { View3D } from './View3D';
 import { useEditor } from './useEditor';
 import { useThemeMode } from './useTheme';
+
+// three.js is most of the bundle, so the 3D view loads on its own.
+const View3D = lazy(() => import('./View3D').then((m) => ({ default: m.View3D })));
 
 const iconButton = 'inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-foreground disabled:pointer-events-none disabled:opacity-40';
 
@@ -120,7 +122,9 @@ export function App() {
           )}
           {(ed.view === '3d' || ed.view === 'split') && (
             <div className="min-w-0 flex-1">
-              <View3D />
+              <Suspense fallback={<div className="flex h-full items-center justify-center bg-canvas text-sm text-muted-foreground">Loading the 3D view</div>}>
+                <View3D />
+              </Suspense>
             </div>
           )}
         </main>
