@@ -46,7 +46,15 @@ export interface Site {
   northDeg?: number;
   /** The site boundary, if drawn. */
   boundary?: Point[];
+  /**
+   * Where the site is, for checks whose figures differ by region (dock heights, door centres,
+   * door widths). na is North America; eu and uk are Europe and the UK.
+   */
+  region?: SiteRegion;
 }
+
+export const SITE_REGIONS = ['na', 'eu', 'uk', 'apac', 'latam', 'mena'] as const;
+export type SiteRegion = (typeof SITE_REGIONS)[number];
 
 /**
  * How bins derived from racking are labelled. The pattern takes {aisle}, {bay}, {level},
@@ -72,7 +80,8 @@ export type Element =
   | Parking
   | TrailerBays
   | MarshallingLanes
-  | Road;
+  | Road
+  | MappingStudy;
 
 export type ElementType = Element['type'];
 
@@ -90,6 +99,15 @@ export interface Building extends Base {
   outline: Point[];
   heightMm: number;
   wallThicknessMm: number;
+  /** Present when the building has ceiling sprinklers; used to check the clearance above racking and the flue spaces. */
+  sprinklers?: Sprinklers;
+}
+
+export interface Sprinklers {
+  /** Height of the ceiling sprinkler deflectors above the floor. When missing, checks take 300 mm below the building height and say so. */
+  deflectorHeightMm?: number;
+  /** In-rack sprinklers are fitted. */
+  inRack?: boolean;
 }
 
 /** A wall inside or alongside a building, from start to end. */
@@ -355,6 +373,38 @@ export interface Aisle extends Base {
   widthMm: number;
   /** The zone the aisle belongs to in FinnWMS, if not the zone it lies in. */
   zoneId?: string;
+  /** The truck that works the aisle, used to check its width against the truck's turning space. */
+  truck?: TruckProfile;
+}
+
+export const TRUCK_TYPES = [
+  'counterbalance_3_wheel', 'counterbalance_4_wheel', 'reach', 'pallet_truck', 'stacker', 'order_picker_low',
+  'order_picker_high', 'vna_turret',
+] as const;
+export type TruckType = (typeof TRUCK_TYPES)[number];
+
+/**
+ * A lift truck, as the inputs makers publish on their data sheets. Makers don't publish aisle
+ * widths; FinnDraw works the right-angle stacking aisle out from these (see aisleNeeded).
+ */
+export interface TruckProfile {
+  /** Names the profile, e.g. "reach-1.6t" or a maker's model. */
+  id: string;
+  name?: string;
+  truckType: TruckType;
+  /** Wa, the outer turning radius. */
+  turningRadiusMm: number;
+  /** x, the load distance: front axle centre to the fork face. */
+  loadDistanceMm: number;
+  /** b13, the inner turning radius, for four-wheel counterbalance trucks. */
+  innerTurningRadiusMm?: number;
+  truckWidthMm: number;
+  /** Highest fork height. */
+  maxLiftMm?: number;
+  /** a, the clearance added to the turning space. Toyota uses 200 mm. */
+  safetyClearanceMm?: number;
+  /** The working aisle the maker gives, for guided trucks (very narrow aisle) where there's no formula. */
+  workingAisleMm?: number;
 }
 
 export interface Gate extends Base {
@@ -409,4 +459,38 @@ export interface Road extends Base {
   points: Point[];
   widthMm: number;
   oneWay?: boolean;
+}
+
+export const LOGGER_PURPOSES = ['grid', 'door', 'cooling_unit', 'control_sensor', 'product', 'other'] as const;
+export type LoggerPurpose = (typeof LOGGER_PURPOSES)[number];
+
+/** One temperature logger in a mapping study: where it stands on the plan and how high. */
+export interface MappingLogger {
+  /** Stable, so results can be matched to the logger later. */
+  id: string;
+  /** What's written on the logger and the plan, e.g. "L03-2". Loggers at one position share the part before the dash. */
+  label: string;
+  position: Point;
+  heightMm: number;
+  /** Why it's there: the grid, or near a door, cooling unit or control sensor, as WHO asks. Default grid. */
+  purpose?: LoggerPurpose;
+}
+
+/**
+ * The plan for a temperature mapping study of a zone: where the loggers go and at what heights.
+ * FinnDraw generates the grid from the WHO guidance (TRS 992 Annex 5, Supplement 8) and the
+ * loggers can then be moved by hand. Results come later.
+ */
+export interface MappingStudy extends Base {
+  type: 'mapping_study';
+  name: string;
+  /** The zone being mapped. */
+  zoneId?: string;
+  /** Spacing the grid was made with, 5000 to 10000 by the WHO guidance. */
+  gridSpacingMm: number;
+  /** Ceiling height used for the logger heights; when missing, the height of the building the zone is in. */
+  ceilingHeightMm?: number;
+  /** Planned length of the study: WHO gives 7 days for ambient stores and 24 to 72 hours for cold rooms. */
+  durationHours?: number;
+  loggers: MappingLogger[];
 }

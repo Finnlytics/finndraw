@@ -2,7 +2,7 @@
  * Operations on a layout, shared by the editor and the MCP server. Each one changes the layout in
  * place and returns what it made. None of them knows about React or three.js.
  */
-import { type ComponentLibrary, findComponent, levellerFrom, palletFrom } from './components';
+import { type ComponentLibrary, findComponent, levellerFrom, palletFrom, truckFrom } from './components';
 import { RACKING_PRESETS } from './defaults';
 import { buildingEdge, clampDoorOffset, findElement, ofType } from './geometry';
 import { ID_PREFIX, newId } from './ids';
@@ -79,6 +79,7 @@ function typeDefaults(type: ElementType, input: ElementInput): Record<string, un
     case 'trailer_bays': return { rotationDeg: 0, count: 6, bayWidthMm: 3500, bayDepthMm: 18000 };
     case 'marshalling_lanes': return { rotationDeg: 0, count: 6, laneWidthMm: 1400, laneLengthMm: 13600 };
     case 'road': return { widthMm: 7300, points: [], oneWay: false };
+    case 'mapping_study': return { name: 'Mapping study', gridSpacingMm: 10000, loggers: [] };
   }
 }
 
@@ -123,16 +124,24 @@ export function buildElement(layout: Layout, input: ElementInput, library: Compo
     if (pc) fromComp.pallet = palletFrom(pc);
     delete fromComp.palletComponentId;
   }
+  // A truck can be named on an aisle by its component, from the library or the caller.
+  const truckId = (input.truckComponentId ?? fromComp.truckComponentId) as string | undefined;
+  if (typeof truckId === 'string') {
+    const tc = findComponent(library, truckId);
+    if (tc) fromComp.truck = truckFrom(tc);
+    delete fromComp.truckComponentId;
+  }
   if (typeof fromComp.levellerComponentId === 'string') {
     const lc = findComponent(library, fromComp.levellerComponentId);
     if (lc) fromComp.leveller = levellerFrom(lc);
     delete fromComp.levellerComponentId;
   }
   const typed = { ...input, ...fromComp, ...stripUndefined(input) } as ElementInput;
+  const { truckComponentId: _t, ...given } = stripUndefined(input);
   const el = {
     ...typeDefaults(input.type, typed),
     ...fromComp,
-    ...stripUndefined(input),
+    ...given,
     id: input.id ?? newId(ID_PREFIX[input.type]),
   } as Record<string, unknown>;
   if (!el.name && BASE_NAMES[input.type]) el.name = nextName(layout, input.type, BASE_NAMES[input.type]!);

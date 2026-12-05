@@ -4,7 +4,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
   type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_PRESETS, RACKING_TYPES,
-  ZONE_TYPES, addElement, createLayout, deriveWms, findComponent, removeElement, updateElement, validateLayout, validateSchema,
+  ZONE_TYPES, addElement, checkLayout, createLayout, deriveWms, findComponent, findElement, mappingStudyInput, removeElement,
+  updateElement, validateSchema,
 } from '../../src/model';
 import { loadLibrary } from './library';
 
@@ -37,7 +38,13 @@ const FORMAT_NOTES = `FinnDraw layout format, version 1.
 - Bins come from racking: address by the layout's pattern (default {aisle}-{bay:2}-{levelLetter}{position}).
 - Yard: gate, parking (car, van, hgv), trailer_bays, marshalling_lanes (rows laid out from position along +x,
   running back along +y), and road (a polyline with a width).
-- Use list_components for library parts with sensible defaults (racking sizes, dock doors, pallets, yard).`;
+- site.region (na, eu, uk...) picks the figures for the dock and door checks. A building with sprinklers
+  ({ deflectorHeightMm }) gets the sprinkler clearance and flue checks. An aisle with a truck (truckComponentId on
+  add_aisle) gets its width checked against the truck's turning space.
+- mapping_study: loggers for a temperature mapping study of a zone; plan_mapping_study makes one from the WHO grid.
+- validate lists the problems and what was checked, each with its source and whether the figure is confirmed.
+  It never says a layout complies with a standard: report what was checked and what was flagged.
+- Use list_components for library parts with sensible defaults (racking sizes, dock doors, pallets, trucks, yard).`;
 
 /** Read and write layout files, refusing to save one that breaks the schema. */
 class Files {
@@ -80,6 +87,7 @@ export function summarise(el: Element): Record<string, unknown> {
     case 'wall': return { ...base, start: el.start, end: el.end };
     case 'column': return { ...base, position: el.position };
     case 'column_grid': return { ...base, origin: el.origin, countX: el.countX, countY: el.countY };
+    case 'mapping_study': return { ...base, zoneId: el.zoneId, gridSpacingMm: el.gridSpacingMm, loggers: el.loggers.length };
     default: return { ...base, position: el.position, rotationDeg: el.rotationDeg };
   }
 }
@@ -95,7 +103,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
     const result = fn(layout);
     files.write(path, layout);
     const ids = new Set((Array.isArray(result) ? result : [result]).map((r) => (typeof r === 'string' ? r : r.id)));
-    const issues = validateLayout(layout).filter((i: Issue) => !i.elementId || ids.has(i.elementId));
+    const issues = checkLayout(layout, library).issues.filter((i: Issue) => !i.elementId || ids.has(i.elementId));
     return { result, issues };
   };
 
@@ -217,6 +225,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       end: point,
       widthMm: z.number().positive().optional().describe('Default 3200'),
       code: z.string().optional().describe('Default the next free number, 01, 02...'),
+      truckComponentId: z.string().optional().describe('The truck that works the aisle, e.g. truck.reach-1.6t; its width is then checked against the truck'),
       zoneId: z.string().optional(),
       name: z.string().optional(),
     },
@@ -331,17 +340,41 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('validate', {
-    description: 'Check a layout against the schema and for problems the schema cannot see (doors off their wall, missing links, clashing bin labels, bins outside zones).',
+    description: 'Check a layout: the schema, problems the schema cannot see (doors off their wall, missing links, clashing bin labels, bins outside zones), and checks against published figures (dock door centres and heights, door widths, sprinkler clearance and flues, aisle width for a truck, racking overlaps, temperature mapping grids). Each problem from a standards check carries its figure, source and whether the figure is confirmed; `checked` says what each check looked at. Report what was checked, never that the layout complies.',
     inputSchema: { path: pathArg },
   }, wrap(({ path }) => {
-    const issues = validateLayout(files.read(path));
-    return text({ ok: !issues.some((i) => i.level === 'error'), issues });
+    const { issues, checked } = checkLayout(files.read(path), library);
+    return text({
+      ok: !issues.some((i) => i.level === 'error'),
+      issues,
+      checked,
+      note: 'These checks compare the plan with the figures named. Unconfirmed figures say what to check them against. None of this means the layout complies with a standard.',
+    });
+  }));
+
+  server.registerTool('plan_mapping_study', {
+    description: 'Plan a temperature mapping study for a zone from the WHO guidance (TRS 992 Annex 5, Supplement 8): loggers in a grid one every gridSpacingMm (5000 to 10000), at floor, 1.2 m and 3.0 m under a ceiling up to 3.6 m or in a vertical array above, plus a position inside each door into the zone. Move loggers afterwards with update_element.',
+    inputSchema: {
+      path: pathArg,
+      zoneId: z.string(),
+      gridSpacingMm: z.number().positive().optional().describe('Default 10000'),
+      ceilingHeightMm: z.number().positive().optional().describe('Default the height of the building the zone is in'),
+      doors: z.boolean().optional().describe('Add a position inside each door into the zone, default true'),
+      name: z.string().optional(),
+    },
+  }, wrap(({ path, zoneId, gridSpacingMm, ceilingHeightMm, doors, name }) => {
+    const { result, issues } = change(path, (l) => {
+      const zone = findElement(l, zoneId, 'zone');
+      if (!zone) throw new Error(`No zone with id ${zoneId}`);
+      return addElement(l, mappingStudyInput(l, zone, { spacingMm: gridSpacingMm, ceilingHeightMm, doors, name }), library);
+    });
+    return text({ added: result, issues });
   }));
 
   server.registerTool('list_components', {
     description: 'List library components with their defaults: racking, doors, levellers, pallets, yard and structure. Pass a componentId when adding elements.',
     inputSchema: {
-      family: z.enum(['racking', 'door', 'leveller', 'pallet', 'yard', 'structure']).optional(),
+      family: z.enum(['racking', 'door', 'leveller', 'pallet', 'yard', 'structure', 'truck']).optional(),
       region: z.string().optional().describe('global, na, eu, uk...'),
     },
   }, wrap(({ family, region }) => {

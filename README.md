@@ -55,6 +55,45 @@ a pick area with shelving and a yard.
 
 The keyboard button at the top lists every key.
 
+## Checks against the standards
+
+The checks list on the right runs as you draw, and the MCP server's `validate` tool returns the
+same. Each problem names the figure it used, where the figure came from and whether it's confirmed
+(read in that source). An unconfirmed figure says what to check it against, such as EN 15620,
+MH16.1, EN 12845 or the maker's drawings. Under the problems, "What was checked" lists every check,
+how many things it looked at and anything it couldn't check (a site with no region, an aisle with no
+truck). FinnDraw never calls a layout compliant: it says what was checked and what was flagged, and
+a racking, fire or dock specialist should still check the design.
+
+| Check | Figure | Source | Confirmed |
+|---|---|---|---|
+| Dock door centres | 3658 mm (12 ft) in North America; 3500 mm in Europe and the UK | MHI Dock Planning 101; European figure is common practice | NA yes, EU no |
+| Dock height | 1168 to 1321 mm (46 to 52 in) in North America; 1100 to 1300 mm in Europe and the UK | MHI Dock Planning 101 | NA yes, EU no |
+| Door clear widths | Dock doors 2743 mm (9 ft) NA, 2400 mm EU; personnel doors 815 mm (32 in) NA, 800 mm UK and EU | MMH; ADA 2010 404.2.3; Approved Document M | NA yes, UK and EU no |
+| Top of load to sprinkler deflectors | 457 mm (18 in), where the building has sprinklers | NFPA 13 (2007) 8.5.6.4 via an OSHA interpretation; a placeholder outside North America until EN 12845 is read | NA yes, elsewhere no |
+| Flue spaces | Longitudinal 152 mm NA, 150 mm elsewhere; transverse 76 mm NA, 75 mm elsewhere | Reseller and code citations of NFPA 13 and EN 12845 | No |
+| Aisle width for a truck | Toyota's right-angle stacking aisle (Ast) from the truck's Wa, x and b13 and the pallet of the racking facing the aisle | Toyota aisle width guide | Formula yes; the stock truck profiles are typical figures, not a maker's |
+| Lift height | The top level of racking facing an aisle against the truck's lift | The truck profile | |
+| Racking overlaps | Racking runs into building walls, walls, columns, doors, other racking or placed equipment | Geometry | |
+| Temperature mapping grid and heights | A logger every 5 to 10 m; at floor, 1.2 m and 3.0 m up to a 3.6 m ceiling, a vertical array above | WHO TRS 992 Annex 5, Supplement 8 | Yes |
+
+The figures live in [`src/model/standards.ts`](src/model/standards.ts) and the checks in
+[`src/model/checks.ts`](src/model/checks.ts), each with a test. The site's region (Site panel)
+picks the regional figures; without one, a door made from a regional component uses that region,
+and the rest aren't checked. Truck profiles are library components in
+[`components/trucks/`](components/trucks/): makers publish the inputs (Wa, x, b13, width and lift
+height), not aisle widths, so put in the figures from your truck's data sheet on the aisle.
+
+## Temperature mapping studies
+
+Select a zone and press "Plan a temperature mapping study". FinnDraw lays loggers in a grid from
+the WHO guidance (one every 10 m by default, at the heights for the ceiling) and adds a position
+just inside each door into the zone. Select the study and drag a position on the plan to move its
+loggers; edit heights, add or remove positions and mark what each is for (grid, door, cooling unit,
+control sensor) in the properties. The study is saved in the layout as a `mapping_study` element
+with each logger's position, height and a stable id, ready for results later. The MCP server's
+`plan_mapping_study` does the same.
+
 ## The layout format
 
 The format is FinnDraw's contract with FinnWMS: our own JSON, version 1, described by the JSON
@@ -86,8 +125,13 @@ The rules that matter:
   a changed design is imported again, so it updates what's there rather than making it anew. Bins
   derived from racking get ids from their run, face, bay, level and position.
 - **Elements** are `building` (an outline), `wall`, `column`, `column_grid`, `door` (on a building
-  edge, `offsetMm` along it), `zone`, `racking_run`, `aisle`, and for the yard `gate`, `parking`,
-  `trailer_bays`, `marshalling_lanes` and `road`.
+  edge, `offsetMm` along it), `zone`, `racking_run`, `aisle`, for the yard `gate`, `parking`,
+  `trailer_bays`, `marshalling_lanes` and `road`, and `mapping_study` (temperature loggers for a
+  zone). A reader should skip element types it doesn't know: new ones are added within v1.
+- **For the checks**, `site.region` (`na`, `eu`, `uk`, `apac`, `latam`, `mena`) picks regional
+  figures, a building's `sprinklers` (with `deflectorHeightMm` and `inRack`) turns on the sprinkler
+  checks, and an aisle's `truck` (a truck profile: type, `turningRadiusMm`, `loadDistanceMm`,
+  `innerTurningRadiusMm`, `truckWidthMm`, `maxLiftMm`, `workingAisleMm`) turns on the aisle width check.
 - **Racking.** A run's `position` is its front left corner, standing in the aisle facing the
   racking. At rotation 0 the bays run east and the front faces south. Racking types are selective
   pallet, drive-in, push-back, pallet flow, cantilever, shelving and very narrow aisle. A run carries
@@ -155,8 +199,8 @@ claude mcp add finndraw -- node /path/to/finndraw/mcp/dist/finndraw-mcp.mjs
 
 The tools are `describe_format`, `create_site`, `add_building`, `add_door`, `add_racking_run`,
 `add_aisle`, `add_zone`, `add_yard_element`, `add_element` (anything else, as raw JSON),
-`update_element`, `remove_element`, `list_elements`, `get_element`, `validate`,
-`list_components` and `export_wms`. Relative file paths resolve against the folder the server was
+`update_element`, `remove_element`, `list_elements`, `get_element`, `validate` (with what was
+checked and each figure's source), `plan_mapping_study`, `list_components` and `export_wms`. Relative file paths resolve against the folder the server was
 started in. A change that would break the schema is refused and the file is left as it was.
 
 Ask something like "make a 60 by 40 metre chilled warehouse with eight dock doors on the south wall
@@ -186,8 +230,6 @@ figures. Load tables and clearances in particular need to come from the maker or
 
 Not built yet, in no particular order:
 
-- Checks against standards: dock door spacing, dock height range, sprinkler clearance, aisle width
-  against a truck's turning space, temperature logger grids for mapping studies.
 - Drawing glTF models from components in the 3D view.
 - Mezzanines, conveyors, cold room panels and other objects from the research backlog.
 - Editing in the 3D view (it selects; editing is in the plan).

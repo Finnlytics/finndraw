@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "truck.reach-1.6t",
+  "family": "truck",
+  "name": "Reach truck, 1.6 t",
+  "description": "A reach truck of about 1.6 t lifting to 9 m.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "truckType": "reach",
+    "turningRadiusMm": 1650,
+    "loadDistanceMm": 380,
+    "truckWidthMm": 1270,
+    "maxLiftMm": 9000,
+    "safetyClearanceMm": 200
+  },
+  "sources": [
+    {
+      "title": "Typical figures for the class, not a maker's data sheet. Put in the Wa, x and b13 from your truck's data sheet",
+      "confirmed": false
+    },
+    {
+      "title": "Toyota Material Handling, aisle width guide (the Ast formula and the 200 mm clearance)",
+      "url": "https://baltic.toyota-forklifts.eu/guides/aisle-width-guide/",
+      "confirmed": true
+    }
+  ]
+}

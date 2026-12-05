@@ -6,7 +6,7 @@
 import { findComponent } from '@/model/components';
 import { RACKING_PRESETS, ZONE_LABELS } from '@/model/defaults';
 import {
-  buildingEdge, clampDoorOffset, doorPlace, hitElement, nearestBuildingEdge, ofType, outlines, translateElement,
+  buildingEdge, clampDoorOffset, doorPlace, hitElement, nearestBuildingEdge, ofType, outlines, translateElement, uniquePoints,
 } from '@/model/geometry';
 import { addElement, buildElement, type ElementInput } from '@/model/ops';
 import { faceProbe, runDepth, runLength } from '@/model/racking';
@@ -145,6 +145,12 @@ export function vertices(el: Element): { p: Point; set: (q: Point) => void }[] {
     case 'road': return list(el.points);
     case 'wall':
     case 'aisle': return [{ p: el.start, set: (q) => { el.start = q; } }, { p: el.end, set: (q) => { el.end = q; } }];
+    // A mapping study's logger positions: dragging one moves every logger at that position.
+    case 'mapping_study':
+      return uniquePoints(el.loggers.map((l) => l.position)).map((p) => ({
+        p,
+        set: (q: Point) => { el.loggers = el.loggers.map((l) => (dist(l.position, p) < 1 ? { ...l, position: q } : l)); },
+      }));
     default: return [];
   }
 }
@@ -415,7 +421,7 @@ class LineTool extends Tool {
   private input(points: Point[]): ElementInput {
     const o = this.ed.options;
     if (this.kind === 'wall') return { type: 'wall', start: points[0], end: points[1], wallType: o.wallType, thicknessMm: o.wallType === 'mesh' ? 50 : o.wallType === 'insulated' ? 150 : 200 };
-    if (this.kind === 'aisle') return { type: 'aisle', start: points[0], end: points[1], widthMm: o.aisleWidthMm };
+    if (this.kind === 'aisle') return { type: 'aisle', start: points[0], end: points[1], widthMm: o.aisleWidthMm, truckComponentId: o.truckComponentId || undefined };
     return { type: 'road', points, widthMm: o.roadWidthMm };
   }
 
@@ -677,7 +683,7 @@ function linkAisles(ed: Editor, run: RackingRun) {
     if (!id) {
       const y = face === 'front' ? -width / 2 : runDepth(run) + width / 2;
       const at = (x: number): Point => tidyPoint(add(run.position, rotate([x, y], run.rotationDeg)));
-      id = addElement(ed.layout, { type: 'aisle', start: at(0), end: at(runLength(run)), widthMm: width }, ed.library).id;
+      id = addElement(ed.layout, { type: 'aisle', start: at(0), end: at(runLength(run)), widthMm: width, truckComponentId: ed.options.truckComponentId || undefined }, ed.library).id;
     }
     if (face === 'front') run.aisleId = id;
     else run.backAisleId = id;

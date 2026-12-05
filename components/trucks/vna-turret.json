@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "truck.vna-turret",
+  "family": "truck",
+  "name": "Very narrow aisle turret truck",
+  "description": "A guided turret truck lifting to 12 m. There's no formula for these: the working aisle here is a planning figure (load length plus about 450 mm), so use the maker's.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "truckType": "vna_turret",
+    "turningRadiusMm": 2500,
+    "loadDistanceMm": 0,
+    "truckWidthMm": 1600,
+    "maxLiftMm": 12000,
+    "workingAisleMm": 1750
+  },
+  "sources": [
+    {
+      "title": "Typical figures for the class, not a maker's data sheet. Put in the Wa, x and b13 from your truck's data sheet",
+      "confirmed": false
+    },
+    {
+      "title": "Toyota Material Handling, aisle width guide (the Ast formula and the 200 mm clearance)",
+      "url": "https://baltic.toyota-forklifts.eu/guides/aisle-width-guide/",
+      "confirmed": true
+    }
+  ]
+}

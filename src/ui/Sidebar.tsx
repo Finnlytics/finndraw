@@ -103,6 +103,7 @@ function ToolOptions() {
         <>
           <OptionSelect label="Racking" value={o.rackingComponentId} options={comps((c) => c.family === 'racking')} onChange={(v) => ed.setOption('rackingComponentId', v)} />
           <Check label="Add aisles in front" checked={o.makeAisles} onChange={(v) => ed.setOption('makeAisles', v)} />
+          {o.makeAisles && <TruckOption />}
           <Check label="Face the other way (Tab)" checked={o.flip} onChange={(v) => ed.setOption('flip', v)} />
         </>
       );
@@ -120,7 +121,12 @@ function ToolOptions() {
       body = <OptionSelect label="Trailer bays" value={o.trailerComponentId} options={comps((c) => c.elementType === 'trailer_bays')} onChange={(v) => ed.setOption('trailerComponentId', v)} />;
       break;
     case 'aisle':
-      body = <LengthOption label="Aisle width" value={o.aisleWidthMm} onChange={(v) => ed.setOption('aisleWidthMm', v)} />;
+      body = (
+        <>
+          <LengthOption label="Aisle width" value={o.aisleWidthMm} onChange={(v) => ed.setOption('aisleWidthMm', v)} />
+          <TruckOption />
+        </>
+      );
       break;
     case 'road':
       body = <LengthOption label="Road width" value={o.roadWidthMm} onChange={(v) => ed.setOption('roadWidthMm', v)} />;
@@ -149,6 +155,13 @@ function ToolOptions() {
       {body}
     </div>
   );
+}
+
+/** The truck new aisles are checked against. */
+function TruckOption() {
+  const ed = useEditor();
+  const trucks = ed.library.filter((c) => c.family === 'truck').map((c) => ({ value: c.id, label: c.name }));
+  return <OptionSelect label="Truck in the aisle" value={ed.options.truckComponentId || '_none'} options={[{ value: '_none', label: 'Not set' }, ...trucks]} onChange={(v) => ed.setOption('truckComponentId', v === '_none' ? '' : v)} />;
 }
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -188,6 +201,7 @@ const GROUPS: { type: Element['type'][]; title: string }[] = [
   { type: ['aisle'], title: 'Aisles' },
   { type: ['wall', 'column', 'column_grid'], title: 'Walls and columns' },
   { type: ['road', 'gate', 'parking', 'trailer_bays', 'marshalling_lanes'], title: 'Yard' },
+  { type: ['mapping_study'], title: 'Mapping studies' },
 ];
 
 function itemLabel(el: Element): string {

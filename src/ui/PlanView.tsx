@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { buildingEdge, doorPlace, outlines, rowCells, stripQuads } from '@/model/geometry';
+import { loggerPositions } from '@/model/mapping';
 import { rackRows, runLength } from '@/model/racking';
 import type { Element, Layout, Point, ZoneType } from '@/model/types';
 import { add, area, centroid, edges, rectCorners, rotate, scale, sub } from '@/model/vec2';
@@ -158,6 +159,22 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
         </g>
       );
     }
+    case 'mapping_study':
+      return (
+        <g className={g}>
+          {loggerPositions(el).map((gr) => (
+            <circle
+              key={gr.prefix + gr.position.join(',')}
+              cx={gr.position[0]}
+              cy={gr.position[1]}
+              r={350}
+              className={cn(gr.loggers[0].purpose && gr.loggers[0].purpose !== 'grid' ? 'fill-logger/60' : 'fill-logger', edge ?? 'stroke-canvas')}
+              strokeWidth={sel || hov ? 2 : 1}
+              {...NS}
+            />
+          ))}
+        </g>
+      );
     case 'road': {
       const d = `M${el.points.map((p) => `${p[0]} ${p[1]}`).join(' L')}`;
       return (
@@ -173,7 +190,7 @@ function ElementShape({ layout, el, state }: { layout: Layout; el: Element; stat
 /** Every element, in drawing order: zones under the building's contents, the yard first. */
 const ORDER: Record<Element['type'], number> = {
   road: 0, parking: 1, trailer_bays: 1, gate: 2, building: 3, zone: 4, aisle: 5, marshalling_lanes: 6, racking_run: 7,
-  wall: 8, column: 9, column_grid: 9, door: 10,
+  wall: 8, column: 9, column_grid: 9, door: 10, mapping_study: 11,
 };
 
 const ElementsLayer = memo(function ElementsLayer({ layout, selection, hover }: { layout: Layout; rev: number; selection: string; hover: string | null }) {
@@ -198,6 +215,7 @@ const toWorld = (c: Cam, x: number, y: number): Point => [(x - c.w / 2) / c.z + 
 /** Names on the plan, in screen space so they stay upright and readable. */
 function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
   const out: { key: string; p: Point; text: string; cls: string; size: number }[] = [];
+  const dots: { key: string; p: Point }[] = [];
   for (const el of layout.elements) {
     const polys = outlines(layout, el);
     const a = polys.reduce((s, p) => s + area(p), 0) * cam.z * cam.z;
@@ -215,12 +233,22 @@ function Labels({ layout, cam }: { layout: Layout; cam: Cam }) {
     } else if (el.type === 'racking_run') {
       const L = runLength(el);
       if (L * cam.z > 80 && cam.z > 0.03 && el.name) out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-foreground/80', size: 10 });
+    } else if (el.type === 'mapping_study') {
+      for (const gr of loggerPositions(el)) {
+        // Below about 7 px across, the plan-sized dots are lost, so draw them at screen size.
+        if (350 * cam.z < 3.5) dots.push({ key: `${el.id}${gr.position.join(',')}`, p: gr.position });
+        if (cam.z > 0.025) out.push({ key: `${el.id}${gr.prefix}${gr.position.join(',')}`, p: [gr.position[0], gr.position[1] - 900], text: gr.prefix, cls: 'fill-logger', size: 10 });
+      }
     } else if (el.type === 'building' || el.type === 'trailer_bays' || el.type === 'parking' || el.type === 'marshalling_lanes' || el.type === 'gate') {
       if (a > 6000 && el.name && el.type !== 'building') out.push({ key: el.id, p: centroid(polys[0]), text: el.name, cls: 'fill-muted-foreground', size: 11 });
     }
   }
   return (
     <g className="pointer-events-none select-none">
+      {dots.map((d) => {
+        const [x, y] = toScreen(cam, d.p);
+        return <circle key={d.key} cx={x} cy={y} r={3.5} className="fill-logger stroke-canvas" strokeWidth={1} />;
+      })}
       {out.map((l) => {
         const [x, y] = toScreen(cam, l.p);
         return (

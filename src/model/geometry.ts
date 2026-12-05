@@ -81,6 +81,7 @@ export function outlines(layout: Layout, el: Element): Point[][] {
     case 'wall': return stripQuads([el.start, el.end], Math.max(el.thicknessMm, 1));
     case 'aisle': return stripQuads([el.start, el.end], el.widthMm);
     case 'road': return stripQuads(el.points, el.widthMm);
+    case 'mapping_study': return el.loggers.length ? uniquePoints(el.loggers.map((l) => l.position)).map((p) => rectCorners(p, 0, -300, -300, 300, 300)) : [];
     case 'column':
       return [rectCorners(el.position, 0, -el.widthMm / 2, -el.depthMm / 2, el.widthMm / 2, el.depthMm / 2)];
     case 'column_grid':
@@ -118,6 +119,7 @@ export function cornerPoints(layout: Layout, el: Element): Point[] {
     case 'wall': return [el.start, el.end];
     case 'aisle': return [el.start, el.end];
     case 'road': return el.points;
+    case 'mapping_study': return uniquePoints(el.loggers.map((l) => l.position));
     case 'column': return [el.position];
     case 'gate': return [el.position, add(el.position, scale([Math.cos((el.rotationDeg * Math.PI) / 180), Math.sin((el.rotationDeg * Math.PI) / 180)], el.widthMm))];
     case 'door': {
@@ -135,6 +137,7 @@ export function snapSegments(layout: Layout, el: Element): [Point, Point][] {
     case 'aisle': return [[el.start, el.end]];
     case 'road': return el.points.slice(1).map((p, i) => [el.points[i], p] as [Point, Point]);
     case 'door': return [];
+    case 'mapping_study': return [];
     default: return outlines(layout, el).flatMap((poly) => edges(poly));
   }
 }
@@ -149,6 +152,7 @@ export function translateElement(layout: Layout, el: Element, d: Point): void {
     case 'building': el.outline = el.outline.map(mv); break;
     case 'zone': el.polygon = el.polygon.map(mv); break;
     case 'road': el.points = el.points.map(mv); break;
+    case 'mapping_study': el.loggers = el.loggers.map((l) => ({ ...l, position: mv(l.position) })); break;
     case 'wall':
     case 'aisle': el.start = mv(el.start); el.end = mv(el.end); break;
     case 'column_grid': el.origin = mv(el.origin); break;
@@ -190,4 +194,11 @@ export function zoneAt(layout: Layout, p: Point) {
     if (!best || a < best.area) best = { id: z.id, area: a };
   }
   return best ? findElement(layout, best.id, 'zone') : undefined;
+}
+
+/** Points with near-duplicates (within 1 mm) dropped, in first-seen order. */
+export function uniquePoints(points: Point[]): Point[] {
+  const out: Point[] = [];
+  for (const p of points) if (!out.some((q) => dist(p, q) < 1)) out.push(p);
+  return out;
 }

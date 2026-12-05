@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "truck.counterbalance-4w-2.5t",
+  "family": "truck",
+  "name": "Counterbalance truck, four wheels, 2.5 t",
+  "description": "A four-wheel counterbalance truck of about 2.5 t, electric or LPG.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "truckType": "counterbalance_4_wheel",
+    "turningRadiusMm": 2250,
+    "loadDistanceMm": 480,
+    "innerTurningRadiusMm": 650,
+    "truckWidthMm": 1150,
+    "maxLiftMm": 4500,
+    "safetyClearanceMm": 200
+  },
+  "sources": [
+    {
+      "title": "Typical figures for the class, not a maker's data sheet. Put in the Wa, x and b13 from your truck's data sheet",
+      "confirmed": false
+    },
+    {
+      "title": "Toyota Material Handling, aisle width guide (the Ast formula and the 200 mm clearance)",
+      "url": "https://baltic.toyota-forklifts.eu/guides/aisle-width-guide/",
+      "confirmed": true
+    }
+  ]
+}

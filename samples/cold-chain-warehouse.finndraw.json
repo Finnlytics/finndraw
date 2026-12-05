@@ -9,6 +9,7 @@
     "id": "site_sample_northfield",
     "name": "Northfield cold store",
     "facilityCode": "NFD1",
+    "region": "uk",
     "boundary": [
       [
         -25000,
@@ -55,7 +56,10 @@
         ]
       ],
       "type": "building",
-      "id": "bld_main"
+      "id": "bld_main",
+      "sprinklers": {
+        "deflectorHeightMm": 11500
+      }
     },
     {
       "name": "Goods in",
@@ -560,6 +564,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_chl_01",
       "code": "01",
@@ -628,6 +642,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_chl_02",
       "code": "02",
@@ -696,6 +720,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_chl_03",
       "code": "03",
@@ -764,6 +798,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_chl_04",
       "code": "04",
@@ -832,6 +876,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_chl_05",
       "code": "05",
@@ -900,6 +954,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_chl_06",
       "code": "06",
@@ -967,6 +1031,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_amb_11",
       "code": "11",
@@ -1035,6 +1109,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_amb_12",
       "code": "12",
@@ -1103,6 +1187,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_amb_13",
       "code": "13",
@@ -1171,6 +1265,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_amb_14",
       "code": "14",
@@ -1239,6 +1343,16 @@
     },
     {
       "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
       "type": "aisle",
       "id": "ais_amb_15",
       "code": "15",
@@ -1444,11 +1558,562 @@
         -18000,
         0
       ]
+    },
+    {
+      "name": "Chilled store mapping",
+      "gridSpacingMm": 10000,
+      "loggers": [
+        {
+          "id": "lg_chl_l01_1",
+          "label": "L01-1",
+          "position": [
+            12666.7,
+            16468.8
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l01_2",
+          "label": "L01-2",
+          "position": [
+            12666.7,
+            16468.8
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l01_3",
+          "label": "L01-3",
+          "position": [
+            12666.7,
+            16468.8
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l01_4",
+          "label": "L01-4",
+          "position": [
+            12666.7,
+            16468.8
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l01_5",
+          "label": "L01-5",
+          "position": [
+            12666.7,
+            16468.8
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l02_1",
+          "label": "L02-1",
+          "position": [
+            22000,
+            16468.8
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l02_2",
+          "label": "L02-2",
+          "position": [
+            22000,
+            16468.8
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l02_3",
+          "label": "L02-3",
+          "position": [
+            22000,
+            16468.8
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l02_4",
+          "label": "L02-4",
+          "position": [
+            22000,
+            16468.8
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l02_5",
+          "label": "L02-5",
+          "position": [
+            22000,
+            16468.8
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l03_1",
+          "label": "L03-1",
+          "position": [
+            31333.3,
+            16468.8
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l03_2",
+          "label": "L03-2",
+          "position": [
+            31333.3,
+            16468.8
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l03_3",
+          "label": "L03-3",
+          "position": [
+            31333.3,
+            16468.8
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l03_4",
+          "label": "L03-4",
+          "position": [
+            31333.3,
+            16468.8
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l03_5",
+          "label": "L03-5",
+          "position": [
+            31333.3,
+            16468.8
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l04_1",
+          "label": "L04-1",
+          "position": [
+            12666.7,
+            25406.3
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l04_2",
+          "label": "L04-2",
+          "position": [
+            12666.7,
+            25406.3
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l04_3",
+          "label": "L04-3",
+          "position": [
+            12666.7,
+            25406.3
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l04_4",
+          "label": "L04-4",
+          "position": [
+            12666.7,
+            25406.3
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l04_5",
+          "label": "L04-5",
+          "position": [
+            12666.7,
+            25406.3
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l05_1",
+          "label": "L05-1",
+          "position": [
+            22000,
+            25406.3
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l05_2",
+          "label": "L05-2",
+          "position": [
+            22000,
+            25406.3
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l05_3",
+          "label": "L05-3",
+          "position": [
+            22000,
+            25406.3
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l05_4",
+          "label": "L05-4",
+          "position": [
+            22000,
+            25406.3
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l05_5",
+          "label": "L05-5",
+          "position": [
+            22000,
+            25406.3
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l06_1",
+          "label": "L06-1",
+          "position": [
+            31333.3,
+            25406.3
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l06_2",
+          "label": "L06-2",
+          "position": [
+            31333.3,
+            25406.3
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l06_3",
+          "label": "L06-3",
+          "position": [
+            31333.3,
+            25406.3
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l06_4",
+          "label": "L06-4",
+          "position": [
+            31333.3,
+            25406.3
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l06_5",
+          "label": "L06-5",
+          "position": [
+            31333.3,
+            25406.3
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l07_1",
+          "label": "L07-1",
+          "position": [
+            12666.7,
+            34343.8
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l07_2",
+          "label": "L07-2",
+          "position": [
+            12666.7,
+            34343.8
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l07_3",
+          "label": "L07-3",
+          "position": [
+            12666.7,
+            34343.8
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l07_4",
+          "label": "L07-4",
+          "position": [
+            12666.7,
+            34343.8
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l07_5",
+          "label": "L07-5",
+          "position": [
+            12666.7,
+            34343.8
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l08_1",
+          "label": "L08-1",
+          "position": [
+            22000,
+            34343.8
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l08_2",
+          "label": "L08-2",
+          "position": [
+            22000,
+            34343.8
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l08_3",
+          "label": "L08-3",
+          "position": [
+            22000,
+            34343.8
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l08_4",
+          "label": "L08-4",
+          "position": [
+            22000,
+            34343.8
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l08_5",
+          "label": "L08-5",
+          "position": [
+            22000,
+            34343.8
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l09_1",
+          "label": "L09-1",
+          "position": [
+            31333.3,
+            34343.8
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l09_2",
+          "label": "L09-2",
+          "position": [
+            31333.3,
+            34343.8
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l09_3",
+          "label": "L09-3",
+          "position": [
+            31333.3,
+            34343.8
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l09_4",
+          "label": "L09-4",
+          "position": [
+            31333.3,
+            34343.8
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l09_5",
+          "label": "L09-5",
+          "position": [
+            31333.3,
+            34343.8
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l10_1",
+          "label": "L10-1",
+          "position": [
+            12666.7,
+            43281.3
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l10_2",
+          "label": "L10-2",
+          "position": [
+            12666.7,
+            43281.3
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l10_3",
+          "label": "L10-3",
+          "position": [
+            12666.7,
+            43281.3
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l10_4",
+          "label": "L10-4",
+          "position": [
+            12666.7,
+            43281.3
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l10_5",
+          "label": "L10-5",
+          "position": [
+            12666.7,
+            43281.3
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l11_1",
+          "label": "L11-1",
+          "position": [
+            22000,
+            43281.3
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l11_2",
+          "label": "L11-2",
+          "position": [
+            22000,
+            43281.3
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l11_3",
+          "label": "L11-3",
+          "position": [
+            22000,
+            43281.3
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l11_4",
+          "label": "L11-4",
+          "position": [
+            22000,
+            43281.3
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l11_5",
+          "label": "L11-5",
+          "position": [
+            22000,
+            43281.3
+          ],
+          "heightMm": 7200
+        },
+        {
+          "id": "lg_chl_l12_1",
+          "label": "L12-1",
+          "position": [
+            31333.3,
+            43281.3
+          ],
+          "heightMm": 300
+        },
+        {
+          "id": "lg_chl_l12_2",
+          "label": "L12-2",
+          "position": [
+            31333.3,
+            43281.3
+          ],
+          "heightMm": 1800
+        },
+        {
+          "id": "lg_chl_l12_3",
+          "label": "L12-3",
+          "position": [
+            31333.3,
+            43281.3
+          ],
+          "heightMm": 3600
+        },
+        {
+          "id": "lg_chl_l12_4",
+          "label": "L12-4",
+          "position": [
+            31333.3,
+            43281.3
+          ],
+          "heightMm": 5400
+        },
+        {
+          "id": "lg_chl_l12_5",
+          "label": "L12-5",
+          "position": [
+            31333.3,
+            43281.3
+          ],
+          "heightMm": 7200
+        }
+      ],
+      "id": "map_chilled",
+      "type": "mapping_study",
+      "zoneId": "zon_chilled",
+      "ceilingHeightMm": 8000,
+      "durationHours": 72
     }
   ],
   "meta": {
     "createdWith": "FinnDraw sample script",
     "notes": "A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.",
-    "updatedAt": "2026-12-05T16:49:03.064Z"
+    "updatedAt": "2026-12-05T17:32:13.667Z"
   }
 }

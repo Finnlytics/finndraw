@@ -28,4 +28,6 @@ export const ID_PREFIX = {
   trailer_bays: 'trb',
   marshalling_lanes: 'mar',
   road: 'rd',
+  mapping_study: 'map',
+  logger: 'lg',
 } as const;

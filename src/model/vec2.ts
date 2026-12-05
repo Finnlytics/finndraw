@@ -123,3 +123,24 @@ export function bounds(points: Point[]): { min: Point; max: Point } | null {
 /** Round to the nearest tenth of a millimetre, to keep files tidy. */
 export const tidy = (v: number) => Math.round(v * 10) / 10;
 export const tidyPoint = (p: Point): Point => [tidy(p[0]), tidy(p[1])];
+
+/**
+ * How far two convex polygons overlap: the smallest push along any edge normal that would part
+ * them (separating axis test). 0 when they don't overlap or only touch.
+ */
+export function convexOverlap(a: Point[], b: Point[]): number {
+  let best = Infinity;
+  for (const poly of [a, b]) {
+    for (const [p, q] of edges(poly)) {
+      const n = norm(perp(sub(q, p)));
+      if (n[0] === 0 && n[1] === 0) continue;
+      let amin = Infinity, amax = -Infinity, bmin = Infinity, bmax = -Infinity;
+      for (const v of a) { const d = dot(v, n); amin = Math.min(amin, d); amax = Math.max(amax, d); }
+      for (const v of b) { const d = dot(v, n); bmin = Math.min(bmin, d); bmax = Math.max(bmax, d); }
+      const o = Math.min(amax, bmax) - Math.max(amin, bmin);
+      if (o <= 0) return 0;
+      best = Math.min(best, o);
+    }
+  }
+  return best === Infinity ? 0 : best;
+}

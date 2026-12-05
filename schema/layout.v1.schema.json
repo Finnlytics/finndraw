@@ -168,6 +168,17 @@
         },
         "boundary": {
           "$ref": "#/$defs/polygon"
+        },
+        "region": {
+          "enum": [
+            "na",
+            "eu",
+            "uk",
+            "apac",
+            "latam",
+            "mena"
+          ],
+          "description": "Where the site is, for checks whose figures differ by region. na is North America."
         }
       }
     },
@@ -329,7 +340,8 @@
             "parking",
             "trailer_bays",
             "marshalling_lanes",
-            "road"
+            "road",
+            "mapping_study"
           ]
         }
       },
@@ -489,6 +501,18 @@
           "then": {
             "$ref": "#/$defs/road"
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mapping_study"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/mapping_study"
+          }
         }
       ]
     },
@@ -529,6 +553,20 @@
         },
         "wallThicknessMm": {
           "$ref": "#/$defs/positiveMm"
+        },
+        "sprinklers": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Present when the building has ceiling sprinklers.",
+          "properties": {
+            "deflectorHeightMm": {
+              "$ref": "#/$defs/positiveMm",
+              "description": "Height of the ceiling sprinkler deflectors above the floor"
+            },
+            "inRack": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -1113,6 +1151,9 @@
         },
         "zoneId": {
           "$ref": "#/$defs/id"
+        },
+        "truck": {
+          "$ref": "#/$defs/truck"
         }
       }
     },
@@ -1374,6 +1415,149 @@
         },
         "oneWay": {
           "type": "boolean"
+        }
+      }
+    },
+    "truck": {
+      "type": "object",
+      "required": [
+        "id",
+        "truckType",
+        "turningRadiusMm",
+        "loadDistanceMm",
+        "truckWidthMm"
+      ],
+      "additionalProperties": false,
+      "description": "A lift truck as the inputs makers publish: Wa, x, b13, width and lift height.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "truckType": {
+          "enum": [
+            "counterbalance_3_wheel",
+            "counterbalance_4_wheel",
+            "reach",
+            "pallet_truck",
+            "stacker",
+            "order_picker_low",
+            "order_picker_high",
+            "vna_turret"
+          ]
+        },
+        "turningRadiusMm": {
+          "$ref": "#/$defs/positiveMm",
+          "description": "Wa, the outer turning radius"
+        },
+        "loadDistanceMm": {
+          "$ref": "#/$defs/mm",
+          "description": "x, front axle centre to fork face"
+        },
+        "innerTurningRadiusMm": {
+          "$ref": "#/$defs/mm",
+          "description": "b13, for four-wheel counterbalance trucks"
+        },
+        "truckWidthMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "maxLiftMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "safetyClearanceMm": {
+          "$ref": "#/$defs/mm"
+        },
+        "workingAisleMm": {
+          "$ref": "#/$defs/positiveMm",
+          "description": "The maker's working aisle, for guided trucks with no formula"
+        }
+      }
+    },
+    "mapping_study": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "name",
+        "gridSpacingMm",
+        "loggers"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "componentId": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "type": {
+          "const": "mapping_study"
+        },
+        "zoneId": {
+          "$ref": "#/$defs/id"
+        },
+        "gridSpacingMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "ceilingHeightMm": {
+          "$ref": "#/$defs/positiveMm"
+        },
+        "durationHours": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "loggers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "position",
+              "heightMm"
+            ],
+            "additionalProperties": false,
+            "patternProperties": {
+              "^x-": {}
+            },
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "position": {
+                "$ref": "#/$defs/point"
+              },
+              "heightMm": {
+                "$ref": "#/$defs/mm"
+              },
+              "purpose": {
+                "enum": [
+                  "grid",
+                  "door",
+                  "cooling_unit",
+                  "control_sensor",
+                  "product",
+                  "other"
+                ]
+              }
+            }
+          }
         }
       }
     }

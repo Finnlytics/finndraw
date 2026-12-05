@@ -106,9 +106,24 @@ export function PointField({ label, value, onChange }: { label: string; value: [
   );
 }
 
-export function SelectField<T extends string>({ label, value, options, onChange, placeholder }: {
+export function SelectField<T extends string>({ label, value, options, onChange, placeholder, bare }: {
   label: string; value: T | undefined; options: { value: T; label: string }[]; onChange: (v: T) => void; placeholder?: string;
+  /** Without the label column, for use inside a row of its own. */
+  bare?: boolean;
 }) {
+  const select = (
+    <Select value={value} onValueChange={(v) => onChange(v as T)}>
+      <SelectTrigger className="h-8 px-2 text-sm" aria-label={label}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  if (bare) return select;
   return (
     <Row label={label}>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>

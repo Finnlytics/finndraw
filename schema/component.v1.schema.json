@@ -2,43 +2,126 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Finnlytics/finndraw/schema/component.v1.schema.json",
   "title": "FinnDraw library component, version 1",
-  "description": "A parametric component: defaults for an element (or for a leveller or pallet), with where its figures came from. Lengths in millimetres.",
+  "description": "A parametric component: defaults for an element (or for a leveller, pallet or truck), with where its figures came from. Lengths in millimetres.",
   "type": "object",
-  "required": ["id", "family", "name", "regions", "defaults"],
+  "required": [
+    "id",
+    "family",
+    "name",
+    "regions",
+    "defaults"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
-    "id": { "type": "string", "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+$", "description": "family.name.region style, e.g. racking.selective-pallet.eu" },
-    "family": { "enum": ["racking", "door", "leveller", "pallet", "yard", "structure"] },
-    "name": { "type": "string", "minLength": 1 },
-    "description": { "type": "string" },
-    "regions": { "type": "array", "minItems": 1, "items": { "enum": ["global", "na", "eu", "uk", "apac", "latam", "mena"] } },
-    "elementType": {
-      "enum": ["building", "wall", "column", "column_grid", "door", "zone", "racking_run", "aisle", "gate", "parking", "trailer_bays", "marshalling_lanes", "road"]
+    "$schema": {
+      "type": "string"
     },
-    "defaults": { "type": "object" },
-    "aisleWidthMm": { "type": "number", "exclusiveMinimum": 0 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(\\.[a-z0-9-]+)+$",
+      "description": "family.name.region style, e.g. racking.selective-pallet.eu"
+    },
+    "family": {
+      "enum": [
+        "racking",
+        "door",
+        "leveller",
+        "pallet",
+        "yard",
+        "structure",
+        "truck"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "global",
+          "na",
+          "eu",
+          "uk",
+          "apac",
+          "latam",
+          "mena"
+        ]
+      }
+    },
+    "elementType": {
+      "enum": [
+        "building",
+        "wall",
+        "column",
+        "column_grid",
+        "door",
+        "zone",
+        "racking_run",
+        "aisle",
+        "gate",
+        "parking",
+        "trailer_bays",
+        "marshalling_lanes",
+        "road"
+      ]
+    },
+    "defaults": {
+      "type": "object"
+    },
+    "aisleWidthMm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
     "model": {
       "type": "object",
-      "required": ["gltf"],
+      "required": [
+        "gltf"
+      ],
       "additionalProperties": false,
       "properties": {
-        "gltf": { "type": "string", "description": "Path in the repo or an https URL to a .gltf or .glb file" },
-        "scale": { "type": "number", "exclusiveMinimum": 0 }
+        "gltf": {
+          "type": "string",
+          "description": "Path in the repo or an https URL to a .gltf or .glb file"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
       }
     },
     "clearances": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "valueMm", "source", "confirmed"],
+        "required": [
+          "name",
+          "valueMm",
+          "source",
+          "confirmed"
+        ],
         "additionalProperties": false,
         "properties": {
-          "name": { "type": "string" },
-          "valueMm": { "type": "number" },
-          "source": { "type": "string" },
-          "confirmed": { "type": "boolean" },
-          "note": { "type": "string" }
+          "name": {
+            "type": "string"
+          },
+          "valueMm": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
     },
@@ -46,20 +129,44 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["title", "confirmed"],
+        "required": [
+          "title",
+          "confirmed"
+        ],
         "additionalProperties": false,
         "properties": {
-          "title": { "type": "string" },
-          "url": { "type": "string" },
-          "confirmed": { "type": "boolean" }
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          }
         }
       }
     }
   },
   "allOf": [
     {
-      "if": { "properties": { "family": { "enum": ["racking", "door", "yard", "structure"] } } },
-      "then": { "required": ["elementType"] }
+      "if": {
+        "properties": {
+          "family": {
+            "enum": [
+              "racking",
+              "door",
+              "yard",
+              "structure"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "elementType"
+        ]
+      }
     }
   ]
 }

@@ -7,20 +7,22 @@
  */
 import { writeFileSync } from 'node:fs';
 import { loadLibrary } from '../mcp/src/library';
-import { addElement, createLayout, validateLayout } from '../src/model';
+import { addElement, checkLayout, createLayout, findElement, mappingStudyInput } from '../src/model';
 import type { Point } from '../src/model';
 
 const lib = loadLibrary('components'); // run from the repo root
 const layout = createLayout({ name: 'Cold chain warehouse (sample)', siteName: 'Northfield cold store', facilityCode: 'NFD1' });
 layout.id = 'lay_sample_coldchain';
 layout.site.id = 'site_sample_northfield';
+layout.site.region = 'uk';
 layout.site.boundary = [[-25000, -45000], [82000, -45000], [82000, 55000], [-25000, 55000]];
 layout.meta = { createdWith: 'FinnDraw sample script', notes: 'A made-up site for trying FinnDraw out. Sizes are planning figures, not a design.' };
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const add = (input: Parameters<typeof addElement>[1]) => addElement(layout, input, lib);
 
-add({ type: 'building', id: 'bld_main', name: 'Main building', outline: rect(0, 0, 72000, 48000), heightMm: 12000, wallThicknessMm: 250 });
+add({ type: 'building', id: 'bld_main', name: 'Main building', outline: rect(0, 0, 72000, 48000), heightMm: 12000, wallThicknessMm: 250,
+  sprinklers: { deflectorHeightMm: 11500 } });
 
 // Zones
 add({ type: 'zone', id: 'zon_receiving', name: 'Goods in', code: 'GIN', zoneType: 'receiving', polygon: rect(250, 250, 36000, 12000) });
@@ -68,7 +70,7 @@ function rackBlock(prefix: string, x0: number, bays: number, componentId: string
   rows.forEach((kind, i) => {
     const code = aisleCodes[i];
     const aisleId = `ais_${prefix}_${code}`;
-    add({ type: 'aisle', id: aisleId, code, start: [x0 - 500, y + aisleWidth / 2], end: [x0 + bays * 2800 + 500, y + aisleWidth / 2], widthMm: aisleWidth });
+    add({ type: 'aisle', id: aisleId, code, start: [x0 - 500, y + aisleWidth / 2], end: [x0 + bays * 2800 + 500, y + aisleWidth / 2], widthMm: aisleWidth, truckComponentId: 'truck.reach-1.6t' });
     if (prevRun) setBackAisle(prevRun, aisleId);
     y += aisleWidth;
     const runId = `rk_${prefix}_${i + 1}`;
@@ -84,7 +86,7 @@ function rackBlock(prefix: string, x0: number, bays: number, componentId: string
   if (prevRun) {
     const code = aisleCodes[rows.length];
     const aisleId = `ais_${prefix}_${code}`;
-    add({ type: 'aisle', id: aisleId, code, start: [x0 - 500, y + aisleWidth / 2], end: [x0 + bays * 2800 + 500, y + aisleWidth / 2], widthMm: aisleWidth });
+    add({ type: 'aisle', id: aisleId, code, start: [x0 - 500, y + aisleWidth / 2], end: [x0 + bays * 2800 + 500, y + aisleWidth / 2], widthMm: aisleWidth, truckComponentId: 'truck.reach-1.6t' });
     setBackAisle(prevRun, aisleId);
   }
 }
@@ -108,7 +110,14 @@ add({ type: 'trailer_bays', id: 'trb_south', name: 'Trailer park', code: 'TP', c
 add({ type: 'parking', id: 'prk_staff', name: 'Staff car park', code: 'C', componentId: 'yard.parking-car.global', position: [44000, -32000], count: 12 });
 add({ type: 'parking', id: 'prk_visitors', name: 'HGV waiting', code: 'H', componentId: 'yard.parking-hgv.global', position: [-18000, 0], rotationDeg: -90, count: 3 });
 
-const issues = validateLayout(layout);
+// A temperature mapping study of the chilled store, from the WHO grid. Fixed ids keep the file stable.
+const chilled = findElement(layout, 'zon_chilled', 'zone')!;
+const study = mappingStudyInput(layout, chilled, { spacingMm: 10000, ceilingHeightMm: 8000, name: 'Chilled store mapping' });
+study.loggers = study.loggers.map((l) => ({ ...l, id: `lg_chl_${l.label.replace('-', '_').toLowerCase()}` }));
+add({ id: 'map_chilled', ...study });
+
+const { issues, checked } = checkLayout(layout, lib);
+for (const c of checked) console.log(`checked: ${c.title}: ${c.flagged} of ${c.checked} flagged`);
 const errors = issues.filter((i) => i.level === 'error');
 for (const i of issues) console.log(`${i.level}: ${i.message}`);
 if (errors.length) process.exit(1);

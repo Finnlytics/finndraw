@@ -1,0 +1,29 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "truck.counterbalance-3w-1.6t",
+  "family": "truck",
+  "name": "Counterbalance truck, three wheels, 1.6 t",
+  "description": "A three-wheel electric counterbalance truck of about 1.6 t.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "truckType": "counterbalance_3_wheel",
+    "turningRadiusMm": 1600,
+    "loadDistanceMm": 380,
+    "truckWidthMm": 1100,
+    "maxLiftMm": 4500,
+    "safetyClearanceMm": 200
+  },
+  "sources": [
+    {
+      "title": "Typical figures for the class, not a maker's data sheet. Put in the Wa, x and b13 from your truck's data sheet",
+      "confirmed": false
+    },
+    {
+      "title": "Toyota Material Handling, aisle width guide (the Ast formula and the 200 mm clearance)",
+      "url": "https://baltic.toyota-forklifts.eu/guides/aisle-width-guide/",
+      "confirmed": true
+    }
+  ]
+}

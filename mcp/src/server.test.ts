@@ -45,7 +45,7 @@ describe('MCP server', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_aisle', 'add_building', 'add_door', 'add_element', 'add_racking_run', 'add_yard_element', 'add_zone',
       'create_site', 'describe_format', 'export_wms', 'get_element', 'list_components', 'list_elements',
-      'remove_element', 'update_element', 'validate',
+      'plan_mapping_study', 'remove_element', 'update_element', 'validate',
     ]);
   });
 
@@ -108,6 +108,25 @@ describe('MCP server', () => {
     await call('create_site', { path: 's.json', name: 'x' });
     expect(await callError('add_racking_run', { path: 's.json', position: [0, 0], componentId: 'racking.nothing' })).toMatch(/No component/);
     expect(await callError('create_site', { path: 's.json', name: 'x' })).toMatch(/already exists/);
+  });
+
+  it('checks against the standards, says what it checked, and plans a mapping study', async () => {
+    await call('create_site', { path: 's.json', name: 'x' });
+    const { added: b } = await call('add_building', { path: 's.json', rect: { x: 0, y: 0, width: 40000, depth: 30000 }, heightMm: 6000 });
+    await call('update_element', { path: 's.json', id: b.id, changes: { sprinklers: { deflectorHeightMm: 5800 } } });
+    await call('add_door', { path: 's.json', buildingId: b.id, edge: 0, offsetMm: 5000, componentId: 'door.dock.na' });
+    const { issues } = await call('add_door', { path: 's.json', buildingId: b.id, edge: 0, offsetMm: 8000, componentId: 'door.dock.na' });
+    expect(issues.some((i: { check?: string }) => i.check === 'dock.centres')).toBe(true);
+    const { added: z } = await call('add_zone', { path: 's.json', name: 'Chilled', zoneType: 'chilled', rect: { x: 0, y: 2000, width: 40000, depth: 28000 } });
+    await call('add_aisle', { path: 's.json', start: [1000, 10600], end: [30000, 10600], widthMm: 2400, truckComponentId: 'truck.reach-1.6t' });
+    const { added: study } = await call('plan_mapping_study', { path: 's.json', zoneId: z.id });
+    expect(study.loggers.length).toBeGreaterThan(12);
+    const v = await call('validate', { path: 's.json' });
+    expect(v.checked.map((c: { id: string }) => c.id)).toContain('mapping.grid');
+    const aisle = v.issues.find((i: { check?: string }) => i.check === 'aisle.width');
+    expect(aisle.ref).toMatchObject({ confirmed: true });
+    expect(v.note).toContain("None of this means the layout complies");
+    expect(v.issues.filter((i: { check?: string }) => i.check?.startsWith('mapping'))).toEqual([]);
   });
 
   it('lists components by family and region', async () => {

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../schema/component.v1.schema.json",
+  "id": "truck.pallet-truck-2t",
+  "family": "truck",
+  "name": "Powered pallet truck, 2 t",
+  "description": "A pedestrian or ride-on powered pallet truck of about 2 t.",
+  "regions": [
+    "global"
+  ],
+  "defaults": {
+    "truckType": "pallet_truck",
+    "turningRadiusMm": 1600,
+    "loadDistanceMm": 950,
+    "truckWidthMm": 720,
+    "safetyClearanceMm": 200
+  },
+  "sources": [
+    {
+      "title": "Typical figures for the class, not a maker's data sheet. Put in the Wa, x and b13 from your truck's data sheet",
+      "confirmed": false
+    },
+    {
+      "title": "Toyota Material Handling, aisle width guide (the Ast formula and the 200 mm clearance)",
+      "url": "https://baltic.toyota-forklifts.eu/guides/aisle-width-guide/",
+      "confirmed": true
+    }
+  ]
+}

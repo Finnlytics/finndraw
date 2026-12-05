@@ -78,6 +78,11 @@
     --fd-axis-x: 0 73% 55%;
     --fd-axis-y: 142 71% 45%;
     --fd-guide: 258 60% 72%;
+    --fd-logger: 330 85% 65%;
+    --fd-equipment: 200 15% 60%;
+    --fd-conveyor: 160 45% 50%;
+    --fd-mezzanine: 35 35% 58%;
+    --fd-area: 190 30% 55%;
     --fd-zone-ambient: 142 50% 45%;
     --fd-zone-chilled: 199 89% 55%;
     --fd-zone-frozen: 224 80% 65%;
@@ -150,6 +155,11 @@
     --fd-axis-x: 0 73% 50%;
     --fd-axis-y: 142 71% 36%;
     --fd-guide: 258 60% 55%;
+    --fd-logger: 330 75% 48%;
+    --fd-equipment: 200 15% 42%;
+    --fd-conveyor: 160 50% 35%;
+    --fd-mezzanine: 35 40% 45%;
+    --fd-area: 190 35% 40%;
     --fd-zone-ambient: 142 55% 38%;
     --fd-zone-chilled: 199 89% 45%;
     --fd-zone-frozen: 224 76% 52%;
@@ -225,6 +235,11 @@
   --color-axis-x: hsl(var(--fd-axis-x));
   --color-axis-y: hsl(var(--fd-axis-y));
   --color-guide: hsl(var(--fd-guide));
+  --color-logger: hsl(var(--fd-logger));
+  --color-equipment: hsl(var(--fd-equipment));
+  --color-conveyor: hsl(var(--fd-conveyor));
+  --color-mezzanine: hsl(var(--fd-mezzanine));
+  --color-area: hsl(var(--fd-area));
   --color-zone-ambient: hsl(var(--fd-zone-ambient));
   --color-zone-chilled: hsl(var(--fd-zone-chilled));
   --color-zone-frozen: hsl(var(--fd-zone-frozen));

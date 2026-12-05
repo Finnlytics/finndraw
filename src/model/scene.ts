@@ -3,7 +3,7 @@
  * three.js in sight. The 3D view turns these into meshes; tests check them directly.
  */
 import { RACKING_PRESETS } from './defaults';
-import { doorPlace, ofType, rowCells, stripQuads } from './geometry';
+import { doorPlace, ofType, rowCells, stripQuads, uniquePoints } from './geometry';
 import { BEAM_MM, UPRIGHT_MM, deckThickness, rackCells, rackRows, runLength } from './racking';
 import type { Door, Element, Layout, Point, ZoneType } from './types';
 import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
@@ -11,7 +11,7 @@ import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
 export type Material =
   | 'floor' | 'wall' | 'column' | 'rack_upright' | 'rack_beam' | 'rack_deck' | 'pallet' | 'load'
   | 'door_dock' | 'door_roller' | 'door_personnel' | 'leveller' | 'shelter' | 'aisle' | 'road' | 'marking'
-  | 'parking' | 'gate' | `zone_${ZoneType}`;
+  | 'parking' | 'gate' | 'logger' | `zone_${ZoneType}`;
 
 /** A box centred on `center` (plan x, y and height z), turned about z by rotationDeg. */
 export interface BoxSolid {
@@ -210,6 +210,13 @@ export function sceneSolids(layout: Layout, o: SceneOptions = {}): Solid[] {
       }
       case 'marshalling_lanes':
         markingsBetween(el.id, el.position, el.rotationDeg, el.count, el.laneWidthMm, el.laneLengthMm, out);
+        break;
+      case 'mapping_study':
+        for (const l of el.loggers) out.push(box(el.id, 'logger', l.position, l.heightMm, [180, 180, 120], 0));
+        for (const p of uniquePoints(el.loggers.map((l) => l.position))) {
+          const top = Math.max(...el.loggers.filter((l) => dist(l.position, p) < 1).map((l) => l.heightMm));
+          if (top > 0) out.push(box(el.id, 'logger', p, 0, [25, 25, top], 0));
+        }
         break;
       case 'gate': {
         const a = el.position, b = add(el.position, rotate([el.widthMm, 0], el.rotationDeg));

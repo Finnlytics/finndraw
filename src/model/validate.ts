@@ -6,6 +6,9 @@ import { checkPattern } from './address';
 import { deriveWms } from './derive';
 import { buildingEdge, findElement, ofType } from './geometry';
 import { levelClearHeights } from './racking';
+import { type CheckSummary, standardsChecks } from './checks';
+import type { ComponentLibrary } from './components';
+import type { CheckRef } from './standards';
 import type { Layout } from './types';
 import { area } from './vec2';
 
@@ -15,6 +18,10 @@ export interface Issue {
   elementId?: string;
   /** JSON pointer into the layout, for schema errors. */
   path?: string;
+  /** The standards check that found it, for problems from standardsChecks. */
+  check?: string;
+  /** The figure the check used: its source and whether it's confirmed. */
+  ref?: CheckRef;
 }
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -50,6 +57,17 @@ export function validateWmsExport(data: unknown): Issue[] {
 
 export function validateComponent(data: unknown): Issue[] {
   return componentValidator(data) ? [] : schemaIssues(componentValidator.errors, data);
+}
+
+/**
+ * Check a layout: the schema, then links, fits and labels, then the standards checks. `checked`
+ * lists what the standards checks looked at. None of it says the layout complies with anything.
+ */
+export function checkLayout(data: unknown, library: ComponentLibrary = []): { issues: Issue[]; checked: CheckSummary[] } {
+  const issues = validateLayout(data);
+  if (hasErrors(issues) && validateSchema(data).length) return { issues, checked: [] };
+  const r = standardsChecks(data as Layout, library);
+  return { issues: [...issues, ...r.issues], checked: r.checked };
 }
 
 /** Check a layout: the schema first, then the things a schema can't say (links, fits, labels). */
@@ -114,6 +132,18 @@ export function validateLayout(data: unknown): Issue[] {
       case 'marshalling_lanes':
         linked(el.doorId, 'door', 'door', el);
         break;
+      case 'mapping_study': {
+        linked(el.zoneId, 'zone', 'zone', el);
+        const ids = new Set<string>();
+        for (const lg of el.loggers) {
+          if (ids.has(lg.id)) err(`${label(el)}: the logger id ${lg.id} is used more than once`, el.id);
+          ids.add(lg.id);
+        }
+        const labels = el.loggers.map((lg) => lg.label);
+        const dupes = labels.filter((x, i) => labels.indexOf(x) !== i);
+        if (dupes.length) warn(`${label(el)}: logger labels used more than once (${[...new Set(dupes)].slice(0, 5).join(', ')})`, el.id);
+        break;
+      }
       default:
         break;
     }

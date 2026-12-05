@@ -13,7 +13,7 @@ describe('component library', () => {
     expect(validateComponent(data)).toEqual([]);
     // The file sits in the folder for its family.
     const folder = relative('components', file).split('/')[0];
-    const family = { racking: 'racking', doors: 'door', levellers: 'leveller', pallets: 'pallet', yard: 'yard', structure: 'structure' }[folder];
+    const family = { racking: 'racking', doors: 'door', levellers: 'leveller', pallets: 'pallet', yard: 'yard', structure: 'structure', trucks: 'truck' }[folder];
     expect(data.family).toBe(family);
   });
 

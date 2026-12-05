@@ -1,15 +1,19 @@
-import { CircleCheck, CircleExclamationPoint, Copy, Focus, RotateCw, Trash } from 'lucide-react';
+import { CircleCheck, CircleExclamationPoint, Copy, ExternalLink, Focus, Plus, RefreshCw, RotateCw, Thermometer, Trash, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { findComponent, palletFrom } from '@/model/components';
+import { findComponent, palletFrom, truckFrom } from '@/model/components';
+import { aisleLoad } from '@/model/checks';
+import { addLoggerPosition, loggerPositions, removeLoggerPosition, setPositionHeights, setPositionPurpose, studyCeiling } from '@/model/mapping';
+import { type CheckRef, aisleNeeded, whoLoggerHeights } from '@/model/standards';
 import { RACKING_LABELS, ZONE_DEFAULTS, ZONE_LABELS, zoneSettings } from '@/model/defaults';
 import { buildingEdge, ofType } from '@/model/geometry';
 import { fitBayWidth, levelClearHeights, runDepth, runLength } from '@/model/racking';
 import {
-  type BinRules, DOOR_TYPES, type Element, LEVELLER_TYPES, RACKING_TYPES, TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
+  type BinRules, DOOR_TYPES, type Element, LEVELLER_TYPES, LOGGER_PURPOSES, type MappingStudy, RACKING_TYPES, SITE_REGIONS,
+  TEMPERATURE_ZONES, WMS_ZONE_TYPES, ZONE_TYPES,
 } from '@/model/types';
 import { editLength, formatArea, parseLength } from '@/model/units';
-import { area, dist } from '@/model/vec2';
+import { area, centroid, dist } from '@/model/vec2';
 import { formatAddress } from '@/model/address';
 import { DEFAULT_LEVELLER } from '@/model/ops';
 import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectField, Stat, TextField } from './Fields';
@@ -18,13 +22,17 @@ import { useEditor } from './useEditor';
 const TYPE_LABEL: Record<Element['type'], string> = {
   building: 'Building', wall: 'Wall', column: 'Column', column_grid: 'Column grid', door: 'Door', zone: 'Zone',
   racking_run: 'Racking run', aisle: 'Aisle', gate: 'Gate', parking: 'Parking', trailer_bays: 'Trailer bays',
-  marshalling_lanes: 'Marshalling lanes', road: 'Road',
+  marshalling_lanes: 'Marshalling lanes', road: 'Road', mapping_study: 'Temperature mapping study',
 };
 
 const opts = <T extends string>(values: readonly T[], label: (v: T) => string = (v) => v.replace(/_/g, ' ')) =>
   values.map((v) => ({ value: v, label: label(v) }));
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const REGION_LABELS: Record<(typeof SITE_REGIONS)[number], string> = {
+  na: 'North America', eu: 'Europe', uk: 'United Kingdom', apac: 'Asia Pacific', latam: 'Latin America', mena: 'Middle East and North Africa',
+};
 
 export function PropertiesPanel() {
   const ed = useEditor();
@@ -74,6 +82,15 @@ function SitePanel() {
           if (v) x.site.facilityCode = v;
           else delete x.site.facilityCode;
         })} />
+        <SelectField
+          label="Region"
+          value={l.site.region ?? '_none'}
+          options={[{ value: '_none', label: 'Not set' }, ...SITE_REGIONS.map((r) => ({ value: r, label: REGION_LABELS[r] }))]}
+          onChange={(v) => ed.updateLayout((x) => {
+            if (v === '_none') delete x.site.region;
+            else x.site.region = v as typeof SITE_REGIONS[number];
+          })}
+        />
         <TextField label="Bin addresses" value={l.addressing.pattern} onChange={(v) => v && ed.updateLayout((x) => { x.addressing.pattern = v; })} />
         <p className="text-xs text-muted-foreground">
           Aisle 03, bay 7, level 2, position 1 reads <span className="font-mono text-foreground">{example}</span>. Tokens: {'{aisle} {bay} {level} {levelLetter} {position} {positionLetter} {run}'}, and {'{bay:3}'} pads to three digits.
@@ -94,30 +111,75 @@ function SitePanel() {
   );
 }
 
+/** Where a check's figure came from: a "Sourced" badge, or what to check it against. */
+function RefNote({ r }: { r: CheckRef }) {
+  return (
+    <span className="mt-1 flex items-start gap-1.5 text-muted-foreground">
+      <Badge variant={r.confirmed ? 'success' : 'warning'} className="shrink-0 px-1.5 py-0 text-[10px]">{r.confirmed ? 'Sourced' : 'Unconfirmed'}</Badge>
+      <span>
+        {r.confirmed ? r.source : `Check against ${r.checkAgainst}`}
+        {r.url && (
+          <a href={r.url} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center text-primary hover:underline" onClick={(e) => e.stopPropagation()} aria-label="Open the source">
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+      </span>
+    </span>
+  );
+}
+
 function IssuesPanel() {
   const ed = useEditor();
   const issues = ed.issues;
+  const checked = ed.checked;
   return (
-    <Section title="Checks">
-      {issues.length === 0 ? (
-        <p className="flex items-center gap-2 text-sm text-success"><CircleCheck className="h-4 w-4" />No problems found</p>
-      ) : (
-        <ul className="space-y-1.5" aria-live="polite">
-          {issues.slice(0, 30).map((i, k) => (
-            <li key={k}>
-              <button
-                type="button"
-                className="flex w-full items-start gap-2 rounded-md p-1 text-left text-xs hover:bg-muted/40"
-                onClick={() => i.elementId && ed.select(i.elementId)}
-              >
-                <CircleExclamationPoint className={i.level === 'error' ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive' : 'mt-0.5 h-3.5 w-3.5 shrink-0 text-warning'} />
-                <span>{i.message}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+    <>
+      <Section title="Checks">
+        {issues.length === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-success"><CircleCheck className="h-4 w-4" />Nothing flagged by the checks below</p>
+        ) : (
+          <ul className="space-y-1.5" aria-live="polite">
+            {issues.slice(0, 40).map((i, k) => (
+              <li key={k}>
+                <button
+                  type="button"
+                  className="flex w-full items-start gap-2 rounded-md p-1 text-left text-xs hover:bg-muted/40"
+                  onClick={() => i.elementId && ed.select(i.elementId)}
+                >
+                  <CircleExclamationPoint className={i.level === 'error' ? 'mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive' : 'mt-0.5 h-3.5 w-3.5 shrink-0 text-warning'} />
+                  <span className="min-w-0">
+                    {i.ref ? i.message.split('. Source:')[0].split('. Unconfirmed figure')[0] : i.message}
+                    {i.ref && <RefNote r={i.ref} />}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {issues.length > 40 && <li className="text-xs text-muted-foreground">and {issues.length - 40} more</li>}
+          </ul>
+        )}
+      </Section>
+      {checked.length > 0 && (
+        <Section title="What was checked">
+          <ul className="space-y-2">
+            {checked.map((c) => (
+              <li key={c.id} className="text-xs">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-medium">{c.title}</span>
+                  <span className={c.flagged ? 'shrink-0 tabular-nums text-warning' : 'shrink-0 tabular-nums text-muted-foreground'}>
+                    {c.checked ? `${c.flagged} of ${c.checked} flagged` : 'nothing to check'}
+                  </span>
+                </div>
+                <p className="text-muted-foreground">{c.note}</p>
+                {c.ref && <span className="block text-muted-foreground">Figure: <span className="text-foreground">{c.ref.figure}</span><RefNote r={c.ref} /></span>}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-muted-foreground">
+            These checks look at the plan against the figures shown. They don't make a design compliant with any standard; a racking, fire or dock specialist should still check it.
+          </p>
+        </Section>
       )}
-    </Section>
+    </>
   );
 }
 
@@ -185,6 +247,13 @@ function Body({ el, set }: { el: Element; set: Setter }) {
         <>
           <LengthField label="Height" value={el.heightMm} onChange={(v) => set({ heightMm: v })} />
           <LengthField label="Wall thickness" value={el.wallThicknessMm} onChange={(v) => set({ wallThicknessMm: v })} />
+          <CheckField label="Sprinklers" value={!!el.sprinklers} fallback={false} onChange={(v) => set({ sprinklers: v ? {} : undefined })} hint="Ceiling sprinklers: checks the clearance above racking and the flue spaces" />
+          {el.sprinklers && (
+            <>
+              <LengthField label="Deflector height" value={el.sprinklers.deflectorHeightMm} onChange={(v) => set({ sprinklers: { ...el.sprinklers, deflectorHeightMm: v } })} hint={`Height of the sprinkler deflectors above the floor. Empty takes 300 mm below the building height (${ed.fmt(el.heightMm - 300)})`} />
+              <CheckField label="In-rack sprinklers" value={el.sprinklers.inRack} fallback={false} onChange={(v) => set({ sprinklers: { ...el.sprinklers, inRack: v || undefined } })} />
+            </>
+          )}
           <Stat label="Floor area" value={formatArea(area(el.outline), ed.units)} />
           <Stat label="Corners" value={el.outline.length} />
           <Stat label="Doors" value={ofType(l, 'door').filter((d) => d.buildingId === el.id).length} />
@@ -303,9 +372,14 @@ function Body({ el, set }: { el: Element; set: Setter }) {
           <RulesFields rules={el.binRules} onChange={(r) => set({ binRules: r })} />
           <Stat label="Area" value={formatArea(area(el.polygon), ed.units)} />
           <Stat label="Bins" value={bins.toLocaleString('en-GB')} />
+          <Button size="sm" variant="outline" className="mt-1 w-full" onClick={() => ed.planMappingStudy(el.id)} title="Loggers in a grid from the WHO guidance, then move them by hand">
+            <Thermometer />Plan a temperature mapping study
+          </Button>
         </>
       );
     }
+    case 'mapping_study':
+      return <StudyBody el={el} set={set} />;
     case 'racking_run': {
       const fit = fitBayWidth(el, 75);
       const clear = levelClearHeights(el);
@@ -401,6 +475,7 @@ function Body({ el, set }: { el: Element; set: Setter }) {
             onChange={(v) => set({ zoneId: v === '_auto' ? undefined : v })}
           />
           <Stat label="Length" value={ed.fmt(dist(el.start, el.end))} />
+          <AisleTruck el={el} set={set} />
         </>
       );
     case 'gate':
@@ -485,5 +560,94 @@ function LevelsInput({ text, onCommit }: { text: string; onCommit: (t: string) =
       }}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
     />
+  );
+}
+
+function AisleTruck({ el, set }: { el: Extract<Element, { type: 'aisle' }>; set: Setter }) {
+  const ed = useEditor();
+  const trucks = ed.library.filter((c) => c.family === 'truck');
+  const load = aisleLoad(ed.layout, el);
+  const need = el.truck ? aisleNeeded(el.truck, load) : null;
+  return (
+    <>
+      <SelectField
+        label="Truck"
+        value={el.truck?.id ?? '_none'}
+        options={[{ value: '_none', label: 'Not set' }, ...trucks.map((t) => ({ value: truckFrom(t).id, label: t.name }))]}
+        onChange={(v) => set({ truck: v === '_none' ? undefined : truckFrom(trucks.find((t) => truckFrom(t).id === v)!) })}
+      />
+      {el.truck && (
+        <>
+          <LengthField label="Wa (turning)" value={el.truck.turningRadiusMm} onChange={(v) => set({ truck: { ...el.truck!, turningRadiusMm: v } })} hint="Outer turning radius, from the truck's data sheet" />
+          <LengthField label="x (load distance)" value={el.truck.loadDistanceMm} onChange={(v) => set({ truck: { ...el.truck!, loadDistanceMm: v } })} hint="Front axle centre to the fork face, from the data sheet" />
+          {el.truck.truckType === 'counterbalance_4_wheel' && (
+            <LengthField label="b13 (inner)" value={el.truck.innerTurningRadiusMm} onChange={(v) => set({ truck: { ...el.truck!, innerTurningRadiusMm: v } })} hint="Inner turning radius, from the data sheet" />
+          )}
+          <LengthField label="Lift height" value={el.truck.maxLiftMm} onChange={(v) => set({ truck: { ...el.truck!, maxLiftMm: v } })} />
+          <Stat label="Aisle needed" value={need ? ed.fmt(need.widthMm) : 'Ask the maker'} />
+          <p className="text-[11px] text-muted-foreground">
+            {need ? `${need.formula}, with ${load.from}. ` : ''}Toyota's right-angle stacking aisle. The truck figures are typical for the class until you put in your truck's.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+function StudyBody({ el, set }: { el: MappingStudy; set: Setter }) {
+  const ed = useEditor();
+  const zones = ofType(ed.layout, 'zone');
+  const zone = zones.find((z) => z.id === el.zoneId);
+  const groups = loggerPositions(el);
+  const ceiling = studyCeiling(ed.layout, el);
+  return (
+    <>
+      <SelectField
+        label="Zone"
+        value={el.zoneId ?? '_none'}
+        options={[{ value: '_none', label: 'Not set' }, ...zones.map((z) => ({ value: z.id, label: z.name }))]}
+        onChange={(v) => set({ zoneId: v === '_none' ? undefined : v })}
+      />
+      <LengthField label="Grid spacing" value={el.gridSpacingMm} onChange={(v) => v > 0 && set({ gridSpacingMm: v })} hint="WHO: one logger every 5 to 10 m (20 to 30 m in very large stores, with a reason)" />
+      <LengthField label="Ceiling height" value={el.ceilingHeightMm} onChange={(v) => set({ ceilingHeightMm: v || undefined })} hint={`Empty uses the building height (${ed.fmt(ceiling)})`} />
+      <NumberField label="Duration, hours" value={el.durationHours} min={1} onChange={(v) => set({ durationHours: v })} hint="WHO: at least 7 days for ambient stores, 24 to 72 hours for cold rooms" />
+      <Stat label="Positions" value={groups.length} />
+      <Stat label="Loggers" value={el.loggers.length} />
+      <p className="text-[11px] text-muted-foreground">
+        Heights for a {ed.fmt(ceiling)} ceiling: {whoLoggerHeights(ceiling).map((h) => ed.fmt(h)).join(', ')}. Select the study and drag a position on the plan to move its loggers.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        <Button size="sm" variant="outline" disabled={!zone} onClick={() => { if (confirm('Replace every logger with a new grid?')) ed.regenerateStudy(el.id); }}><RefreshCw />Make the grid again</Button>
+        <Button size="sm" variant="outline" disabled={!zone} onClick={() => ed.editStudy(el.id, (st) => { addLoggerPosition(st, centroid(zone!.polygon), whoLoggerHeights(ceiling)); })}><Plus />Add a position</Button>
+      </div>
+      <ul className="space-y-1.5 pt-1">
+        {groups.map((g) => (
+          <li key={`${g.prefix}${g.position.join(',')}`} className="rounded-md border border-border p-2 text-xs">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="font-mono font-medium">{g.prefix}</span>
+              <span className="text-muted-foreground tabular-nums">{ed.fmt(g.position[0])}, {ed.fmt(g.position[1])}</span>
+              <button type="button" className="text-muted-foreground hover:text-destructive" aria-label={`Remove ${g.prefix}`} onClick={() => ed.editStudy(el.id, (st) => removeLoggerPosition(st, g.position))}><X className="h-3.5 w-3.5" /></button>
+            </div>
+            <div className="grid grid-cols-[1fr_7rem] gap-1.5">
+              <LevelsInput
+                text={g.loggers.map((x) => editLength(x.heightMm, ed.units)).join(', ')}
+                onCommit={(t) => {
+                  const hs = t.split(/[,;]/).map((x) => parseLength(x, ed.units));
+                  if (!hs.length || hs.some((h) => h === null || h < 0)) return false;
+                  ed.editStudy(el.id, (st) => setPositionHeights(st, g.position, hs as number[]));
+                }}
+              />
+              <SelectField
+                bare
+                label="Purpose"
+                value={g.loggers[0].purpose ?? 'grid'}
+                options={opts(LOGGER_PURPOSES, (v) => cap(v.replace('_', ' ')))}
+                onChange={(v) => ed.editStudy(el.id, (st) => setPositionPurpose(st, g.position, v as (typeof LOGGER_PURPOSES)[number]))}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

@@ -7,11 +7,13 @@
  */
 import { type ComponentLibrary } from '@/model/components';
 import { deriveWms } from '@/model/derive';
-import { elementPoints, translateElement } from '@/model/geometry';
-import { createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
-import type { Element, Layout, Point } from '@/model/types';
+import { elementPoints, findElement, translateElement } from '@/model/geometry';
+import { mappingStudyInput, planLoggers } from '@/model/mapping';
+import { addElement, createLayout, duplicateElement, removeElement, touch, updateElement } from '@/model/ops';
+import type { Element, Layout, MappingStudy, Point } from '@/model/types';
 import { type Units, formatLength } from '@/model/units';
-import { type Issue, validateLayout, validateSchema } from '@/model/validate';
+import type { CheckSummary } from '@/model/checks';
+import { type Issue, checkLayout, validateSchema } from '@/model/validate';
 import { bounds } from '@/model/vec2';
 import { newInference } from './inference';
 import { LIBRARY } from './library';
@@ -56,6 +58,8 @@ export interface ToolOptions {
   aisleWidthMm: number;
   roadWidthMm: number;
   wallType: 'partition' | 'fire' | 'insulated' | 'mesh';
+  /** The truck new aisles get, for the aisle width check; empty for none. */
+  truckComponentId: string;
 }
 
 export class Editor {
@@ -80,6 +84,7 @@ export class Editor {
     aisleWidthMm: 3200,
     roadWidthMm: 7300,
     wallType: 'partition',
+    truckComponentId: '',
   };
 
   overlay: Overlay = emptyOverlay();
@@ -110,7 +115,7 @@ export class Editor {
   version = 0;
   private listeners = new Set<() => void>();
   private targetsCache: { rev: number; key: string; t: SnapTargets } | null = null;
-  private issuesCache: { rev: number; issues: Issue[] } | null = null;
+  private issuesCache: { rev: number; issues: Issue[]; checked: CheckSummary[] } | null = null;
   private wmsCache: { rev: number; w: ReturnType<typeof deriveWms> } | null = null;
 
   constructor() {
@@ -165,9 +170,19 @@ export class Editor {
     return t;
   }
 
+  private runChecks() {
+    if (this.issuesCache?.rev !== this.rev) this.issuesCache = { rev: this.rev, ...checkLayout(this.layout, this.library) };
+    return this.issuesCache;
+  }
+
+  /** Problems in the layout: schema, links and fits, then the standards checks. */
   get issues(): Issue[] {
-    if (this.issuesCache?.rev !== this.rev) this.issuesCache = { rev: this.rev, issues: validateLayout(this.layout) };
-    return this.issuesCache.issues;
+    return this.runChecks().issues;
+  }
+
+  /** What the standards checks looked at. */
+  get checked(): CheckSummary[] {
+    return this.runChecks().checked;
   }
 
   get wms() {
@@ -346,6 +361,29 @@ export class Editor {
 
   updateLayout(fn: (l: Layout) => void) {
     this.commit(() => fn(this.layout));
+  }
+
+  /** Plan a temperature mapping study for a zone from the WHO guidance, and select it. */
+  planMappingStudy(zoneId: string) {
+    const zone = findElement(this.layout, zoneId, 'zone');
+    if (!zone) return;
+    const el = this.commit(() => addElement(this.layout, mappingStudyInput(this.layout, zone), this.library));
+    this.select(el.id);
+    this.flash(`Planned ${(el as MappingStudy).loggers.length} loggers for ${zone.name}. Drag a position to move it.`);
+  }
+
+  /** Make a study's grid again from its spacing and ceiling, replacing the loggers. */
+  regenerateStudy(id: string) {
+    const s = findElement(this.layout, id, 'mapping_study');
+    const zone = findElement(this.layout, s?.zoneId, 'zone');
+    if (!s || !zone) return;
+    this.commit(() => { s.loggers = planLoggers(this.layout, zone, { spacingMm: s.gridSpacingMm, ceilingHeightMm: s.ceilingHeightMm }); });
+  }
+
+  /** Change a mapping study's loggers as one undo step. */
+  editStudy(id: string, fn: (s: MappingStudy) => void) {
+    const s = findElement(this.layout, id, 'mapping_study');
+    if (s) this.commit(() => fn(s));
   }
 
   deleteSelection() {
