@@ -143,11 +143,14 @@ Figures are whole millimetres with no unit (or feet and inches), as drawings wri
 is too crowded at the plan's zoom, the figures that don't fit are left off until you zoom in.
 
 A racking run, an aisle, a building, a zone or area, a mezzanine, a column grid, a wall, a piece of
-equipment, or a row of parking, trailer bays or marshalling lanes can be dimensioned for you: select it and
-press Add under its properties. A zone or area gets its overall width and depth, and each edge when it
-isn't a rectangle; a mezzanine and a piece of equipment their width and depth (a tank its diameter); a
-column grid its spacings along the first row and up the first column; a wall its length; and the yard's
-rows their bays or lanes along the front and their depth. A run gets its bays along the front, its length and its depth across the end (each row and
+equipment, a conveyor, a road, or a row of parking, trailer bays or marshalling lanes can be dimensioned for
+you: select it and press Add under its properties. A zone or area gets its overall width and depth, and each
+edge when it isn't a rectangle; a mezzanine and a piece of equipment their width and depth (a tank its
+diameter); a column grid its spacings along the first row and up the first column; a wall its length, and
+when doors are in it (cold room panels, a fire wall), the wall and its openings chained along the other side
+from end to end, so each door's width and where it stands read off; a conveyor each straight length and its
+width, on the side away from a sorter's chutes (a spiral its diameter); a road each straight length and its
+width; and the yard's rows their bays or lanes along the front and their depth. A run gets its bays along the front, its length and its depth across the end (each row and
 the flue for back-to-back); an aisle its clear width between the racking faces either side (not its own
 edges) and its length; a building its overall width and depth, every edge of an outline that isn't a
 rectangle, and its dock doors' centres running along each face with two or more doors, outside the
@@ -697,7 +700,8 @@ The rules that matter:
   can follow it: `bays`, `length` or `depth` for a racking run, `width` or `length` for an aisle,
   `width`, `depth`, `edge:N` or `doors:N` for a building, `width`, `depth` or `edge:N` for a zone or
   area, `width` and `depth` for a mezzanine or equipment, `spacing-x` and `spacing-y` (or `span-x` and
-  `span-y`) for a column grid, `length` for a wall, `bays` or `length` and `depth` for parking and
+  `span-y`) for a column grid, `length` and `openings` for a wall, `segment:N` and `width` for a conveyor or
+  road, `bays` or `length` and `depth` for parking and
   trailer bays, `lanes` or `width` and `length` for marshalling lanes, N counting from 0). Aligned and linear
   dimensions with more than two points are a chain. Its fields give FinnWMS's site view no shape to
   draw, so it leaves them out. Drawing only.

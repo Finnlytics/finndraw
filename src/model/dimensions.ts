@@ -310,10 +310,69 @@ function gridDimensions(g: Extract<Element, { type: 'column_grid' }>): DimInput[
   return out;
 }
 
-/** Dimensions for a wall: its length along it, on its left. */
-function wallDimensions(wall: Extract<Element, { type: 'wall' }>): DimInput[] {
-  if (dist(wall.start, wall.end) < 1) return [];
-  return [dim(wall.id, 'length', `${wall.name ?? 'Wall'} length`, 'aligned', [wall.start, wall.end], wall.thicknessMm / 2 + AUTO_OFFSET_MM)];
+/**
+ * Dimensions for a wall: its length along it, on its left, and when doors are in it, the wall and its openings chained
+ * along its right from end to end, so each door's width and where it stands can be read off.
+ */
+function wallDimensions(layout: Layout, wall: Extract<Element, { type: 'wall' }>): DimInput[] {
+  const L = dist(wall.start, wall.end);
+  if (L < 1) return [];
+  const name = wall.name ?? 'Wall';
+  const out = [dim(wall.id, 'length', `${name} length`, 'aligned', [wall.start, wall.end], wall.thicknessMm / 2 + AUTO_OFFSET_MM)];
+  const dir = norm(sub(wall.end, wall.start));
+  // Each door's opening, clamped to the wall, and merged where two overlap.
+  const spans = ofType(layout, 'door').filter((d) => d.wallId === wall.id)
+    .map((d) => [Math.max(0, d.offsetMm - d.widthMm / 2), Math.min(L, d.offsetMm + d.widthMm / 2)] as [number, number])
+    .filter(([a, b]) => b - a >= 1)
+    .sort((p, q) => p[0] - q[0]);
+  if (spans.length) {
+    const ts = [0];
+    for (const [a, b] of spans) {
+      if (a < ts[ts.length - 1] + 1) ts[ts.length - 1] = Math.max(ts[ts.length - 1], b);
+      else ts.push(a, b);
+    }
+    if (L - ts[ts.length - 1] >= 1) ts.push(L);
+    if (ts.length > 2 || ts[0] !== 0 || ts[ts.length - 1] !== L) {
+      out.push(dim(wall.id, 'openings', `${name} openings`, 'aligned', ts.map((t) => add(wall.start, scale(dir, t))), -(wall.thicknessMm / 2 + AUTO_OFFSET_MM)));
+    }
+  }
+  return out;
+}
+
+/**
+ * Dimensions along a line with a width (a conveyor, a road): each straight length along its centreline, on one side
+ * clear of its edge, and its width across its start (a road's across the middle of its first length).
+ */
+function lineDimensions(forId: string, name: string, points: Point[], width: number, side: 1 | -1, clear: number, widthAtMiddle = false): DimInput[] {
+  const out: DimInput[] = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    if (dist(points[i], points[i + 1]) < 1) continue;
+    out.push(dim(forId, `segment:${i}`, `${name} length ${i + 1}`, 'aligned', [points[i], points[i + 1]], side * (width / 2 + clear + AUTO_OFFSET_MM)));
+  }
+  const first = points.findIndex((p, i) => i + 1 < points.length && dist(p, points[i + 1]) >= 1);
+  if (first < 0) return out;
+  const dir = norm(sub(points[first + 1], points[first]));
+  const n = perp(dir);
+  const at = widthAtMiddle ? scale(add(points[first], points[first + 1]), 0.5) : points[first];
+  // Across, from the right edge to the left; its left is behind the start, so a positive offset stands it off the end.
+  out.push(dim(forId, 'width', `${name} width`, 'aligned', [sub(at, scale(n, width / 2)), add(at, scale(n, width / 2))], widthAtMiddle ? 0 : AUTO_OFFSET_MM));
+  return out;
+}
+
+/** Dimensions for a conveyor: its lengths and width, on the side away from a sorter's chutes; a spiral's diameter. */
+function conveyorDimensions(c: Extract<Element, { type: 'conveyor' }>): DimInput[] {
+  const name = c.name ?? (c.sorter ? 'Sorter' : 'Conveyor');
+  if (c.conveyorType === 'spiral') {
+    const r = (c.diameterMm ?? 2000) / 2;
+    const at = c.points[0];
+    if (!at) return [];
+    return [dim(c.id, 'width', `${name} diameter`, 'aligned', [add(at, [-r, 0]), add(at, [r, 0])], -(r + AUTO_OFFSET_MM))];
+  }
+  // The sorter's side is looking the way goods travel; against the points when they travel back.
+  const s = c.sorter;
+  const chutes = s ? (s.destinationSide === 'both' ? 'both' : (s.destinationSide === 'left') === (c.direction !== 'reverse') ? 'left' : 'right') : 'none';
+  const side: 1 | -1 = chutes === 'left' ? -1 : 1;
+  return lineDimensions(c.id, name, c.points, c.widthMm, side, chutes === 'both' ? s!.chuteLengthMm : 0);
 }
 
 /** Dimensions for a piece of equipment: its width along its front and its depth across its left side, or a tank's diameter. */
@@ -334,6 +393,7 @@ function equipmentDimensions(eq: Extract<Element, { type: 'equipment' }>): DimIn
 /** The element types automatic dimensions can be made for. */
 export const AUTO_DIMENSION_TYPES = [
   'racking_run', 'aisle', 'building', 'mezzanine', 'zone', 'area', 'column_grid', 'wall', 'equipment', 'parking', 'trailer_bays', 'marshalling_lanes',
+  'conveyor', 'road',
 ] as const;
 
 /** Automatic dimensions for an element, or none for a type that doesn't have them. Each carries the element's id in forId. */
@@ -348,7 +408,9 @@ export function autoDimensions(layout: Layout, id: string): DimInput[] {
     case 'zone': return outlineDimensions(el.id, el.name, el.polygon);
     case 'area': return outlineDimensions(el.id, el.name ?? 'Area', el.polygon);
     case 'column_grid': return gridDimensions(el);
-    case 'wall': return wallDimensions(el);
+    case 'wall': return wallDimensions(layout, el);
+    case 'conveyor': return conveyorDimensions(el);
+    case 'road': return lineDimensions(el.id, el.name ?? 'Road', el.points, el.widthMm, 1, 0, true);
     case 'equipment': return equipmentDimensions(el);
     case 'parking': return rowDimensions(el.id, el.name ?? 'Parking', el.position, el.rotationDeg, el.count, el.bayWidthMm, el.bayDepthMm, 'bays');
     case 'trailer_bays': return rowDimensions(el.id, el.name ?? 'Trailer bays', el.position, el.rotationDeg, el.count, el.bayWidthMm, el.bayDepthMm, 'bays');

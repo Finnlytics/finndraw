@@ -301,9 +301,65 @@ describe('automatic dimensions for more element types', () => {
     outside(l, p.id, rect(0, 0, 17500, 16000));
   });
 
+  it('chains a wall\'s openings for the doors in it, and follows a door moved along it', () => {
+    const l = createLayout({ name: 'w' });
+    const w = addElement(l, { type: 'wall', start: [0, 0], end: [10000, 0], thicknessMm: 150, heightMm: 4000, wallType: 'insulated' });
+    const d1 = addElement(l, { type: 'door', wallId: w.id, offsetMm: 2000, doorType: 'cold_room', widthMm: 1200, heightMm: 2400 });
+    addElement(l, { type: 'door', wallId: w.id, offsetMm: 7000, doorType: 'high_speed', widthMm: 3000, heightMm: 4000 });
+    addAutoDimensions(l, w.id);
+    // Wall, opening, wall, opening, wall.
+    expect(values(l, w.id, 'openings')).toEqual([1400, 1200, 2900, 3000, 1500]);
+    expect(values(l, w.id, 'length')).toEqual([10000]);
+    // The openings on the wall's right, the length on its left.
+    const openings = l.elements.find((e): e is Dimension => e.type === 'dimension' && e.measures === 'openings')!;
+    expect(dimensionGeometry(openings)!.line[0][1]).toBeLessThan(0);
+    updateElement(l, d1.id, { offsetMm: 3000 });
+    followDimensions(l);
+    expect(values(l, w.id, 'openings')).toEqual([2400, 1200, 1900, 3000, 1500]);
+    // Without doors, a wall has only its length.
+    removeElement(l, d1.id);
+    removeElement(l, l.elements.find((e) => e.type === 'door')!.id);
+    followDimensions(l);
+    expect(l.elements.filter((e) => e.type === 'dimension').map((e) => (e as Dimension).measures)).toEqual(['length']);
+  });
+
+  it('dimensions a conveyor\'s lengths and width clear of a sorter\'s chutes, and a spiral\'s diameter', () => {
+    const l = createLayout({ name: 'c' });
+    const c = addElement(l, { type: 'conveyor', conveyorType: 'roller', points: [[0, 0], [12000, 0], [12000, 8000]], widthMm: 800, heightMm: 750 });
+    const sorter = addElement(l, {
+      type: 'conveyor', conveyorType: 'belt', points: [[0, 20000], [30000, 20000]], widthMm: 1000, heightMm: 900,
+      sorter: { sorterType: 'sliding_shoe', destinations: 10, destinationSide: 'left', destinationSpacingMm: 2000, chuteLengthMm: 3000, chuteWidthMm: 900 },
+    });
+    const spiral = addElement(l, { type: 'conveyor', conveyorType: 'spiral', points: [[50000, 0]], widthMm: 600, heightMm: 500, endHeightMm: 6000, diameterMm: 3200 });
+    for (const id of [c.id, sorter.id, spiral.id]) addAutoDimensions(l, id);
+    expect(values(l, c.id, 'segment:0')).toEqual([12000]);
+    expect(values(l, c.id, 'segment:1')).toEqual([8000]);
+    expect(values(l, c.id, 'width')).toEqual([800]);
+    expect(values(l, spiral.id, 'width')).toEqual([3200]);
+    // The chutes are on the sorter's left (north): its length goes on the right (south).
+    const len = l.elements.find((e): e is Dimension => e.type === 'dimension' && e.forId === sorter.id && e.measures === 'segment:0')!;
+    expect(dimensionGeometry(len)!.line[0][1]).toBeLessThan(20000 - 500);
+    // Made longer, it follows.
+    updateElement(l, c.id, { points: [[0, 0], [15000, 0], [15000, 8000]] });
+    followDimensions(l);
+    expect(values(l, c.id, 'segment:0')).toEqual([15000]);
+  });
+
+  it('dimensions a road along each length and across its first', () => {
+    const l = createLayout({ name: 'r' });
+    const r = addElement(l, { type: 'road', points: [[0, 0], [40000, 0], [40000, 30000]], widthMm: 7300 });
+    addAutoDimensions(l, r.id);
+    expect(values(l, r.id, 'segment:0')).toEqual([40000]);
+    expect(values(l, r.id, 'segment:1')).toEqual([30000]);
+    expect(values(l, r.id, 'width')).toEqual([7300]);
+    // A length clear of the road's edge.
+    const len = l.elements.find((e): e is Dimension => e.type === 'dimension' && e.measures === 'segment:0')!;
+    expect(dimensionGeometry(len)!.line[0][1]).toBeGreaterThan(3650);
+  });
+
   it('makes none for a type it has nothing to say about', () => {
     const l = createLayout({ name: 'n' });
-    const r = addElement(l, { type: 'road', points: [[0, 0], [10000, 0]], widthMm: 7300 });
-    expect(autoDimensions(l, r.id)).toEqual([]);
+    const g = addElement(l, { type: 'gate', position: [0, 0], widthMm: 8000, rotationDeg: 0 } as never);
+    expect(autoDimensions(l, g.id)).toEqual([]);
   });
 });

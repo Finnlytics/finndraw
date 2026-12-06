@@ -142,15 +142,18 @@ Drawings for contractors and suppliers
   stays where it is; an automatic one (forId, the element it was made for, and measures, what of it: bays, length
   or depth for a run, width or length for an aisle, width, depth, edge:N or doors:N for a building, width, depth
   or edge:N for a zone or area, width and depth for a mezzanine or equipment, spacing-x and spacing-y (or span-x
-  and span-y past 30 spacings) for a column grid, length for a wall, bays or length and depth for parking and
+  and span-y past 30 spacings) for a column grid, length and openings for a wall, segment:N and width for a
+  conveyor or road, bays or length and depth for parking and
   trailer bays, lanes or width and length for marshalling lanes) moves with its
   element and follows it when it's resized, reshaped or turned, here as in the editor, keeping its offsetMm and
   text. One that no longer applies (a run's bay chain past 30 bays) goes. Drawing only: the checks and FinnWMS
   leave dimensions out, and the editor's 3D view draws them as lines on the floor. add_dimension adds one;
   auto_dimensions makes the usual ones for a racking run (bays, length, depth), an aisle (clear width between the
   racking faces, length), a building (overall width and depth, every edge of an outline that isn't a rectangle,
-  dock door centres running along each face with two or more doors), a zone, area, mezzanine, column grid, wall,
-  piece of equipment, parking, trailer bays or marshalling lanes, replacing the ones made for it before.
+  dock door centres running along each face with two or more doors), a zone, area, mezzanine, column grid, wall
+  (its length, and its openings chained end to end when doors are in it), piece of equipment, conveyor (each
+  straight length and its width, away from a sorter's chutes; a spiral's diameter), road (each straight length and
+  its width), parking, trailer bays or marshalling lanes, replacing the ones made for it before.
 - racking_run accessories: { decking none|mesh|timber|steel, palletSupports, rowSpacers, endProtection,
   uprightGuards, loadNotices, anchorsPerBasePlate 0..8 }, each optional with a default for the racking type
   (pallet supports when the pallet doesn't reach from beam to beam, row spacers on back-to-back runs, end
@@ -981,7 +984,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('auto_dimensions', {
-    description: 'Dimension a racking run (its bays, length and depth), an aisle (its clear width between the racking faces either side, and its length), a building (overall width and depth, each edge of an outline that is not a rectangle, and the dock door centres running along each face with two or more doors), a zone or area (overall width and depth, and each edge when it is not a rectangle), a mezzanine (width and depth), a column grid (its spacings along the first row and up the first column), a wall (its length), equipment (width and depth, or a tank\'s diameter), parking, trailer bays or marshalling lanes (the bays or lanes along the front, and their depth or length). Replaces the dimensions made for that element before; hand-drawn ones are left alone. Pass several ids to do them all.',
+    description: 'Dimension a racking run (its bays, length and depth), an aisle (its clear width between the racking faces either side, and its length), a building (overall width and depth, each edge of an outline that is not a rectangle, and the dock door centres running along each face with two or more doors), a zone or area (overall width and depth, and each edge when it is not a rectangle), a mezzanine (width and depth), a column grid (its spacings along the first row and up the first column), a wall (its length, and its openings chained from end to end when doors are in it), equipment (width and depth, or a tank\'s diameter), a conveyor (each straight length and its width, on the side away from a sorter\'s chutes; a spiral\'s diameter), a road (each straight length and its width), parking, trailer bays or marshalling lanes (the bays or lanes along the front, and their depth or length). Replaces the dimensions made for that element before; hand-drawn ones are left alone. Pass several ids to do them all.',
     inputSchema: {
       path: pathArg,
       ids: z.array(z.string()).min(1).describe('Elements of the types listed'),
