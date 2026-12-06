@@ -138,7 +138,8 @@ carefully:
 ## Tests
 
 Tests are Vitest, beside the code (`*.test.ts`). Every bug fix comes with a test that failed before
-it. Every check has tests in `checks.test.ts`. Tests use the real component library and plain
+it. The 3D view is tested in Node too (`src/editor/scene3d.test.ts`): it takes a stand-in renderer, so a
+test can build it, pick in it and check what it disposes without a browser. Every check has tests in `checks.test.ts`. Tests use the real component library and plain
 layouts built in the test, so they're quick (the whole suite runs in a few seconds).
 
 ## Pull requests

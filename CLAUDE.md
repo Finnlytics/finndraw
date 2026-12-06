@@ -9,11 +9,11 @@ with research on standard sizes in `../platform/finndraw/research/`.
 
 | Path | What's there |
 |---|---|
-| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), swept paths (`swept.ts`) and the yard checks (`yard.ts`), writing layout files (`serialise.ts`), the round trip with FinnWMS (`finnwms.ts`: reading FinnWMS's layout answer, and FinnWMS's limits), the site generator (`generate.ts`: a site laid out from a brief, with its presets), sharing a view in a link (`share.ts`), dimensions and the automatic ones (`dimensions.ts`), printable sheets (`sheet.ts`: paper, scales, where the title block, revisions and legend go), the bill of materials (`bom.ts`), comparing two layouts and what to colour on the plan (`compare.ts`), generated 3D solids, units |
+| `src/model/` | The layout format and everything worked out from it, in plain TypeScript with no React or three.js: types, operations, racking geometry, bin derivation and the FinnWMS export, validation, checks against standards (`standards.ts`, `checks.ts`, with the `CHECKS` catalogue), temperature mapping (`mapping.ts`), logger files (`readings.ts`) and study results (`results.ts`), pictures to trace over (`underlay.ts`), the DXF reader (`dxf.ts`) and CAD drawings to trace over (`cad.ts`), swept paths (`swept.ts`) and the yard checks (`yard.ts`), writing layout files (`serialise.ts`), the round trip with FinnWMS (`finnwms.ts`: reading FinnWMS's layout answer, and FinnWMS's limits), the site generator (`generate.ts`: a site laid out from a brief, with its presets), sharing a view in a link (`share.ts`), dimensions and the automatic ones (`dimensions.ts`), printable sheets (`sheet.ts`: paper, scales, where the title block, the company's part of it, revisions, legend and the views beside the plan go), racking run elevations for sheets (`elevation.ts`), the bill of materials (`bom.ts`), comparing two layouts and what to colour on the plan (`compare.ts`), generated 3D solids, units |
 | `schema/` | JSON Schemas for the layout (`layout.v1`), library components (`component.v1`) and the FinnWMS export (`wms-export.v1`) |
 | `components/` | The component library, one JSON file per component, by family, and glTF models beside the components that use them |
 | `samples/` | The samples, made by `scripts/make-sample.ts`: a small cold chain warehouse, the Sawley RDC (`scripts/sawley-rdc.ts`), a large grocery distribution centre estimated from aerial imagery of a real one, a cross dock from the site generator (`scripts/cross-dock.ts`) and a hospital store (`scripts/hospital-store.ts`). Keep the Sawley sample's name generic: no retailer's name or branding in the repo. The script stops if a sample has any problem. `samples/dxf/` has small DXF files for the tests, written by `scripts/make-dxf.ts` |
-| `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys, pictures, readings import, heat map, the drawers on narrow screens), `samples.ts` (the samples on the File menu and the empty plan), `keep.ts` (the working copy and recent files in IndexedDB), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `picture.ts` (reading a picture in the browser), `camera.ts` and `scene3d.ts` (three.js, with pictures, CAD lines and heat map sheets) |
+| `src/editor/` | Editor state and tools, no React: `editor.ts` (state, undo, files, keys, pictures, readings import, heat map, the drawers on narrow screens), `samples.ts` (the samples on the File menu and the empty plan), `keep.ts` (the working copy and recent files in IndexedDB), `tools.ts`, `snap.ts` and `inference.ts` (snapping), `picture.ts` (reading a picture in the browser), `camera.ts` and `scene3d.ts` (three.js, with pictures, CAD lines, heat map sheets, dimensions and comparisons, and `snapshot3d` for a picture of it on a sheet; tested in Node in `scene3d.test.ts` with a stand-in renderer) |
 | `src/ui/` | React components: the app shell, plan view (SVG, with pictures and CAD drawings under it and the heat map over it), 3D view, sidebar, properties, study results with the logger chart (`LoggerChart.tsx`), the readings and DXF import dialogs, status bar, help, the FinnWMS steps (`FinnWmsDialog.tsx`), the brief dialog (`BriefDialog.tsx`), Share a view (`ShareDialog.tsx`, and the viewer's header in `App.tsx`), the Frame button, dimensions drawn at screen or paper size (`Dimensions.tsx`), printing a sheet (`PrintSheet.tsx`: the sheet as SVG in paper millimetres, the print dialog, revisions) and the bill of materials and comparing dialogs (`DrawingsDialogs.tsx`) |
 | `src/components/ui/` | shadcn primitives copied from the logistics frontend |
 | `mcp/` | The MCP server (a workspace package), built to `mcp/dist/finndraw-mcp.mjs` |
@@ -92,16 +92,24 @@ Run one heavy command (install, build, test run) at a time.
 - **Touch.** Pixel tolerances on the plan go through `ed.px(n)` (or `ed.pxScale`), which grows them
   for a finger (`TOUCH_SCALE`); don't divide by the zoom directly. A tool that finishes on Enter
   gets the Finish bar on touch for free through `onEnter`.
-- **Dimensions are drawing only.** The checks, the 3D view, the FinnWMS export and the bill of
-  materials leave `dimension` elements out, and they offer no snap points. Their fields (points with
+- **Dimensions are drawing only.** The checks, the 3D solids (`sceneSolids`), the FinnWMS export and the
+  bill of materials leave `dimension` elements out, and they offer no snap points. The 3D view draws
+  them as lines and screen-sized figures of its own (`addDimensions` in `scene3d.ts`, from
+  `dimensionDrawing`), not as solids, and can't pick them. Their fields (points with
   no width, no position) give FinnWMS's site view nothing to draw, so it skips them; keep it that
   way. Automatic dimensions carry `forId` and `measures`, move with that element (`movingTogether` in
   `geometry.ts`), go when it's deleted, and follow it when it's resized: `followDimensions` in `ops.ts`
   runs on every `commit` and `live` in the editor and every change in the MCP server, so a new way of
   changing an element needs nothing more. A new kind of automatic dimension needs its `measures` key
-  in `dimensions.ts`. Dragging a point of one drops its `forId`. Figures are drawn in the view's own
+  in `dimensions.ts`, a case in `autoDimensions` and an entry in `AUTO_DIMENSION_TYPES` (which the
+  properties' Add button and the MCP server read). Dragging a point of one drops its `forId`. Figures are drawn in the view's own
   units (`DimensionMarks`), never scaled with the plan.
-- **Printing.** A sheet is drawn by `SheetSvg` in paper millimetres with `data-theme="light"` (and
+- **Printing.** A sheet's views beside the plan (`panels`) are laid out by `drawingAreas` in
+  `sheet.ts`; an elevation comes from `runElevation` and is drawn by `SheetPanelView`, and a 3D view is
+  a picture made by `snapshot3d`, reading its colours from an element in the light theme so it matches
+  the sheet whatever the app's theme. The layout's `titleBlock` widens the title block by `COMPANY_W`;
+  "Keep for other sites" puts it in localStorage (a preference, not the layout). A sheet is drawn by
+  `SheetSvg` in paper millimetres with `data-theme="light"` (and
   `data-print="mono"` for black and white, whose greys are tokens in `styles.css`), so it prints the
   same whatever the theme. The plan inside it is drawn by the plan's own `ElementShape` and `Labels`,
   at a quarter of a millimetre a unit. Printing puts the sheet at its true size in a `.fd-print-host`
@@ -111,12 +119,14 @@ Run one heavy command (install, build, test run) at a time.
 - **The bill of materials counts from the model.** Counts follow how `scene.ts` draws each racking
   type (frames, beams, lane uprights and rails), so what's counted is what's shown in 3D; change one
   and change the other, with a hand-checked test in `bom.test.ts`. Planning figures (row spacers per
-  frame line, when pallets need supports) say so in their notes. No prices.
+  frame line, when pallets need supports, anchors a base plate) say so in their notes. No prices; the
+  CSV's part number column is left for the supplier.
 - **The MCP server writes only valid layouts.** `change` in `mcp/src/server.ts` refuses a change that
   breaks the schema or adds an error `validateLayout` didn't find before (a dangling id, a door on a
   missing edge), and leaves the file as it was.
-- **Undo and drags.** `begin` remembers the redo steps and whether the file was saved, and `abandon`
-  puts them back, so a cancelled drag changes nothing. Undo or redo during a drag, a 3D move or a
+- **Undo and drags.** `begin` remembers the redo steps, whether the file was saved and the edit count,
+  and `abandon` puts them back, so a cancelled drag changes nothing. `save` compares the edit count
+  before and after writing, so an edit made while the file was written stays unsaved. Undo or redo during a drag, a 3D move or a
   drawing cancels it (`cancelGesture`) and goes no further.
 - **Speed.** The Sawley sample (about 40,000 bins) is the yardstick: `npm run bench`, and the table in
   the README's "Speed on a big site", measured again when something big changes. Work done once per
@@ -129,14 +139,25 @@ Run one heavy command (install, build, test run) at a time.
   against the floor and canvas for lines, 4.5:1 against the canvas halo for label colours.
 - **Comparing on the plan.** `ed.comparing` holds an earlier layout; `comparisonMarks` in
   `compare.ts` says what to draw and `CompareLayer` in `PlanView.tsx` draws it with the `--fd-diff-*`
-  tokens. It's never printed or saved.
+  tokens, and `comparisonScene` gives the 3D view its colours and ghosts. It's never printed or saved.
+  Comparing two files when neither is open (`compareFiles`) parks the open site in `ed.parked`, shows
+  the later file read-only, and `endFileComparison` puts everything back; `load`, `mayLeave` and
+  `safeToClose` all go through the parked site, so a new way to open or leave a site must too.
 - **The viewer** (`#view`, `ed.readOnly`) changes nothing and keeps nothing: `commit`, `begin`,
   `setTool` and `autosave` refuse, the select tool only selects, and the properties sit in a
   disabled fieldset. A new way to change the layout must respect `readOnly`. A link carries the
   layout after `#view=` (`share.ts`, version `v1.`); changing that encoding needs a new prefix,
   read beside the old one, as links already sent keep working.
 - **Editing in 3D** goes through the same model operations and `MoveDrag` as the plan; the 3D view
-  only turns pointer positions into plan points. Drawing and reshaping stay in the plan.
+  only turns pointer positions into plan points. Drawing and reshaping stay in the plan. A cancelled
+  pointer puts a move back (`cancelMove3d`).
+- **The 3D view builds and highlights separately.** `build` makes the meshes when the layout, loads,
+  theme, heat map, dimensions or a comparison change; selection and hover only call `highlight`, which
+  recolours the parts it records per element. Don't add selection or hover to `build`'s triggers in
+  `View3D.tsx`. Anything that reads the camera syncs it first (`syncCamera`), as the orbit camera can
+  have moved since the last frame. Everything the view makes is disposed in `clear` or `dispose`
+  (which also drops the WebGL context); caches (pictures, CAD lines, figures, the grid) let go of what
+  a build no longer uses. A test for the view goes in `scene3d.test.ts`.
 - **Nothing leaves the browser.** Pictures, DXF drawings and logger readings are read in the
   browser and kept in the person's layout file; the hosted app is static. Don't add anything that uploads them.
 - **Big data in the layout.** Pictures (an `underlay`'s `dataUrl`), CAD drawings (a

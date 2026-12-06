@@ -71,7 +71,8 @@ and stops if a sample has a problem.
 - **Plan and 3D.** Draw in the plan; look at the result in 3D beside it, or switch to one view at
   the top. In the plan, scroll or two-finger drag to pan, pinch or use the mouse wheel to zoom, and
   drag with the right or middle button to pan. In 3D, drag to orbit, Shift or right drag to pan,
-  click to select, and drag a selected element to move it. A move in 3D snaps as it does in the plan
+  click to select (a see-through wall lets the click through to what's seen behind it), and drag a selected
+element to move it. A move in 3D snaps as it does in the plan
   (the grabbed corner goes to corners, edges, axes and aisle guides; Alt stops it; Esc cancels), and
   the plan beside it shows the guides. Reshaping outlines and placing new things stay in the plan.
   Switching between Plan, Split and 3D keeps the plan on the same part of the site, fitted to its
@@ -141,8 +142,12 @@ drag its points or the middle of its line, change its kind, offset or text, or s
 Figures are whole millimetres with no unit (or feet and inches), as drawings write them; where a chain
 is too crowded at the plan's zoom, the figures that don't fit are left off until you zoom in.
 
-A racking run, an aisle or a building can be dimensioned for you: select it and press Add under its
-properties. A run gets its bays along the front, its length and its depth across the end (each row and
+A racking run, an aisle, a building, a zone or area, a mezzanine, a column grid, a wall, a piece of
+equipment, or a row of parking, trailer bays or marshalling lanes can be dimensioned for you: select it and
+press Add under its properties. A zone or area gets its overall width and depth, and each edge when it
+isn't a rectangle; a mezzanine and a piece of equipment their width and depth (a tank its diameter); a
+column grid its spacings along the first row and up the first column; a wall its length; and the yard's
+rows their bays or lanes along the front and their depth. A run gets its bays along the front, its length and its depth across the end (each row and
 the flue for back-to-back); an aisle its clear width between the racking faces either side (not its own
 edges) and its length; a building its overall width and depth, every edge of an outline that isn't a
 rectangle, and its dock doors' centres running along each face with two or more doors, outside the
@@ -152,7 +157,11 @@ reshaping or turning it (more bays, a building's corner dragged, a door moved al
 points with it, keeping the offset and text you gave them. One that no longer applies goes (a run's bay
 chain once it has more than 30 bays, a face's door centres once it has one door). Dragging one of an
 automatic dimension's points makes it yours: it stays where you put it from then on. Dimensions are
-kept in the layout and are drawing only: the checks, the 3D view and FinnWMS leave them out.
+kept in the layout and are drawing only: the checks and FinnWMS leave them out.
+
+The 3D view draws dimensions too, as lines on the floor (or on the deck of the mezzanine the racking they
+measure stands on), with figures that stay one size on screen and that are left off where they'd overlap,
+as on the plan. The Dimensions button over the 3D view turns them off and on.
 
 ### Printing a sheet
 
@@ -172,6 +181,18 @@ settings beside it:
   revision and its date, drawn by, the scale, the sheet size, a north arrow (from the site's north) and
   a scale bar. To its left go the revisions (latest first) and a legend of what's drawn, or in a strip
   above on a narrow sheet.
+
+- **Views beside the plan**: up to three more views, to the right of the plan on a landscape sheet and
+  below it on a portrait one. A racking run's **elevation**, seen from its front or back at a standard
+  scale, shows its uprights, beams (decks on shelving, rails end on for drive-in and shuttle lanes, arms
+  for cantilever), pallets and loads, with its bays and length along the bottom, its level heights up
+  the left and its height up the right: what a racking supplier wants beside the plan. A **3D view** is
+  a picture of the site from a direction you choose (degrees round from east and down), marked not to
+  scale.
+- **Your company's title block**: a company name, logo, up to four address lines, up to four fields of
+  your own (Checked by, Approved by, Project) and the note at the foot. It's kept in the layout and
+  widens the title block on every sheet; "Keep for other sites" keeps it in this browser, and "Use the
+  kept one" puts it on another site.
 
 The browser makes the PDF: in its print dialog choose Save as PDF, the same paper size and a scale of
 100% (no fitting to the page), so the scale on the sheet measures true. FinnDraw sets the page size for
@@ -231,11 +252,17 @@ changed, with changes to the site and new revisions. Elements are matched on the
 change, so it works between saved versions of one design; a click on an element shows it on the plan.
 "Copy the list" copies it as text.
 
-"Show on the plan" colours the changes on the plan itself, against the open layout: added in green,
+"Show on the plan" colours the changes on the plan itself and in the 3D view, against the open layout: added in green,
 removed in red and dashed where it was, moved or turned in blue and resized or reshaped in amber (each
 with its old place dashed behind it), and otherwise changed in purple. A legend in the corner gives the
 counts, and Hide (or opening another site) takes it off. The colours are drawing tokens like the rest, in
-both themes.
+both themes. In 3D, changed elements take their change's colour and see-through ghosts show where removed,
+moved and resized things were.
+
+With two files chosen (an earlier and a later one, neither of them the open site), "Show on the plan" sets
+the open site aside and shows the later file read-only, coloured against the earlier one, with a header
+saying which two are compared. Back (or Hide, or opening anything else) puts your site back exactly as it
+was, with its undo steps, selection and unsaved changes; closing the page meanwhile still asks about it.
 
 ## Sharing a view
 
@@ -668,7 +695,10 @@ The rules that matter:
   optionally `axis` (`x` or `y`, for linear), `text` (shown instead of the figure), `forId` (the
   element it was made for) and `measures` (what of that element an automatic dimension measures, so it
   can follow it: `bays`, `length` or `depth` for a racking run, `width` or `length` for an aisle,
-  `width`, `depth`, `edge:N` or `doors:N` for a building, N counting from 0). Aligned and linear
+  `width`, `depth`, `edge:N` or `doors:N` for a building, `width`, `depth` or `edge:N` for a zone or
+  area, `width` and `depth` for a mezzanine or equipment, `spacing-x` and `spacing-y` (or `span-x` and
+  `span-y`) for a column grid, `length` for a wall, `bays` or `length` and `depth` for parking and
+  trailer bays, `lanes` or `width` and `length` for marshalling lanes, N counting from 0). Aligned and linear
   dimensions with more than two points are a chain. Its fields give FinnWMS's site view no shape to
   draw, so it leaves them out. Drawing only.
 - **Racking accessories.** A run's optional `accessories` (`decking` none, mesh, timber or steel,
@@ -679,7 +709,14 @@ The rules that matter:
   first, each `{ number, date, by, description }` with the date as YYYY-MM-DD. `sheets` (top level,
   optional) are the printable sheets: `{ id, title, paper, orientation, scale, colour, drawingNumber,
   drawnBy, hiddenTypes, center, legend }`, `paper` being `A4` to `A0` or `ANSI_A` to `ANSI_E` and
-  `scale` the denominator (0 fits it). Readers can ignore both.
+  `scale` the denominator (0 fits it). A sheet's optional `panels` are up to three views beside the
+  plan: `{ kind: "elevation", runId, face, title }` for a racking run's elevation from its `front` or
+  `back`, or `{ kind: "3d", yawDeg, pitchDeg, title }` for a picture of the 3D view. Readers can ignore
+  all of these.
+- **Title block.** `titleBlock` (top level, optional) is the company's own title block on every sheet:
+  `{ company, logo: { dataUrl, widthPx, heightPx }, lines, fields: [{ label, value }], note }`, with up
+  to four `lines` (address, phone) and four `fields` (Checked by, Approved by, Project, Client). The
+  logo is a PNG, JPEG or WebP data URL read in the browser. Readers can ignore it.
 - `meta.generatedFrom` holds the brief a generated site was laid out from. Optional; readers can
   ignore it.
 - Fields starting `x-` are extensions: kept, not read. A breaking change to the format means a new
@@ -801,6 +838,9 @@ about 13 ms, the bill of materials about 5 ms, and automatic dimensions followin
 5 ms with every run, aisle and building dimensioned (321 dimensions). While something is dragged, the
 checks and the export keep their last results and run again when it's dropped.
 
+With the 3D view open beside the plan, hovering and selecting used to build the whole 3D scene again
+(about 107,000 solids on this sample) each time; since December 2026 they only recolour what's there.
+
 What made the difference: the export found each bin's zone by testing every zone's polygon, read the
 bin address pattern for each bin and sorted the walk order on strings, and the editor worked the export
 out twice for each edit (once for the checks). Zones are now found by bounding box, smallest first, the
@@ -865,10 +905,11 @@ The tools:
 | `import_dxf` | Read a DXF drawing into the layout as lines to trace over, and walls and columns from the layers named; `dryRun` reports its units, scale check and layers first |
 | `list_components` | The component library, with defaults for each part |
 | `export_wms` | What FinnWMS would import: zones, aisles, bins, docks and yard slots |
-| `add_dimension`, `auto_dimensions` | A dimension (aligned, linear or running) with the figures it measures; the usual dimensions for racking runs, aisles and buildings |
+| `add_dimension`, `auto_dimensions` | A dimension (aligned, linear or running) with the figures it measures; the usual dimensions for racking runs, aisles, buildings, zones, areas, mezzanines, column grids, walls, equipment, parking, trailer bays and marshalling lanes |
 | `bill_of_materials` | The racking and equipment take-off, counted from the layout, optionally as CSV |
 | `compare_layouts` | What changed between two layout files: added, removed, moved, resized and otherwise changed |
 | `add_revision` | A revision on the layout's revision list, which a printed sheet's title block shows |
+| `add_sheet`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, or the 3D view); the company's own title block |
 
 Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
 file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any
@@ -963,15 +1004,15 @@ Not built yet, in no particular order:
 - The site generator: a mezzanine beside the racking rather than across the zone's whole width, loop
   sorters (cross-belt and tilt-tray), two-storey offices, and columns over a dock floor along the
   aisles' sides.
-- Dimensions in the 3D view, and automatic dimensions for more element types (mezzanines, zones,
-  columns on a grid).
-- A sheet with more than one view (a plan and a detail, or a section), title blocks in a company's
-  own layout, and the browser's print dialog set up for you (FinnDraw can set the page size, but the
-  person still chooses Save as PDF and 100%).
-- Prices in the bill of materials, makers' part numbers, and the parts it leaves out (base plates,
-  anchors, bracing, beam locks, signs).
-- Comparing two files on the plan when neither is the open layout (it colours the open layout against
-  an earlier file), and in the 3D view.
+- Automatic dimensions for doors in internal walls, conveyors and roads, and picking dimensions in the
+  3D view (they're drawn there, but selected on the plan).
+- More kinds of view on a sheet: a section through the building, a detail at a larger scale, and an
+  elevation of a wall or a dock face; and the browser's print dialog set up for you (FinnDraw can set the
+  page size, but the person still chooses Save as PDF and 100%).
+- Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its
+  boxes stay where they are).
+- Prices in the bill of materials and makers' part numbers (the CSV has a column for the supplier's), and
+  bracing, shims and signs other than load notices.
 - On touch, the finger hides the point being placed; a loupe or an offset cursor would help for
   precise points. The tool options are only in the drawer on a phone.
 - A shared view with its pictures and readings (they make links too long; send the file), and the
