@@ -224,6 +224,26 @@ export function sectionOffsetThrough(layout: Layout, lookingDeg: number, through
   return Math.round(dot(sub(through, c), [Math.cos(r), Math.sin(r)]));
 }
 
+/** How close, in degrees, a dragged cut has to come to a multiple of 45 to be put square on it. */
+export const SECTION_DRAG_SNAP_DEG = 3;
+
+/**
+ * The section for a cut dragged across the plan from `from` to `to`: looking to the left of the way it was dragged,
+ * as a section's line always does, through the drag's first point, and running past the buildings at both ends as
+ * sectionAt makes it. The angle is taken to a whole degree, and put square on a multiple of 45 within
+ * SECTION_DRAG_SNAP_DEG, so a drag that's nearly along the plan gives a square section. Null for a drag under 1 mm.
+ */
+export function sectionDragged(layout: Layout, from: Point, to: Point): { from: Point; to: Point } | null {
+  if (dist(from, to) < 1) return null;
+  const look = perp(norm(sub(to, from)));
+  let deg = Math.round((Math.atan2(look[1], look[0]) * 180) / Math.PI);
+  const square = Math.round(deg / 45) * 45;
+  if (Math.abs(deg - square) <= SECTION_DRAG_SNAP_DEG) deg = square;
+  if (deg <= -180) deg += 360;
+  if (deg > 180) deg -= 360;
+  return sectionAt(layout, deg, sectionOffsetThrough(layout, deg, from));
+}
+
 /** Which way a section looks, when its line runs square to the plan, and where it stands. */
 export function sectionFacing(from: Point, to: Point): { looking: 'north' | 'south' | 'east' | 'west'; at: number } | null {
   const d = sub(to, from);

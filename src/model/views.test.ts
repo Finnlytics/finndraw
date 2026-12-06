@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Dimension, type Door, type Layout, type Point, addElement, createLayout, detailWindow, dimensionValues, faceElevation, faceTargets, faceTitle, panelMarks,
-  panelTitle, sectionAcross, sectionAngle, sectionAt, sectionFacing, sectionOffsetThrough, sectionView, validateLayout, validateSchema,
+  panelTitle, sectionAcross, sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView, validateLayout, validateSchema,
 } from './index';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -23,6 +23,30 @@ function site(): Layout {
   addElement(l, { type: 'door', id: 'd2', buildingId: 'bld', edge: 0, offsetMm: 10000, doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1200, doorNumber: 'D02' });
   return l;
 }
+
+describe('a section dragged across the plan', () => {
+  it('looks to the left of the drag, through where it started, past the buildings at both ends', () => {
+    const l = site();
+    // Dragged west to east along y 9000, a little off level: put square, looking north, as the print dialog's north cut.
+    const cut = sectionDragged(l, [5000, 9000], [30000, 9500])!;
+    expect(sectionFacing(cut.from, cut.to)).toEqual({ looking: 'north', at: 9000 });
+    expect(cut).toEqual(sectionAcross(l, 'north', 9000));
+    // Dragged back the other way it looks south.
+    expect(sectionFacing(...Object.values(sectionDragged(l, [30000, 9000], [5000, 9000])!) as [Point, Point])).toEqual({ looking: 'south', at: 9000 });
+  });
+
+  it('keeps an angle that isn\'t near a square one, to a whole degree, through the drag\'s first point', () => {
+    const l = site();
+    const cut = sectionDragged(l, [10000, 5000], [20000, 11000])!;
+    const a = sectionAngle(l, cut.from, cut.to);
+    // atan2(6000, 10000) is 30.96 degrees along, so it looks 120.96 round, taken to 121.
+    expect(a.lookingDeg).toBeCloseTo(121, 1);
+    expect(a.offsetMm).toBe(sectionOffsetThrough(l, 121, [10000, 5000]));
+    // Nearly diagonal goes onto 45.
+    expect(sectionAngle(l, ...Object.values(sectionDragged(l, [0, 0], [10000, -9500])!) as [Point, Point]).lookingDeg).toBeCloseTo(45, 1);
+    expect(sectionDragged(l, [100, 100], [100.5, 100])).toBeNull();
+  });
+});
 
 describe('sections', () => {
   it('cuts through the walls and the racking, with the walls\' faces along the bottom and the heights up the side', () => {

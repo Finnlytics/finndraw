@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Crosshair, ImagePlus, Plus, Printer, Save, Trash, X } from 'lucide-react';
+import { Crosshair, ImagePlus, Plus, Printer, Save, Spline, Trash, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -11,7 +11,7 @@ import { bounds } from '@/model/vec2';
 import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
 import {
   DETAIL_SCALES, DETAIL_WIDTH_MM, type DrawnView, SECTION_DEPTH_MM, detailWindow, faceElevation, faceTargets, panelMarks, panelTitle, sectionAcross,
-  sectionAngle, sectionAt, sectionFacing, sectionOffsetThrough, sectionView,
+  sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView,
 } from '@/model/views';
 import type { Point } from '@/model/types';
 import {
@@ -75,10 +75,12 @@ const longDate = (iso?: string) => {
  * A sheet of the plan as SVG in paper millimetres: the plan at its scale, then the legend, revisions and title block
  * along the bottom. Always drawn on white (light theme tokens), in colour or in greys.
  */
-export function SheetSvg({ layout, sheet, units, today, className, print, pictures }: {
+export function SheetSvg({ layout, sheet, units, today, className, print, pictures, onCut }: {
   layout: Layout; sheet: Sheet; units: Units; today: string; className?: string; print?: boolean;
   /** Pictures of the 3D view for the sheet's 3D panels, by their index. */
   pictures?: (string | null)[];
+  /** Given, a drag across the plan draws a section's cut, from where it starts to where it ends, in plan millimetres. */
+  onCut?: (from: Point, to: Point) => void;
 }) {
   const v = sheetView(layout, sheet);
   const L = v.layout;
@@ -130,6 +132,7 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
       <svg x={d.x} y={d.y} width={d.w} height={d.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
         <PlanContent layout={layout} sorted={sorted} labelled={labelled} cam={cam} units={units} boundary={!(sheet.hiddenTypes ?? []).length} />
         <SheetMarks sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} />
+        {onCut && <CutDrag cam={cam} onCut={onCut} />}
       </svg>
       <rect x={L.frame.x} y={L.frame.y} width={L.frame.w} height={L.frame.h} className="fill-none stroke-foreground" strokeWidth={0.5} />
       {line(L.frame.x, L.drawing.y + L.drawing.h, L.frame.x + L.frame.w, L.drawing.y + L.drawing.h, 0.5)}
@@ -319,6 +322,60 @@ function SheetMarks({ sheet, cam, scale, views }: { sheet: Sheet; cam: { cx: num
         }
         return null;
       })}
+    </g>
+  );
+}
+
+/**
+ * Dragging a section's cut across the sheet's plan: a dashed line from where the drag starts, with an arrow to the
+ * side the section will look (its left), and the cut handed on in plan millimetres when the drag ends. Only the
+ * preview changes during the drag; the section is worked out once, at the end. Escape (in the dialog) stops it.
+ */
+function CutDrag({ cam, onCut }: { cam: { cx: number; cy: number; z: number; w: number; h: number }; onCut: (from: Point, to: Point) => void }) {
+  const [drag, setDrag] = useState<{ a: Point; b: Point } | null>(null);
+  const mm = 1 / UNIT;
+  /** A pointer's place in the plan's drawing units, through the drawing's own transform. */
+  const local = (e: React.PointerEvent<SVGRectElement>): Point | null => {
+    const m = e.currentTarget.getScreenCTM();
+    if (!m) return null;
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [q.x, q.y];
+  };
+  const toPlan = (p: Point): Point => [Math.round(cam.cx + (p[0] - cam.w / 2) / cam.z), Math.round(cam.cy - (p[1] - cam.h / 2) / cam.z)];
+  const len = drag ? Math.hypot(drag.b[0] - drag.a[0], drag.b[1] - drag.a[1]) : 0;
+  const look: Point | null = drag && len > 0 ? [(drag.b[1] - drag.a[1]) / len, -(drag.b[0] - drag.a[0]) / len] : null;
+  const mid: Point | null = drag ? [(drag.a[0] + drag.b[0]) / 2, (drag.a[1] + drag.b[1]) / 2] : null;
+  return (
+    <g>
+      <rect
+        x={0} y={0} width={cam.w} height={cam.h}
+        className="cursor-crosshair fill-transparent touch-none"
+        aria-label="Drag across the plan to place the section's cut"
+        onPointerDown={(e) => {
+          const p = local(e);
+          if (!p || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDrag({ a: p, b: p });
+        }}
+        onPointerMove={(e) => {
+          const p = local(e);
+          if (drag && p) setDrag({ ...drag, b: p });
+        }}
+        onPointerUp={(e) => {
+          const p = local(e);
+          // Under 2 mm on the paper is a click, not a cut.
+          if (drag && p && Math.hypot(p[0] - drag.a[0], p[1] - drag.a[1]) >= 2 * mm) onCut(toPlan(drag.a), toPlan(p));
+          setDrag(null);
+        }}
+        onPointerCancel={() => setDrag(null)}
+      />
+      {drag && look && mid && (
+        <g className="pointer-events-none">
+          <line x1={drag.a[0]} y1={drag.a[1]} x2={drag.b[0]} y2={drag.b[1]} className="stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${3 * mm} ${1.5 * mm}`} />
+          <line x1={mid[0]} y1={mid[1]} x2={mid[0] + look[0] * 6 * mm} y2={mid[1] + look[1] * 6 * mm} className="stroke-select" strokeWidth={0.4 * mm} />
+          <circle cx={mid[0] + look[0] * 6 * mm} cy={mid[1] + look[1] * 6 * mm} r={0.9 * mm} className="fill-select" />
+        </g>
+      )}
     </g>
   );
 }
@@ -539,6 +596,8 @@ export function PrintDialog() {
   const [sheetId, setSheetId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Sheet | null>(null);
   const [printing, setPrinting] = useState(false);
+  /** The section panel whose cut a drag across the preview's plan places, if any. */
+  const [cutting, setCutting] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -624,10 +683,22 @@ export function PrintDialog() {
       aria-modal="true"
       aria-label="Print a sheet"
       className="fixed inset-0 z-50 flex flex-col bg-background outline-none md:flex-row"
-      onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        if (cutting !== null) setCutting(null);
+        else close();
+      }}
     >
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted/40 p-4 md:p-8">
-        <SheetSvg layout={ed.layout} sheet={sheet} units={ed.units} today={today()} pictures={pictures} className="max-h-full w-auto max-w-full shadow-lg ring-1 ring-border" />
+        <SheetSvg
+          layout={ed.layout} sheet={sheet} units={ed.units} today={today()} pictures={pictures}
+          className="max-h-full w-auto max-w-full shadow-lg ring-1 ring-border"
+          onCut={cutting !== null && sheet.panels?.[cutting]?.kind === 'section' ? (from, to) => {
+            const cut = sectionDragged(ed.layout, from, to);
+            if (cut) put({ panels: (sheet.panels ?? []).map((p, j) => (j === cutting ? { ...p, ...cut } : p)) });
+            setCutting(null);
+          } : undefined}
+        />
       </div>
       <aside className="flex max-h-[55vh] w-full shrink-0 flex-col overflow-y-auto border-t border-border bg-card md:max-h-none md:w-80 md:border-l md:border-t-0">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-4 py-2">
@@ -696,7 +767,7 @@ export function PrintDialog() {
           })}
           <p className="text-xs text-muted-foreground">Pictures and CAD drawings to trace over are never printed.</p>
         </div>
-        <PanelsSection sheet={sheet} put={put} />
+        <PanelsSection sheet={sheet} put={put} cutting={cutting} setCutting={setCutting} />
         <TitleBlockSection />
         <RevisionsSection />
       </aside>
@@ -770,7 +841,9 @@ const LOOKING: { value: 'north' | 'south' | 'east' | 'west'; label: string }[] =
 const VIEW_KINDS: Record<SheetPanel['kind'], string> = { elevation: 'Elevation', '3d': '3D view', section: 'Section', detail: 'Detail', face: 'Face or wall elevation' };
 
 /** The views beside the plan: a run's elevation, a section, a detail, a building face or wall, or the 3D view, up to three. */
-function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Sheet>) => void }) {
+function PanelsSection({ sheet, put, cutting, setCutting }: {
+  sheet: Sheet; put: (patch: Partial<Sheet>) => void; cutting: number | null; setCutting: (i: number | null) => void;
+}) {
   const ed = useEditor();
   const panels = sheet.panels ?? [];
   const runs = ofType(ed.layout, 'racking_run');
@@ -783,6 +856,7 @@ function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Shee
     put({ panels: next });
   };
   const remove = (i: number) => {
+    setCutting(null);
     const next = panels.filter((_, j) => j !== i);
     put({ panels: next.length ? next : undefined });
   };
@@ -850,6 +924,11 @@ function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Shee
                 {angle && (
                   <Button size="sm" variant="outline" onClick={() => set(i, sectionAt(ed.layout, angle.lookingDeg, sectionOffsetThrough(ed.layout, angle.lookingDeg, focus())))} title="Move the cut to the middle of what's selected, or of the plan view, at the same angle"><Crosshair />Through the selection</Button>
                 )}
+                <Button
+                  size="sm" variant={cutting === i ? 'default' : 'outline'} aria-pressed={cutting === i}
+                  onClick={() => setCutting(cutting === i ? null : i)}
+                  title="Drag across the plan on the sheet to place the cut: it looks to the left of the way you drag, and goes square when it's within 3 degrees of square or diagonal"
+                ><Spline />{cutting === i ? 'Drag on the sheet, or Escape' : 'Drag the cut on the plan'}</Button>
                 <LengthField label="Shows beyond the cut" value={p.depthMm ?? SECTION_DEPTH_MM} onChange={(v) => set(i, { depthMm: v === SECTION_DEPTH_MM ? undefined : v })} hint="What's further off isn't drawn, but the walls always are" />
               </>
             )}

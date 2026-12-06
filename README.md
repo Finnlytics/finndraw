@@ -195,7 +195,10 @@ settings beside it:
   - A **section** cuts through the building along a line, across the plan or up it, looking either way,
     or at an angle: the direction it looks in degrees round from east (90 looks north; the cut turns about
     its middle) and how far it stands from the buildings' middle ("Through the selection" moves the cut to
-    what's selected, at the same angle). What it cuts through is drawn heavier,
+    what's selected, at the same angle). Or drag the cut on the plan: "Drag the cut on the plan" beside a
+    section, then drag across the sheet's plan from one side of what you want cut to the other. The section
+    looks to the left of the way you dragged, through where the drag started, to a whole degree, and put
+    square when it's within 3 degrees of a multiple of 45. Escape stops it. What it cuts through is drawn heavier,
     and what it sees beyond, up to a depth you set (6 m unless you change it; the walls always), fainter
     behind it. The cut walls' faces are dimensioned along the bottom and the heights of the walls,
     racking and any deck up the left. The cut is marked on the plan with its letter (A-A, B-B) and arrows
@@ -1087,9 +1090,7 @@ Not built yet, in no particular order:
   aisles' sides.
 - Picking dimensions in the 3D view (they're drawn there, but selected on the plan), and automatic
   dimensions for a sorter's chute spacing.
-- Placing a section by dragging its line on the plan (the print dialog takes an
-  angle and a distance), details drawn
-  in a circle, more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
+- Details drawn in a circle, more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
   can set the page size, but the person still chooses Save as PDF and 100%).
 - Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its
   boxes stay where they are).
