@@ -1199,6 +1199,9 @@ function AccessoriesSection({ el, set }: { el: Extract<Element, { type: 'racking
           <NumberField label="Shims a base plate" value={a.shimsPerBasePlate} min={0} max={8} integer onChange={(v) => put({ shimsPerBasePlate: v })} hint={`A planning allowance: ${d.shimsPerBasePlate} when left empty. How many are used depends on the floor`} />
         </>
       )}
+      {['selective_pallet', 'very_narrow_aisle', 'mobile', 'push_back', 'pallet_flow'].includes(el.rackingType) && (
+        <CheckField label="Frames bought in parts" value={a.framesInParts} fallback={d.framesInParts} onChange={(v) => put({ framesInParts: v })} hint="Lists two uprights a frame and its horizontal and diagonal braces instead of the frame" />
+      )}
       {el.rackingType !== 'shelving' && el.rackingType !== 'carton_flow' && el.rackingType !== 'cantilever' && (
         <CheckField label="Down-aisle bracing" value={a.downAisleBracing} fallback={d.downAisleBracing} onChange={(v) => put({ downAisleBracing: v })} hint="Spine bracing at the back and plan bracing on top, a braced bay in every five" />
       )}

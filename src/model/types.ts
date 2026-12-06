@@ -550,6 +550,8 @@ export interface RackAccessories {
   shimsPerBasePlate?: number;
   /** Spine bracing at the back and plan bracing across the top, in a braced bay every few bays. Default on for drive-in, drive-through and shuttle racking. */
   downAisleBracing?: boolean;
+  /** Frames bought in parts (two uprights and their bracing members) rather than assembled, for racking with beams. Default off. */
+  framesInParts?: boolean;
 }
 
 export const PICK_LIGHT_TYPES = ['pick_to_light', 'put_to_light'] as const;

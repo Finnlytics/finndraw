@@ -232,6 +232,7 @@ model rather than typed in, with a CSV to send. No prices. What it counts
 | Item | Counted as |
 |---|---|
 | Upright frames, by height and depth | One at each end of each bay, on each row: bays + 1 a row |
+| Frames bought in parts | When a run with beams is set to frames bought in parts: two uprights a frame, a horizontal brace at the foot and the head, and a diagonal brace to each bracing panel, the panels about as high as the frame is deep (a planning figure) |
 | Beam pairs, by clear length and the load on a level | One a bay, on every level above the floor (above the base, for mobile racking), on each row; the load is the level's positions, pallets deep and load weight |
 | Decking panels | One a position on each beam level, when the run has decking |
 | Pallet supports | Two a position on each beam level, when the pallet doesn't reach from beam to beam (its depth into the rack is less than the frame's), or when set |
@@ -256,8 +257,9 @@ model rather than typed in, with a CSV to send. No prices. What it counts
 | Pick-to-light and put-to-light | One module a lit position |
 
 A run's "For the bill of materials" properties change its decking, turn its pallet supports, row
-spacers, end barriers, upright guards, load notices and down-aisle bracing on or off, and set the anchors
-and shims on each base plate; each shows its default. Frame bracing (part of each upright frame), grout,
+spacers, end barriers, upright guards, load notices and down-aisle bracing on or off, say whether its frames
+are bought in parts, and set the anchors and shims on each base plate; each shows its default. The bracing of
+frames bought assembled (part of each frame), grout,
 signs other than load notices, sprinklers, lighting and shuttle carriers aren't counted, and the list says
 so. The CSV has a "Sources" column and an empty "Part number" column for the supplier to fill in.
 
@@ -275,7 +277,12 @@ confirmed:
   and bracing down the aisle raises the frames' capacity ([Stow, Palrack](https://stow-group.com/wp-content/uploads/2024/07/palrack_en.pdf));
   drive-in racks are braced across the top and in their rear plane ([Brown, Vautier and Shepherd, EQC,
   1990](https://www.eqc.govt.nz/assets/Publications-Resources/211-Seismic-Design-Concepts-and-Standard-Details-for-Drive-In-Pallet-Rack-Structures-compressed.pdf)).
-  A braced bay in every five is ours: the racking maker sets the bracing from its design to EN 15512. Sizes are planning figures: the racking maker sizes the real parts and
+  A braced bay in every five is ours: the racking maker sets the bracing from its design to EN 15512.
+- **Frame bracing.** Bolted frames have bolted connections between their horizontal and diagonal bracing
+  members ([Interlake Mecalux, bolted teardrop pallet racking](https://www.webstaurantstore.com/documents/pdf/brochure/interlake_mecalux_-_bolted_teardrop_pallet_racking_-_2025.pdf)).
+  How they're counted is ours: a horizontal at the foot and the head of each frame and a diagonal to each
+  panel, the panels about as high as the frame is deep so the diagonals run at about 45 degrees. The maker
+  sets the real pattern (Z, D or K) and its spacing from the loads. Sizes are planning figures: the racking maker sizes the real parts and
 checks the loads against EN 15512 or ANSI MH16.1.
 
 ### Comparing with a saved file
@@ -739,7 +746,7 @@ The rules that matter:
   draw, so it leaves them out. Drawing only.
 - **Racking accessories.** A run's optional `accessories` (`decking` none, mesh, timber or steel,
   `palletSupports`, `rowSpacers`, `endProtection`, `uprightGuards`, `loadNotices`, `downAisleBracing`,
-  and `anchorsPerBasePlate` and `shimsPerBasePlate`, whole numbers from 0 to 8) only change the bill of
+  `framesInParts`, and `anchorsPerBasePlate` and `shimsPerBasePlate`, whole numbers from 0 to 8) only change the bill of
   materials; each left out takes its default for the racking type.
 - **Revisions and sheets.** `revisions` (top level, optional) lists the drawing's revisions oldest
   first, each `{ number, date, by, description }` with the date as YYYY-MM-DD. `sheets` (top level,
@@ -1073,8 +1080,8 @@ Not built yet, in no particular order:
 - Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its
   boxes stay where they are).
 - Prices in the bill of materials and makers' part numbers (the CSV has a column for the supplier's), signs
-  other than load notices, frame bracing members for frames bought in parts, and makers' figures for how
-  often a run is braced down the aisle (one bay in five is a planning figure).
+  other than load notices, and makers' figures for how often a run is braced down the aisle and how a frame
+  bought in parts is braced (one bay in five and a panel as high as the frame is deep are planning figures).
 - On touch, the finger hides the point being placed; a loupe or an offset cursor would help for
   precise points. The tool options are only in the drawer on a phone.
 - A shared view with its pictures and readings (they make links too long; send the file), and the

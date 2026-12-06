@@ -61,7 +61,26 @@ export const BOM_FIGURES = {
       { title: 'SEMA in Warehouse & Logistics News, 11 June 2024: the codes set no limit on shims under a base plate; makers usually allow 3, 4 or 5 in a stack, and the anchor\'s fixture thickness limits it', url: 'https://warehousenews.co.uk/2024/06/is-this-your-problem-38/', confirmed: true },
     ] as BomSource[],
   },
+  /** Frames bought in parts: a bracing panel about as high as the frame is deep, so the diagonals run at about 45 degrees. */
+  framePanelPerDepth: {
+    value: 1,
+    what: 'Frames bought in parts braced in panels about as high as the frame is deep, a diagonal to each panel and a horizontal at the foot and the head',
+    sources: [
+      { title: 'Planning figure: the racking maker sets a frame\'s bracing pattern and its spacing from the loads and the frame\'s height to EN 15512 or ANSI MH16.1', confirmed: false },
+      { title: 'Interlake Mecalux, bolted teardrop pallet racking (2025): bolted frames have bolted connections between their horizontal and diagonal bracing members', url: 'https://www.webstaurantstore.com/documents/pdf/brochure/interlake_mecalux_-_bolted_teardrop_pallet_racking_-_2025.pdf', confirmed: true },
+    ] as BomSource[],
+  },
 };
+
+/**
+ * The bracing of one frame bought in parts: a horizontal at its foot and head, and a diagonal to each panel, the
+ * panels about as high as the frame is deep (BOM_FIGURES.framePanelPerDepth), at least one. A planning figure.
+ */
+export function frameBracing(heightMm: number, depthMm: number): { horizontals: number; diagonals: number; panelMm: number; diagonalMm: number } {
+  const panels = Math.max(1, Math.ceil(heightMm / (Math.max(1, depthMm) * BOM_FIGURES.framePanelPerDepth.value)));
+  const panelMm = heightMm / panels;
+  return { horizontals: 2, diagonals: panels, panelMm, diagonalMm: Math.hypot(panelMm, depthMm) };
+}
 
 /** The thickness of a shim on the list, from BITO's range (1.5 mm and 4 mm). */
 export const SHIM_MM = 1.5;
@@ -99,6 +118,7 @@ export function rackAccessories(run: RackingRun): Required<RackAccessories> {
     loadNotices: a.loadNotices ?? run.rackingType !== 'shelving',
     shimsPerBasePlate: Math.max(0, Math.floor(a.shimsPerBasePlate ?? BOM_FIGURES.shimsPerBasePlate.value)),
     downAisleBracing: a.downAisleBracing ?? hasLanes(run),
+    framesInParts: a.framesInParts ?? false,
   };
 }
 
@@ -216,8 +236,8 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
 
   notes.push(
     'Counted from the layout: frames, beams and parts follow each run\'s bays, levels, rows and positions. Sizes are planning figures; the racking maker sizes the real parts and checks the loads against EN 15512 or ANSI MH16.1.',
-    'Not counted: frame bracing (part of each upright frame), grout under base plates, signs other than load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
-    `Bracing and shims are planning figures with their sources on each line: ${BOM_FIGURES.bracedBayEvery.what.toLowerCase()}, and ${BOM_FIGURES.shimsPerBasePlate.what.toLowerCase()}.`,
+    'Not counted: the bracing of frames bought assembled (part of each frame; a run whose frames are bought in parts lists its braces), grout under base plates, signs other than load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
+    `Bracing and shims are planning figures with their sources on each line: ${BOM_FIGURES.bracedBayEvery.what.toLowerCase()}; ${BOM_FIGURES.framePanelPerDepth.what.toLowerCase()}; and ${BOM_FIGURES.shimsPerBasePlate.what.toLowerCase()}.`,
     'Beam lengths are the clear length between frames: the bay width less one upright.',
   );
   // By group, then each item where it first came up, so the sizes of one item sit together.
@@ -266,7 +286,17 @@ function rackingLines(layout: Layout, run: RackingRun, add: Add) {
     add('Racking', 'Top tie beam', `${mm(clear)} long`, 2 * run.bays * rows, id, { note: 'Front and back of every bay.' });
     if (t === 'drive_in') add('Racking', 'Back beam', `${mm(clear)} long`, run.bays * raised * rows, id, { note: 'Closes the back of each lane on each level above the floor.' });
   } else if (beamRacking(t)) {
-    add('Racking', 'Upright frame', `${mm(H)} high, ${mm(D)} deep`, frameLines * rows, id);
+    if (acc.framesInParts) {
+      // Bought in parts: two uprights to a frame, and its bracing members by the planning figure.
+      const b = frameBracing(H, D);
+      const sources = BOM_FIGURES.framePanelPerDepth.sources;
+      const note = `Planning figure: ${BOM_FIGURES.framePanelPerDepth.what.toLowerCase()}. The maker sets the pattern.`;
+      add('Racking', 'Upright (frame column)', `${mm(H)} high`, 2 * frameLines * rows, id, { note: 'Two to a frame, bought in parts.' });
+      add('Racking', 'Frame horizontal brace', `for a ${mm(D)} deep frame`, b.horizontals * frameLines * rows, id, { note, sources });
+      add('Racking', 'Frame diagonal brace', `for a ${mm(D)} deep frame, ${mm(b.panelMm)} panels, about ${mm(b.diagonalMm)} long`, b.diagonals * frameLines * rows, id, { note, sources });
+    } else {
+      add('Racking', 'Upright frame', `${mm(H)} high, ${mm(D)} deep`, frameLines * rows, id);
+    }
     add('Racking', 'Beam pair', `${mm(clear)} clear, for ${kg(bayLevelLoadKg(run))} a level`, run.bays * raised * rows, id);
     if (t === 'mobile') add('Racking', 'Mobile base', `${mm(runLength(run))} long, ${mm(runDepth(run))} wide`, 1, id);
     if (t === 'push_back') {

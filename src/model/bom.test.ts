@@ -191,11 +191,36 @@ describe('racking accessories', () => {
   it('fills in each default and takes an override', () => {
     const l = small();
     const a = l.elements.find((e) => e.id === 'A') as RackingRun;
-    expect(rackAccessories(a)).toEqual({ decking: 'none', palletSupports: false, rowSpacers: true, endProtection: true, uprightGuards: true, anchorsPerBasePlate: 2, loadNotices: true, shimsPerBasePlate: 2, downAisleBracing: false });
+    expect(rackAccessories(a)).toEqual({ decking: 'none', palletSupports: false, rowSpacers: true, endProtection: true, uprightGuards: true, anchorsPerBasePlate: 2, loadNotices: true, shimsPerBasePlate: 2, downAisleBracing: false, framesInParts: false });
     a.accessories = { endProtection: false, uprightGuards: false, rowSpacers: false };
     const { lines } = billOfMaterials(l);
     expect(find(lines, 'Row spacer')).toEqual([]);
     expect(qty(lines, 'Upright guard')).toBe(3);
+    expect(validateSchema(l)).toEqual([]);
+  });
+
+  it('lists the uprights and bracing members of frames bought in parts instead of the frames', () => {
+    const l = small();
+    const a = l.elements.find((e) => e.id === 'A') as RackingRun;
+    a.accessories = { framesInParts: true };
+    const { lines, notes } = billOfMaterials(l);
+    // A: 8 frames (4 frame lines x 2 rows), now in parts. B keeps its 3 frames.
+    expect(qty(lines, 'Upright frame', '8000 mm high, 1100 mm deep')).toBe(0);
+    expect(qty(lines, 'Upright frame', '6000 mm high, 1100 mm deep')).toBe(3);
+    // Two uprights a frame: 16.
+    expect(qty(lines, 'Upright (frame column)', '8000 mm high')).toBe(16);
+    // A horizontal at the foot and the head of each frame: 16.
+    expect(qty(lines, 'Frame horizontal brace', 'for a 1100 mm deep frame')).toBe(16);
+    // Panels about as high as the frame is deep: ceil(8000 / 1100) = 8 panels of 1000 mm, a diagonal each, so 64;
+    // each diagonal about sqrt(1000² + 1100²) = 1487 mm long.
+    const diagonal = find(lines, 'Frame diagonal brace')[0];
+    expect(diagonal.quantity).toBe(64);
+    expect(diagonal.spec).toBe('for a 1100 mm deep frame, 1000 mm panels, about 1487 mm long');
+    expect(diagonal.sources?.some((s) => !s.confirmed)).toBe(true);
+    expect(diagonal.sources?.some((s) => s.confirmed && s.url)).toBe(true);
+    // Base plates are still one an upright.
+    expect(qty(lines, 'Base plate', 'for a 8000 mm upright')).toBe(16);
+    expect(notes.join(' ')).toMatch(/frames bought in parts braced in panels/);
     expect(validateSchema(l)).toEqual([]);
   });
 
