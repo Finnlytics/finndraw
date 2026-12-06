@@ -450,12 +450,12 @@ export class Editor {
   dragging = false;
 
   /** What a drag found when it started, so abandoning it puts back the redo steps and the saved state too. */
-  private dragStart: { redo: string[]; dirty: boolean; autosaveDirty: boolean } | null = null;
+  private dragStart: { redo: string[]; dirty: boolean; autosaveDirty: boolean; edits: number } | null = null;
 
   /** Start a change made over several moves, such as a drag. Finish with end() or cancel with abandon(). */
   begin() {
     if (this.readOnly) throw new Error('The viewer changes nothing');
-    this.dragStart = { redo: this.redoStack, dirty: this.dirty, autosaveDirty: this.autosaveDirty };
+    this.dragStart = { redo: this.redoStack, dirty: this.dirty, autosaveDirty: this.autosaveDirty, edits: this.edits };
     this.pushUndo();
     this.dragging = true;
   }
@@ -483,6 +483,7 @@ export class Editor {
       this.redoStack = this.dragStart.redo;
       this.dirty = this.dragStart.dirty;
       this.autosaveDirty = this.dragStart.autosaveDirty;
+      this.edits = this.dragStart.edits;
       this.dragStart = null;
     }
   }
@@ -533,7 +534,11 @@ export class Editor {
     return true;
   }
 
+  /** Counts edits, so a save can tell whether the layout changed while it was being written. */
+  private edits = 0;
+
   private markDirty() {
+    this.edits++;
     this.dirty = true;
     this.autosaveDirty = true;
   }
@@ -1164,6 +1169,8 @@ export class Editor {
   async save(saveAs = false) {
     const w = window as PickerWindow;
     const text = this.text();
+    // What's written is the layout as it is now; an edit made while the file is written isn't in it.
+    const at = this.edits;
     try {
       if (w.showSaveFilePicker) {
         if (saveAs || !this.handle) {
@@ -1177,9 +1184,10 @@ export class Editor {
       } else {
         download(this.fileName, text);
       }
-      this.dirty = false;
+      const since = this.edits !== at;
+      this.dirty = since;
       this.autosaveDirty = true;
-      this.flash(`Saved ${this.fileName}`);
+      this.flash(since ? `Saved ${this.fileName}, without the changes made while it was saving` : `Saved ${this.fileName}`);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') this.flash(`Save failed: ${(e as Error).message}`);
     }

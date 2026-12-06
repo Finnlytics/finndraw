@@ -1067,6 +1067,11 @@ class DimensionTool extends Tool {
     if (this.kind === 'linear') {
       const mid = scale(add(pts[0], pts[pts.length - 1]), 0.5);
       axis = Math.abs(cursor[1] - mid[1]) >= Math.abs(cursor[0] - mid[0]) ? 'x' : 'y';
+      // Points one above the other measure nothing across the plan (and side by side nothing up it): measure the
+      // way they do differ, wherever the line is put.
+      const k = axis === 'x' ? 0 : 1;
+      const span = Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k]));
+      if (span < 1) axis = axis === 'x' ? 'y' : 'x';
     }
     const dir = dimensionDirection({ dimensionType: this.kind, points: pts, axis });
     const side = dot(sub(cursor, pts[0]), perp(dir));
@@ -1154,7 +1159,12 @@ class DimensionTool extends Tool {
     return true;
   }
 
-  private finish(input: ElementInput) {
+  private finish(input: ElementInput & { points: Point[]; offsetMm: number; dimensionType: DimensionType; axis?: 'x' | 'y' }) {
+    // A dimension that measures nothing isn't placed.
+    if (!dimensionGeometry(input)?.segments.some((s) => s.valueMm >= 1)) {
+      this.ed.flash('That measures nothing: pick two points apart');
+      return;
+    }
     this.place(input);
     this.cancel();
   }

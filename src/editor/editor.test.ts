@@ -1,6 +1,7 @@
 // The editor's history, duplicating and keeping, without a browser (the 3D scene is in scene3d.test.ts): in Node the
 // editor has no IndexedDB and keeps nothing until a test gives it a store.
 import { describe, expect, it, vi } from 'vitest';
+import { dimensionValues } from '@/model/dimensions';
 import { addElement, createLayout } from '@/model/ops';
 import { Editor } from './editor';
 import { Keep, type KeepBackend, memoryBackend } from './keep';
@@ -185,5 +186,76 @@ describe('dimensions in the editor', () => {
     expect(after.forId).toBeUndefined();
     e.update(run.id, { bays: 5 });
     expect((e.element(length.id) as { points: number[][] }).points[1][0]).toBe(9000);
+  });
+});
+
+describe('saving while editing', () => {
+  it('leaves an edit made while the file is being written as not saved', async () => {
+    const e = new Editor();
+    box(e, 0);
+    let release = () => {};
+    let started = () => {};
+    const writing = new Promise<void>((r) => { started = r; });
+    const held = new Promise<void>((r) => { release = r; });
+    const written: string[] = [];
+    const handle = {
+      name: 'site.finndraw.json',
+      createWritable: async () => ({ write: async (t: string) => { written.push(t); started(); await held; }, close: async () => {} }),
+    };
+    vi.stubGlobal('window', { showSaveFilePicker: async () => handle });
+    const saving = e.save();
+    await writing;
+    box(e, 5000);
+    release();
+    await saving;
+    vi.unstubAllGlobals();
+    // The file has one box; the layout has two, so there's something to save.
+    expect(JSON.parse(written[0]).elements).toHaveLength(1);
+    expect(e.layout.elements).toHaveLength(2);
+    expect(e.dirty).toBe(true);
+  });
+
+  it('marks the file saved when nothing changed while it was written', async () => {
+    const e = new Editor();
+    box(e, 0);
+    const handle = { name: 'site.finndraw.json', createWritable: async () => ({ write: async () => {}, close: async () => {} }) };
+    vi.stubGlobal('window', { showSaveFilePicker: async () => handle });
+    await e.save();
+    vi.unstubAllGlobals();
+    expect(e.dirty).toBe(false);
+  });
+});
+
+describe('the linear dimension tool', () => {
+  it('measures up the plan when the points are one above the other, wherever the line is placed', () => {
+    const e = new Editor();
+    e.setOption('dimensionType', 'linear');
+    e.setTool('dimension');
+    e.plan.zoom = 0.05;
+    e.tool.onDown(at([0, 0], 0));
+    e.tool.onDown(at([0, 5000], 0));
+    // Above the points, which would otherwise measure across the plan: 0 mm.
+    e.tool.onMove(at([0, 9000], 0));
+    e.tool.onDown(at([0, 9000], 0));
+    const d = e.layout.elements.find((x) => x.type === 'dimension') as { axis?: string; points: number[][] } | undefined;
+    expect(d).toBeDefined();
+    expect(d!.axis).toBe('y');
+    expect(dimensionValues(d as never)).toEqual([5000]);
+  });
+});
+
+describe('moving in 3D', () => {
+  it('puts a move back as it was when it is cancelled', () => {
+    const e = new Editor();
+    const l = createLayout({ name: 'x' });
+    const el = addElement(l, { type: 'equipment', position: [5000, 0] });
+    e.load(JSON.parse(JSON.stringify(l)), 'x.finndraw.json');
+    e.select(el.id);
+    e.startMove3d([5000, 0], 0.02);
+    e.drag3d!.to([9000, 0], 0.02, true);
+    e.cancelMove3d();
+    expect(position(e, el.id)).toEqual([5000, 0]);
+    expect(e.dirty).toBe(false);
+    expect(e.drag3d).toBeNull();
   });
 });
