@@ -1185,6 +1185,10 @@
         "shelter": {
           "type": "boolean"
         },
+        "bumpers": {
+          "type": "boolean",
+          "description": "Bumpers either side of a dock door. Default on for a dock door with a sill above the yard"
+        },
         "opensOntoZoneId": {
           "$ref": "#/$defs/id"
         },

@@ -334,7 +334,7 @@ const VIEW_CLASS: Record<string, string> = {
   door_curtain: 'fill-door-roller/30 stroke-door-roller', leveller: 'fill-leveller stroke-leveller', shelter: 'fill-column/50 stroke-column',
   mezzanine: 'fill-mezzanine/60 stroke-mezzanine', handrail: 'fill-rack-beam stroke-rack-beam', conveyor: 'fill-conveyor/60 stroke-conveyor',
   equipment: 'fill-equipment/50 stroke-equipment', kerb: 'fill-kerb stroke-kerb', opening: 'fill-background stroke-foreground',
-  restraint: 'fill-foreground/70 stroke-foreground',
+  restraint: 'fill-foreground/70 stroke-foreground', bumper: 'fill-foreground/80 stroke-foreground',
 };
 
 /**
@@ -376,6 +376,17 @@ function ViewDrawingOf({ view, vr, units }: { view: DrawnView; vr: Rect; units: 
             strokeWidth={p.cut ? 1.4 : p.cut === false ? 0.3 : 0.5} opacity={p.cut === false ? 0.55 : undefined} vectorEffect="non-scaling-stroke" />
         ))}
       </g>
+      {(view.levels ?? []).map((lv, i) => {
+        // A hidden line, dashed, with its name above its left end. In paper units: a quarter of a millimetre each.
+        const x0 = cam.w / 2 + (lv.x0 - cam.cx) * cam.z, x1 = cam.w / 2 + (lv.x1 - cam.cx) * cam.z;
+        const y = cam.h / 2 - (lv.z - cam.cy) * cam.z;
+        return (
+          <g key={`level${i}`}>
+            <line x1={x0} y1={y} x2={x1} y2={y} className="stroke-foreground" strokeWidth={1} strokeDasharray="12 6" />
+            <text x={x0 + 6} y={y - 4} fontSize={9} className="fill-foreground font-sans">{lv.label}</text>
+          </g>
+        );
+      })}
       <DimensionMarks dims={view.dimensions} cam={cam} units={units} size={9} />
     </svg>
   );

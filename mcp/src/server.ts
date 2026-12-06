@@ -57,7 +57,8 @@ Structure
   D01..., opensOntoZoneId, direction), roller_shutter, personnel, high_speed, strip_curtain or cold_room. Dock doors
   become dock_door bins in FinnWMS. A dock door's shelter is true when it has a shelter or seal; dockShelter says
   which ({ shelterType shelter, seal or inflatable, projectionMm out from the wall, widthMm }) and restraint what
-  holds the vehicle ({ restraintType rotating_hook, wheel_restraint or wheel_chock }). add_door takes them as
+  holds the vehicle ({ restraintType rotating_hook, wheel_restraint or wheel_chock }); bumpers (true or false) whether
+  it has bumpers, on by default for a dock door with a dock height. add_door takes them as
   shelterComponentId and restraintComponentId from the library. export_wms gives each dock its dockShelter and
   restraint too, when the door has them.
 
@@ -449,6 +450,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       direction: z.enum(['inbound', 'outbound', 'both']).optional(),
       shelterComponentId: z.string().optional().describe('A dock shelter or seal: shelter.fixed.na, shelter.seal.na, shelter.seal-edge-of-dock.na, shelter.fixed.eu or shelter.inflatable.global; see list_components family shelter'),
       restraintComponentId: z.string().optional().describe('A vehicle restraint: restraint.rotating-hook.na, restraint.wheel.eu or restraint.wheel-chock.global; see list_components family restraint'),
+      bumpers: z.boolean().optional().describe('Bumpers either side of a dock door; on by default for a dock door with a dock height'),
       name: z.string().optional(),
     },
   }, wrap(({ path, ...rest }) => {

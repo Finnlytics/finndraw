@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Dimension, type Layout, type Point, addElement, createLayout, detailWindow, dimensionValues, faceElevation, faceTargets, faceTitle, panelMarks,
+  type Dimension, type Door, type Layout, type Point, addElement, createLayout, detailWindow, dimensionValues, faceElevation, faceTargets, faceTitle, panelMarks,
   panelTitle, sectionAcross, sectionFacing, sectionView, validateLayout, validateSchema,
 } from './index';
 
@@ -90,6 +90,31 @@ describe('building faces and walls seen square on', () => {
     const lip = v.parts.find((p) => p.kind === 'leveller')!;
     expect(lip.z + lip.h).toBe(1200);
     expect(faceTitle(l, { buildingId: 'bld', edge: 0 })).toBe('Building, dock face 1 elevation');
+  });
+
+  it('shows the floor inside at the dock height and the bumpers either side of each leveller', () => {
+    const l = site();
+    const v = faceElevation(l, { buildingId: 'bld', edge: 0 })!;
+    // Both docks are at 1200, so the floor inside is drawn there, the whole face's length.
+    expect(v.levels).toEqual([{ z: 1200, x0: 0, x1: 40000, label: 'Floor inside' }]);
+    // D01 (centre 6000) has a 2000 wide leveller: bumpers 50 outside it, 250 wide, tops at the sill, 500 high.
+    // D02 (centre 10000) has none: a 2000 wide space, narrowed to the door less two bumpers (3000 - 500 = 2500 is wider).
+    const bumpers = v.parts.filter((p) => p.kind === 'bumper').map((p) => [p.x, p.z, p.w, p.h]);
+    expect(bumpers).toEqual([[4700, 700, 250, 500], [7050, 700, 250, 500], [8700, 700, 250, 500], [11050, 700, 250, 500]]);
+    // A door turned to no bumpers has none, and a door at the yard's level has none by default.
+    (l.elements.find((e) => e.id === 'd2') as Door).bumpers = false;
+    addElement(l, { type: 'door', id: 'g', buildingId: 'bld', edge: 0, offsetMm: 20000, doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 0 });
+    expect(faceElevation(l, { buildingId: 'bld', edge: 0 })!.parts.filter((p) => p.kind === 'bumper')).toHaveLength(2);
+    expect(validateSchema(l)).toEqual([]);
+  });
+
+  it('takes the floor inside from the sill most dock doors share, and draws none on a wall', () => {
+    const l = site();
+    addElement(l, { type: 'door', id: 'd3', buildingId: 'bld', edge: 0, offsetMm: 14000, doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1000 });
+    expect(faceElevation(l, { buildingId: 'bld', edge: 0 })!.levels?.[0].z).toBe(1200);
+    addElement(l, { type: 'wall', id: 'w', start: [20000, 2000], end: [30000, 2000], thicknessMm: 150, heightMm: 5000 });
+    addElement(l, { type: 'door', id: 'wd', wallId: 'w', offsetMm: 2000, doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1200 });
+    expect(faceElevation(l, { wallId: 'w' })!.levels).toBeUndefined();
   });
 
   it('sees the north face from outside, so across runs west', () => {

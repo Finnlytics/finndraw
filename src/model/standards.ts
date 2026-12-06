@@ -32,6 +32,23 @@ const MHI_URL = 'https://mhi.org/downloads/industrygroups/lodem/dock_planning_10
 const WHO = 'WHO TRS 992 Annex 5, Supplement 8: Temperature mapping of storage areas (2015)';
 const WHO_URL = 'https://log.logcluster.org/sites/default/files/2024-08/WHO%20-%20Supplement%2008%20-%20Temperature%20Mapping%20of%20Storage%20Areas%20-%20May%202015.pdf';
 
+/**
+ * Dock bumpers, as a dock face elevation draws them and the bill of materials counts them: two to a dock door,
+ * either side of the leveller with their tops at the dock height. The projection was read in its source; the face
+ * size is a planning figure.
+ */
+export const DOCK_BUMPER = {
+  widthMm: 250,
+  heightMm: 500,
+  projectionMm: 102,
+  /** Between the leveller's side and a bumper. */
+  gapMm: 50,
+  sources: [
+    { title: `${MHI}: bumpers are 4 in (102 mm) deep, and a standard 16 in lip projects 12 in beyond them`, url: MHI_URL, confirmed: true },
+    { title: 'Planning figure: a laminated rubber bumper 250 mm wide and 500 mm high (about 10 by 20 in), either side of the leveller, its top at the dock height; check against the leveller maker\'s drawings', confirmed: false },
+  ],
+};
+
 export const FIGURES = {
   dockCentresNa: {
     id: 'dock.centres.na', name: 'dock door centres, minimum', value: 3658, regions: ['na'],

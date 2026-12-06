@@ -8,6 +8,7 @@
 import { ELEVATION_DIM_OFFSET_MM, type ElevationPartKind } from './elevation';
 import { buildingEdge, doorPlace, findElement, ofType, wallEdge } from './geometry';
 import { type Material, type Solid, sceneSolids } from './scene';
+import { DOCK_BUMPER } from './standards';
 import type { Dimension, Door, Layout, Point, Sheet, SheetPanel } from './types';
 import { add, bounds, dist, dot, norm, perp, rotate, scale, sub } from './vec2';
 
@@ -23,7 +24,15 @@ export interface ViewPart {
   cut?: boolean;
 }
 
-export type FacePartKind = 'opening' | 'restraint';
+export type FacePartKind = 'opening' | 'restraint' | 'bumper';
+
+/** A level drawn across a view as a hidden line with its name: the floor inside, seen through a dock face. */
+export interface ViewLevel {
+  z: number;
+  x0: number;
+  x1: number;
+  label: string;
+}
 
 export interface DrawnView {
   /** What the parts cover: across from x0 to x1 and up from z0 to z1. */
@@ -31,6 +40,8 @@ export interface DrawnView {
   /** Far to near, so each covers what's behind it. */
   parts: ViewPart[];
   dimensions: Dimension[];
+  /** Levels drawn as hidden lines across it. */
+  levels?: ViewLevel[];
 }
 
 const dimension = (id: string, name: string, d: Pick<Dimension, 'dimensionType' | 'points' | 'offsetMm'>): Dimension => ({ id, type: 'dimension', name, ...d });
@@ -210,16 +221,33 @@ export function faceTitle(layout: Layout, t: FaceTarget): string {
   return `${b?.name ?? 'Building'}, ${docks ? 'dock face' : 'face'} ${(t.edge ?? 0) + 1} elevation`;
 }
 
+/** Whether a door has bumpers: as it says, or by default a dock door with a sill above the yard. */
+export const hasBumpers = (d: Door) => d.bumpers ?? (d.doorType === 'dock' && (d.sillHeightMm ?? 0) > 0);
+
+/**
+ * A door's two bumpers, as a face sees them: either side of the leveller (or of a 2 m wide space where there's no
+ * leveller, as narrow as the door allows), their tops at the sill. Across from the door's centre.
+ */
+export function bumperParts(d: Door): { x: number; z: number; w: number; h: number }[] {
+  const sill = d.sillHeightMm ?? 0;
+  if (!hasBumpers(d) || sill <= 0) return [];
+  const b = DOCK_BUMPER;
+  const inner = (d.leveller?.widthMm ?? Math.min(2000, Math.max(0, d.widthMm - 2 * b.widthMm))) / 2 + b.gapMm;
+  const z = Math.max(0, sill - b.heightMm), h = sill - z;
+  return [{ x: -inner - b.widthMm, z, w: b.widthMm, h }, { x: inner, z, w: b.widthMm, h }];
+}
+
 /** How far a dock shelter's pads stand either side of the door's centre, as the 3D view draws them. */
 const shelterHalf = (d: Door) => (d.dockShelter ? Math.max(d.dockShelter.widthMm / 2 - 150, d.widthMm / 2) : d.widthMm / 2 + 300);
 
 /**
  * A building face or a wall seen square on from outside (a wall from its front or back): the wall with its door
  * openings, each door closed, the dock shelters and seals round them, the leveller's lip at the sill and any
- * restraint, with the doors' centres and the wall's length along the bottom, the width over the first door of each
- * size, and the
- * heights that matter up the left: the sills (the dock height), the door heads, the shelters' tops and the wall.
- * The yard is at 0, as in the 3D view. Null when the face isn't there.
+ * restraint, and the bumpers either side of each dock door (DOCK_BUMPER, a planning size), with the floor inside drawn
+ * as a hidden line at the dock height on a building's face. The doors' centres and the wall's length run along the
+ * bottom, the width over the first door of each size, and the heights that matter up the left: the sills (the dock
+ * height, the floor inside), the door heads, the shelters' tops and the wall. The yard is at 0, as in the 3D view.
+ * Null when the face isn't there.
  */
 export function faceElevation(layout: Layout, t: FaceTarget): DrawnView | null {
   let edge: { a: Point; b: Point; inward: Point } | null = null;
@@ -265,6 +293,7 @@ export function faceElevation(layout: Layout, t: FaceTarget): DrawnView | null {
     const leaf = d.doorType === 'dock' ? 'door_dock' : d.doorType === 'personnel' || d.doorType === 'cold_room' ? 'door_personnel' : 'door_roller';
     parts.push({ kind: leaf, x: x - half + 30, z: sill, w: d.widthMm - 60, h: d.heightMm - 30 });
     if (d.leveller) parts.push({ kind: 'leveller', x: x - d.leveller.widthMm / 2, z: sill - 80, w: d.leveller.widthMm, h: 80 });
+    for (const b of bumperParts(d)) parts.push({ kind: 'bumper', ...b, x: x + b.x });
     if (d.restraint) {
       // A hook under the leveller, or a restraint or chock at the wheel on the yard: drawn as a marker, not to size.
       parts.push(d.restraint.restraintType === 'rotating_hook'
@@ -295,7 +324,16 @@ export function faceElevation(layout: Layout, t: FaceTarget): DrawnView | null {
   ], 100).filter((h) => h > 0);
   dims.push(dimension('face_heights', 'Heights', { dimensionType: 'running', points: [[0, 0], ...heights.map((h): Point => [0, h])], offsetMm: off }));
   const extent = extentOf(parts);
-  return { extent, parts, dimensions: dims };
+  // The floor inside a building's face is at its dock doors' sill: the one most of them share. A wall stands on the
+  // floor inside, so it has none.
+  const levels: ViewLevel[] = [];
+  if (!t.wallId) {
+    const sills = new Map<number, number>();
+    for (const p of placed) if (p.d.doorType === 'dock' && p.sill > 0) sills.set(p.sill, (sills.get(p.sill) ?? 0) + 1);
+    const floor = [...sills].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0];
+    if (floor) levels.push({ z: floor, x0: 0, x1: L, label: 'Floor inside' });
+  }
+  return { extent, parts, dimensions: dims, ...(levels.length > 0 && { levels }) };
 }
 
 // --- Details --------------------------------------------------------------------

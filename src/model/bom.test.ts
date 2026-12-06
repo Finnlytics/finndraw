@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadLibrary } from '../../mcp/src/library';
 import {
-  type BomLine, type Layout, type Point, type RackingRun, addElement, billOfMaterials, bomCsv, createLayout, generateSite, needsPalletSupports,
+  type BomLine, type Door, type Layout, type Point, type RackingRun, addElement, billOfMaterials, bomCsv, createLayout, generateSite, needsPalletSupports,
   openEnds, rackAccessories, SITE_PRESETS, validateSchema,
 } from './index';
 
@@ -222,6 +222,17 @@ describe('racking accessories', () => {
     expect(qty(lines, 'Base plate', 'for a 8000 mm upright')).toBe(16);
     expect(notes.join(' ')).toMatch(/frames bought in parts braced in panels/);
     expect(validateSchema(l)).toEqual([]);
+  });
+
+  it('counts two bumpers a dock door with a dock height, unless it says it has none', () => {
+    const l = small();
+    const before = billOfMaterials(l).lines;
+    const docks = l.elements.filter((e) => e.type === 'door' && e.doorType === 'dock' && (e.sillHeightMm ?? 0) > 0).length;
+    expect(docks).toBe(2);
+    expect(qty(before, 'Dock bumper', '250 mm wide, 500 mm high, 102 mm deep')).toBe(4);
+    expect(find(before, 'Dock bumper')[0].sources?.map((s) => s.confirmed)).toEqual([true, false]);
+    (l.elements.find((e) => e.id === 'd1') as Door).bumpers = false;
+    expect(qty(billOfMaterials(l).lines, 'Dock bumper')).toBe(2);
   });
 
   it('calls an end closed against another run or a wall', () => {

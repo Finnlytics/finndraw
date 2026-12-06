@@ -8,7 +8,9 @@ import { DOOR_TYPE_LABELS, RACKING_LABELS, rackingPreset } from './defaults';
 import { buildingEdge, mezzanineStairs, ofType, sorterDestinations } from './geometry';
 import { MOBILE_BASE_MM, UPRIGHT_MM, hasLanes, palletFaceMm, rackCells, rackRows, runDepth, runFootprint, runLength, throughLanes } from './racking';
 import type { Conveyor, DeckingType, Layout, Point, RackAccessories, RackingRun, RackingType } from './types';
+import { DOCK_BUMPER } from './standards';
 import { closestOnSegment, dist, pointInPolygon, toWorld } from './vec2';
+import { bumperParts } from './views';
 
 export const BOM_GROUPS = ['Racking', 'Shelving', 'Protection', 'Doors and docks', 'Conveyors and sortation', 'Mezzanines', 'Equipment', 'Picking'] as const;
 export type BomGroup = (typeof BOM_GROUPS)[number];
@@ -215,6 +217,12 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
       add('Doors and docks', 'Dock shelter or seal', 'type not given', 1, d.id);
     }
     if (d.restraint) add('Doors and docks', 'Vehicle restraint', d.restraint.restraintType.replace(/_/g, ' '), 1, d.id);
+    if (bumperParts(d).length) {
+      const b = DOCK_BUMPER;
+      add('Doors and docks', 'Dock bumper', `${mm(b.widthMm)} wide, ${mm(b.heightMm)} high, ${mm(b.projectionMm)} deep`, 2, d.id, {
+        note: 'Two to a dock door, either side of the leveller. The face size is a planning figure.', sources: b.sources,
+      });
+    }
   }
 
   // Conveyors by type and width, by length; spirals and sorters each.

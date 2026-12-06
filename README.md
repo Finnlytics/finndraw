@@ -201,9 +201,13 @@ settings beside it:
     round the selection or the plan view, with its area marked on the plan and numbered.
   - A **dock face or wall elevation** shows a building face or a wall with doors in it seen square on from
     outside (a wall from either side): the wall, each door's opening and its door, the dock shelters or
-    seals round them, the leveller's lip at the sill and any vehicle restraint (a marker, not to size). The
-    door centres and the face's length run along the bottom, the width over the first door of each size, and the sill
-    (the dock height), door heads, shelters' tops and the wall's height up the left.
+    seals round them, the leveller's lip at the sill, the bumpers either side of it and any vehicle restraint
+    (a marker, not to size). On a building's face the floor inside is drawn as a dashed line at the dock height
+    (the sill most of its dock doors share). The door centres and the face's length run along the bottom, the
+    width over the first door of each size, and the sill (the dock height), door heads, shelters' tops and the
+    wall's height up the left. Bumpers are 102 mm (4 in) deep, as MHI's Dock Planning 101 gives them; their
+    250 by 500 mm face, 50 mm outside the leveller (or a 2 m space where there's none), is a planning size
+    (`DOCK_BUMPER` in `standards.ts`). The 3D view doesn't draw bumpers yet.
   - A **3D view** is a picture of the site from a direction you choose (degrees round from east and down),
     marked not to scale.
 - **Your company's title block**: a company name, logo, up to four address lines, up to four fields of
@@ -251,6 +255,7 @@ model rather than typed in, with a CSV to send. No prices. What it counts
 | Cantilever | Columns, arms (each taking half a bay's level) and a bracing set a bay |
 | Shelving | Starter bays (one a row) and add-on bays, and shelves |
 | Doors, levellers, shelters and seals, restraints | By type and size |
+| Dock bumpers | Two a dock door with bumpers (by default every dock door with a dock height), 102 mm deep with a 250 by 500 mm face (a planning size) |
 | Conveyors | Roller and belt by width, in metres; spirals, sorters and their chutes or spurs each |
 | Mezzanines | Each deck with its rating, its floor area and its stair flights |
 | Equipment | By type and size; battery chargers from charging areas too |
@@ -722,7 +727,8 @@ The rules that matter:
 - **Dock doors** carry a door number, dock height, leveller, shelter, direction and the zone they
   open onto, and optionally `dockShelter` (`shelterType` shelter, seal or inflatable,
   `projectionMm` out from the wall and `widthMm`; `shelter` is true with it) and `restraint`
-  (`restraintType` rotating_hook, wheel_restraint or wheel_chock). In FinnWMS a dock is a bin, so
+  (`restraintType` rotating_hook, wheel_restraint or wheel_chock), and `bumpers` (true or false; on
+  when left out for a dock door with a dock height above 0). In FinnWMS a dock is a bin, so
   each dock door becomes a `dock_door` bin.
 - **Components** in the library can name a glTF model for a detailed 3D look. The 3D view loads it
   for equipment made from that component, stretched to the element's width, depth and height, and
@@ -1074,7 +1080,7 @@ Not built yet, in no particular order:
 - Picking dimensions in the 3D view (they're drawn there, but selected on the plan), and automatic
   dimensions for a sorter's chute spacing.
 - Sections at an angle from the print dialog (the MCP server and the format take any line; the dialog
-  cuts across or up the plan), a dock face showing the floor level inside and the bumpers, details drawn
+  cuts across or up the plan), bumpers in the 3D view, details drawn
   in a circle, more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
   can set the page size, but the person still chooses Save as PDF and 100%).
 - Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its

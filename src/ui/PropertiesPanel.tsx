@@ -1070,6 +1070,7 @@ function ShelterFields({ el, set }: { el: Extract<Element, { type: 'door' }>; se
           <LengthField label="Shelter width" value={s.widthMm} onChange={(v) => v && set({ dockShelter: { ...s, widthMm: v, componentId: undefined } })} />
         </>
       )}
+      <CheckField label="Bumpers" value={el.bumpers} fallback={(el.sillHeightMm ?? 0) > 0} onChange={(v) => set({ bumpers: v })} hint="Either side of the leveller, their tops at the dock height; on by default when the door has a dock height" />
       <SelectField
         label="Vehicle restraint"
         value={el.restraint?.componentId ?? (el.restraint ? '_own' : 'none')}

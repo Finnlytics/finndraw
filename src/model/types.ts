@@ -320,6 +320,8 @@ export interface Door extends Base {
   dockShelter?: DockShelter;
   /** What holds the vehicle at the door, or null for nothing. */
   restraint?: VehicleRestraint | null;
+  /** Bumpers either side of a dock door, their tops at the dock height. Default on for a dock door with a sill above the yard. */
+  bumpers?: boolean;
   /** The zone the door opens onto inside the building (often a receiving, dispatch or cross dock zone). */
   opensOntoZoneId?: string;
   /** Whether goods come in, go out or both through this door. */
