@@ -103,8 +103,10 @@ describe('bill of materials, checked by hand against a small site', () => {
   it('writes CSV with a header and quotes fields with commas', () => {
     const csv = bomCsv(l);
     const rows = csv.trim().split('\r\n');
-    expect(rows[0]).toBe('Group,Item,Specification,Quantity,Unit,From,Note,Part number');
-    expect(rows).toContain('Racking,Upright frame,"8000 mm high, 1100 mm deep",8,each,Run A,,');
+    expect(rows[0]).toBe('Group,Item,Specification,Quantity,Unit,From,Note,Sources,Part number');
+    expect(rows).toContain('Racking,Upright frame,"8000 mm high, 1100 mm deep",8,each,Run A,,,');
+    // A line counted with figures from somewhere names them, and says which aren't confirmed.
+    expect(rows.find((r) => r.startsWith('Racking,Shim'))).toMatch(/Planning allowance.*\[not confirmed\].*BITO shims.*shop\.bito\.com/);
     expect(rows.length).toBe(lines.length + 1);
   });
 });
@@ -144,11 +146,52 @@ describe('what holds the racking down and together', () => {
   });
 });
 
+describe('bracing and shims', () => {
+  it('allows shims for each base plate, as set, with their sources', () => {
+    const l = small();
+    // 16 plates on A and 6 on B, two shims each; shelving has feet, not base plates.
+    expect(qty(billOfMaterials(l).lines, 'Shim (packing plate)')).toBe(44);
+    (l.elements.find((e) => e.id === 'A') as RackingRun).accessories = { shimsPerBasePlate: 3 };
+    (l.elements.find((e) => e.id === 'B') as RackingRun).accessories = { shimsPerBasePlate: 0 };
+    const { lines } = billOfMaterials(l);
+    expect(qty(lines, 'Shim (packing plate)')).toBe(48);
+    const shim = find(lines, 'Shim (packing plate)')[0];
+    expect(shim.spec).toBe('1.5 mm, for a base plate');
+    expect(shim.sources?.some((s) => s.confirmed && /10 mm/.test(s.title))).toBe(true);
+    expect(shim.sources?.some((s) => !s.confirmed && /Planning allowance/.test(s.title))).toBe(true);
+    expect(validateSchema(l)).toEqual([]);
+  });
+
+  it('braces drive-in racking down the aisle by default: spine bracing at the back and plan bracing on top, a bay in five', () => {
+    const l = createLayout();
+    addElement(l, { type: 'racking_run', id: 'di', rackingType: 'drive_in', position: [0, 0], bays: 12, bayWidthMm: 1500, depthMm: 6000, uprightHeightMm: 7000, levels: [0, 1800, 3600, 5400] });
+    // Drive-through is open at the back: plan bracing only.
+    addElement(l, { type: 'racking_run', id: 'dt', rackingType: 'drive_through', position: [0, 20000], bays: 4, bayWidthMm: 1600, depthMm: 6000, uprightHeightMm: 7000, levels: [0, 1800] });
+    // Selective racking isn't braced unless asked; this one is, back to back.
+    addElement(l, { type: 'racking_run', id: 'sp', rackingType: 'selective_pallet', position: [0, 40000], bays: 6, bayWidthMm: 2700, uprightHeightMm: 8000, configuration: 'back_to_back', accessories: { downAisleBracing: true } });
+    addElement(l, { type: 'racking_run', id: 'plain', rackingType: 'selective_pallet', position: [0, 60000], bays: 6 });
+    const { lines, notes } = billOfMaterials(l);
+    const of = (item: string, id: string) => lines.filter((x) => x.item === item && x.elementIds.includes(id)).reduce((s, x) => s + x.quantity, 0);
+    // 12 bays: ceil(12 / 5) = 3 braced bays on its one row.
+    expect(of('Spine bracing set', 'di')).toBe(3);
+    expect(of('Plan bracing set', 'di')).toBe(3);
+    expect(of('Spine bracing set', 'dt')).toBe(0);
+    expect(of('Plan bracing set', 'dt')).toBe(1);
+    // 6 bays on each of two rows: 2 a row.
+    expect(of('Spine bracing set', 'sp')).toBe(4);
+    expect(of('Plan bracing set', 'plain')).toBe(0);
+    expect(find(lines, 'Spine bracing set')[0].spec).toBe('for a bay 1500 mm wide, 7000 mm high, at the back');
+    expect(find(lines, 'Spine bracing set')[0].sources?.map((s) => s.confirmed)).toEqual([false, true, true]);
+    expect(notes.join(' ')).toMatch(/one braced bay in every five bays/);
+    expect(notes.join(' ')).not.toMatch(/Not counted: bracing/);
+  });
+});
+
 describe('racking accessories', () => {
   it('fills in each default and takes an override', () => {
     const l = small();
     const a = l.elements.find((e) => e.id === 'A') as RackingRun;
-    expect(rackAccessories(a)).toEqual({ decking: 'none', palletSupports: false, rowSpacers: true, endProtection: true, uprightGuards: true, anchorsPerBasePlate: 2, loadNotices: true });
+    expect(rackAccessories(a)).toEqual({ decking: 'none', palletSupports: false, rowSpacers: true, endProtection: true, uprightGuards: true, anchorsPerBasePlate: 2, loadNotices: true, shimsPerBasePlate: 2, downAisleBracing: false });
     a.accessories = { endProtection: false, uprightGuards: false, rowSpacers: false };
     const { lines } = billOfMaterials(l);
     expect(find(lines, 'Row spacer')).toEqual([]);

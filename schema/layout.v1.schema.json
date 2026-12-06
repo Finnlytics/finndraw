@@ -1552,6 +1552,14 @@
             },
             "loadNotices": {
               "type": "boolean"
+            },
+            "shimsPerBasePlate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "downAisleBracing": {
+              "type": "boolean"
             }
           }
         }

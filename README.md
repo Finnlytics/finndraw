@@ -222,6 +222,8 @@ model rather than typed in, with a CSV to send. No prices. What it counts
 | Decking panels | One a position on each beam level, when the run has decking |
 | Pallet supports | Two a position on each beam level, when the pallet doesn't reach from beam to beam (its depth into the rack is less than the frame's), or when set |
 | Base plates and floor anchors | A base plate under each upright (two to a frame, each lane upright, each cantilever column) and two anchors a plate (a planning figure, set per run) |
+| Shims (packing plates) | An allowance of two 1.5 mm shims a base plate (a planning figure, set per run); how many are used depends on the floor |
+| Spine and plan bracing | On drive-in, drive-through and shuttle racking, and on other racking when turned on: a braced bay in every five bays of each row, at least one, with a spine bracing set at its back (not on drive-through, open at the back) and a plan bracing set across its top (a planning figure) |
 | Beam locks | One at each end of each beam: four to a beam pair; tie beams and back beams on lane racking |
 | Load notices | One on each row's front, as EN 15635 asks for (not on shelving unless turned on) |
 | Row spacers | On each frame line of a back-to-back run: one for every 3 m of frame height, at least two (a planning figure) |
@@ -240,10 +242,26 @@ model rather than typed in, with a CSV to send. No prices. What it counts
 | Pick-to-light and put-to-light | One module a lit position |
 
 A run's "For the bill of materials" properties change its decking, turn its pallet supports, row
-spacers, end barriers, upright guards and load notices on or off, and set the anchors on each base plate;
-each shows its default. Bracing (part of each frame), shims, signs other than load notices, sprinklers,
-lighting and shuttle carriers aren't counted, and the list says so. The CSV has an empty "Part number"
-column for the supplier to fill in. Sizes are planning figures: the racking maker sizes the real parts and
+spacers, end barriers, upright guards, load notices and down-aisle bracing on or off, and set the anchors
+and shims on each base plate; each shows its default. Frame bracing (part of each upright frame), grout,
+signs other than load notices, sprinklers, lighting and shuttle carriers aren't counted, and the list says
+so. The CSV has a "Sources" column and an empty "Part number" column for the supplier to fill in.
+
+Bracing and shims are counted with planning figures, and each line carries its sources (`BOM_FIGURES` in
+`bom.ts`), listed under the bill of materials and in the CSV, with the planning figures marked as not
+confirmed:
+
+- **Shims.** BITO's shims for base plates are 1.5 mm and 4 mm thick, 120 by 105 or 150 by 105 mm, and
+  BITO allows shimming up to 10 mm under a base plate, with longer anchors past that
+  ([BITO](https://shop.bito.com/en-gb/p/shims-pv_9309/111137/588012)). SEMA says the codes of practice set
+  no limit on the number of shims, makers usually allow 3, 4 or 5 in a stack, and the anchor's fixture
+  thickness limits it ([Warehouse & Logistics News, 11 June 2024](https://warehousenews.co.uk/2024/06/is-this-your-problem-38/)).
+  The allowance of two a base plate is ours, to check against the floor survey.
+- **Bracing.** Spine bracing stands at the back of the rack and plan bracing between beams across the top,
+  and bracing down the aisle raises the frames' capacity ([Stow, Palrack](https://stow-group.com/wp-content/uploads/2024/07/palrack_en.pdf));
+  drive-in racks are braced across the top and in their rear plane ([Brown, Vautier and Shepherd, EQC,
+  1990](https://www.eqc.govt.nz/assets/Publications-Resources/211-Seismic-Design-Concepts-and-Standard-Details-for-Drive-In-Pallet-Rack-Structures-compressed.pdf)).
+  A braced bay in every five is ours: the racking maker sets the bracing from its design to EN 15512. Sizes are planning figures: the racking maker sizes the real parts and
 checks the loads against EN 15512 or ANSI MH16.1.
 
 ### Comparing with a saved file
@@ -706,9 +724,9 @@ The rules that matter:
   dimensions with more than two points are a chain. Its fields give FinnWMS's site view no shape to
   draw, so it leaves them out. Drawing only.
 - **Racking accessories.** A run's optional `accessories` (`decking` none, mesh, timber or steel,
-  `palletSupports`, `rowSpacers`, `endProtection`, `uprightGuards`, `loadNotices`, and
-  `anchorsPerBasePlate`, a whole number from 0 to 8) only change the bill of materials; each left out
-  takes its default for the racking type.
+  `palletSupports`, `rowSpacers`, `endProtection`, `uprightGuards`, `loadNotices`, `downAisleBracing`,
+  and `anchorsPerBasePlate` and `shimsPerBasePlate`, whole numbers from 0 to 8) only change the bill of
+  materials; each left out takes its default for the racking type.
 - **Revisions and sheets.** `revisions` (top level, optional) lists the drawing's revisions oldest
   first, each `{ number, date, by, description }` with the date as YYYY-MM-DD. `sheets` (top level,
   optional) are the printable sheets: `{ id, title, paper, orientation, scale, colour, drawingNumber,

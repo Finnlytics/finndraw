@@ -1194,7 +1194,13 @@ function AccessoriesSection({ el, set }: { el: Extract<Element, { type: 'racking
       <CheckField label="Upright guards" value={a.uprightGuards} fallback={d.uprightGuards} onChange={(v) => put({ uprightGuards: v })} hint="On each upright along a face worked by trucks" />
       <CheckField label="Load notices" value={a.loadNotices} fallback={d.loadNotices} onChange={(v) => put({ loadNotices: v })} hint="One on each row's front, as EN 15635 asks for" />
       {el.rackingType !== 'shelving' && (
-        <NumberField label="Anchors a base plate" value={a.anchorsPerBasePlate} min={0} max={8} integer onChange={(v) => put({ anchorsPerBasePlate: v })} hint={`A planning figure: ${d.anchorsPerBasePlate} when left empty. The maker sets it from the loads and the floor`} />
+        <>
+          <NumberField label="Anchors a base plate" value={a.anchorsPerBasePlate} min={0} max={8} integer onChange={(v) => put({ anchorsPerBasePlate: v })} hint={`A planning figure: ${d.anchorsPerBasePlate} when left empty. The maker sets it from the loads and the floor`} />
+          <NumberField label="Shims a base plate" value={a.shimsPerBasePlate} min={0} max={8} integer onChange={(v) => put({ shimsPerBasePlate: v })} hint={`A planning allowance: ${d.shimsPerBasePlate} when left empty. How many are used depends on the floor`} />
+        </>
+      )}
+      {el.rackingType !== 'shelving' && el.rackingType !== 'carton_flow' && el.rackingType !== 'cantilever' && (
+        <CheckField label="Down-aisle bracing" value={a.downAisleBracing} fallback={d.downAisleBracing} onChange={(v) => put({ downAisleBracing: v })} hint="Spine bracing at the back and plan bracing on top, a braced bay in every five" />
       )}
     </Section>
   );

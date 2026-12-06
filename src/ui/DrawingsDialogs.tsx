@@ -27,6 +27,8 @@ export function BomDialog() {
   const open = ed.drawings === 'bom';
   const bom = useMemo(() => (open ? billOfMaterials(ed.layout) : null), [open, ed.layout, ed.rev]);
   const name = (id: string) => ed.element(id)?.name ?? id;
+  // Each source once, in the order the lines name them.
+  const sources = useMemo(() => [...new Map((bom?.lines ?? []).flatMap((l) => l.sources ?? []).map((s) => [s.title, s])).values()], [bom]);
   return (
     <Dialog open={open} onOpenChange={(o) => ed.setDrawings(o ? 'bom' : null)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
@@ -52,7 +54,7 @@ export function BomDialog() {
                       {lines.map((l) => (
                         <tr key={`${l.item}${l.spec}${l.unit}`} className="border-b border-border/60 align-top last:border-b-0">
                           <td className="py-1 pr-3 font-medium">{l.item}</td>
-                          <td className="py-1 pr-3 text-muted-foreground" title={`${l.note ? `${l.note} ` : ''}From ${l.elementIds.map(name).join(', ')}`}>{l.spec}</td>
+                          <td className="py-1 pr-3 text-muted-foreground" title={`${l.note ? `${l.note} ` : ''}From ${l.elementIds.map(name).join(', ')}${l.sources?.length ? `. Sources below.` : ''}`}>{l.spec}</td>
                           <td className="py-1 text-right tabular-nums">{qty(l.quantity, l.unit)}</td>
                         </tr>
                       ))}
@@ -64,6 +66,19 @@ export function BomDialog() {
             <ul className="space-y-1 rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
               {bom.notes.map((n) => <li key={n}>{n}</li>)}
             </ul>
+            {sources.length > 0 && (
+              <div className="text-xs text-muted-foreground">
+                <p className="mb-1 font-semibold uppercase tracking-wider">Sources for the planning figures</p>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {sources.map((s) => (
+                    <li key={s.title}>
+                      {s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">{s.title}</a> : s.title}
+                      {!s.confirmed && <span> (not confirmed: check it)</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => downloadText(`${fileBase(ed.fileName)}.bom.csv`, bomCsv(ed.layout, bom), 'text/csv')}><Download />Download as CSV</Button>
               <p className="self-center text-xs text-muted-foreground">One line per item, with the elements it was counted from and how.</p>

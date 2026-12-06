@@ -25,7 +25,46 @@ export interface BomLine {
   elementIds: string[];
   /** How it was counted, where that isn't plain. */
   note?: string;
+  /** Where the figures it was counted with came from. */
+  sources?: BomSource[];
 }
+
+/** Where a figure came from. confirmed is true only when the figure was read in that source. */
+export interface BomSource {
+  title: string;
+  url?: string;
+  confirmed: boolean;
+}
+
+/**
+ * The figures bracing and shims are counted with, each with its source. The counts are planning figures, so they
+ * aren't confirmed; the limits they're checked against were read in their sources. No prices, as for every line.
+ */
+export const BOM_FIGURES = {
+  /** A braced bay of spine and plan bracing in every this many bays of a row, and at least one. */
+  bracedBayEvery: {
+    value: 5,
+    what: 'One braced bay in every five bays of a row, at least one, with spine bracing at its back and plan bracing across its top',
+    sources: [
+      { title: 'Planning figure: the racking maker sets the bracing from its design to EN 15512 (FEM 10.2.07 for drive-in and drive-through)', confirmed: false },
+      { title: 'Stow, Palrack pallet racking: spine bracing at the back of the rack, plan bracing between two beams, adding bracing down the aisle raises the frames\' capacity', url: 'https://stow-group.com/wp-content/uploads/2024/07/palrack_en.pdf', confirmed: true },
+      { title: 'Brown, Vautier and Shepherd, Seismic design concepts and standard details for drive-in pallet rack structures (EQC, 1990): drive-in racks braced across the top and in their rear plane', url: 'https://www.eqc.govt.nz/assets/Publications-Resources/211-Seismic-Design-Concepts-and-Standard-Details-for-Drive-In-Pallet-Rack-Structures-compressed.pdf', confirmed: true },
+    ] as BomSource[],
+  },
+  /** Shims allowed for each base plate, by default. */
+  shimsPerBasePlate: {
+    value: 2,
+    what: 'Two shims allowed for each base plate; how many are used depends on the floor',
+    sources: [
+      { title: 'Planning allowance: the installer shims each base plate to the floor; check against the floor survey', confirmed: false },
+      { title: 'BITO shims for base plates: 1.5 mm and 4 mm thick, 120 by 105 or 150 by 105 mm; shimming up to 10 mm a base plate, longer anchors past that', url: 'https://shop.bito.com/en-gb/p/shims-pv_9309/111137/588012', confirmed: true },
+      { title: 'SEMA in Warehouse & Logistics News, 11 June 2024: the codes set no limit on shims under a base plate; makers usually allow 3, 4 or 5 in a stack, and the anchor\'s fixture thickness limits it', url: 'https://warehousenews.co.uk/2024/06/is-this-your-problem-38/', confirmed: true },
+    ] as BomSource[],
+  },
+};
+
+/** The thickness of a shim on the list, from BITO's range (1.5 mm and 4 mm). */
+export const SHIM_MM = 1.5;
 
 export interface BillOfMaterials {
   lines: BomLine[];
@@ -58,6 +97,8 @@ export function rackAccessories(run: RackingRun): Required<RackAccessories> {
     uprightGuards: a.uprightGuards ?? (TRUCK_WORKED(run.rackingType) && run.rackingType !== 'very_narrow_aisle'),
     anchorsPerBasePlate: Math.max(0, Math.floor(a.anchorsPerBasePlate ?? ANCHORS_PER_BASE_PLATE)),
     loadNotices: a.loadNotices ?? run.rackingType !== 'shelving',
+    shimsPerBasePlate: Math.max(0, Math.floor(a.shimsPerBasePlate ?? BOM_FIGURES.shimsPerBasePlate.value)),
+    downAisleBracing: a.downAisleBracing ?? hasLanes(run),
   };
 }
 
@@ -124,7 +165,7 @@ const DECKING_LABELS: Record<Exclude<DeckingType, 'none'>, string> = { mesh: 'Me
 /** The bill of materials for a layout. */
 export function billOfMaterials(layout: Layout): BillOfMaterials {
   const lines = new Map<string, BomLine>();
-  const add = (group: BomGroup, item: string, spec: string, quantity: number, id: string, o: { unit?: BomLine['unit']; note?: string } = {}) => {
+  const add = (group: BomGroup, item: string, spec: string, quantity: number, id: string, o: { unit?: BomLine['unit']; note?: string; sources?: BomSource[] } = {}) => {
     if (!(quantity > 0)) return;
     const key = `${group}|${item}|${spec}|${o.unit ?? 'each'}`;
     const line = lines.get(key);
@@ -133,7 +174,7 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
       line.quantity = line.unit === 'each' ? line.quantity + quantity : Math.round((line.quantity + quantity) * 10) / 10;
       if (!line.elementIds.includes(id)) line.elementIds.push(id);
     } else {
-      lines.set(key, { group, item, spec, quantity, unit: o.unit ?? 'each', elementIds: [id], ...(o.note ? { note: o.note } : {}) });
+      lines.set(key, { group, item, spec, quantity, unit: o.unit ?? 'each', elementIds: [id], ...(o.note ? { note: o.note } : {}), ...(o.sources ? { sources: o.sources } : {}) });
     }
   };
   const notes: string[] = [];
@@ -175,7 +216,8 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
 
   notes.push(
     'Counted from the layout: frames, beams and parts follow each run\'s bays, levels, rows and positions. Sizes are planning figures; the racking maker sizes the real parts and checks the loads against EN 15512 or ANSI MH16.1.',
-    'Not counted: bracing (part of each frame), shims and packers, signs other than load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
+    'Not counted: frame bracing (part of each upright frame), grout under base plates, signs other than load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
+    `Bracing and shims are planning figures with their sources on each line: ${BOM_FIGURES.bracedBayEvery.what.toLowerCase()}, and ${BOM_FIGURES.shimsPerBasePlate.what.toLowerCase()}.`,
     'Beam lengths are the clear length between frames: the bay width less one upright.',
   );
   // By group, then each item where it first came up, so the sizes of one item sit together.
@@ -186,7 +228,7 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
   return { lines: all.sort((a, b) => order(a) - order(b)), notes };
 }
 
-type Add = (group: BomGroup, item: string, spec: string, quantity: number, id: string, o?: { unit?: BomLine['unit']; note?: string }) => void;
+type Add = (group: BomGroup, item: string, spec: string, quantity: number, id: string, o?: { unit?: BomLine['unit']; note?: string; sources?: BomSource[] }) => void;
 
 const EQUIPMENT_ITEMS: Record<string, string> = {
   packing_bench: 'Packing bench', charger: 'Battery charger', sprinkler_tank: 'Sprinkler tank', plant: 'Plant', workstation: 'Workstation',
@@ -250,6 +292,20 @@ function rackingLines(layout: Layout, run: RackingRun, add: Add) {
   if (acc.anchorsPerBasePlate > 0) {
     add('Racking', 'Floor anchor', 'for a base plate', uprights * acc.anchorsPerBasePlate, id, { note: `Planning figure: ${acc.anchorsPerBasePlate} a base plate. The maker sets the anchors from the loads and the floor slab.` });
   }
+  if (acc.shimsPerBasePlate > 0) {
+    add('Racking', 'Shim (packing plate)', `${SHIM_MM} mm, for a base plate`, uprights * acc.shimsPerBasePlate, id, {
+      note: `Planning allowance: ${acc.shimsPerBasePlate} a base plate, used where the floor needs it. Shimming under a base plate is limited (BITO allows up to 10 mm; makers usually 3 to 5 in a stack): past that, longer anchors or grout.`,
+      sources: BOM_FIGURES.shimsPerBasePlate.sources,
+    });
+  }
+  // Bracing down the aisle, in a braced bay every few bays of each row: spine bracing at the back of the lanes (not
+  // drive-through, open at the back) and plan bracing across the top. Cantilever has its own bracing sets above.
+  if (acc.downAisleBracing && t !== 'shelving' && t !== 'carton_flow' && t !== 'cantilever') {
+    const braced = Math.max(1, Math.ceil(run.bays / BOM_FIGURES.bracedBayEvery.value)) * rows;
+    const note = `Planning figure: one braced bay in every ${BOM_FIGURES.bracedBayEvery.value} bays of each row, at least one. The maker sets the bracing.`;
+    if (!throughLanes(run)) add('Racking', 'Spine bracing set', `for a bay ${mm(run.bayWidthMm)} wide, ${mm(H)} high, at the back`, braced, id, { note, sources: BOM_FIGURES.bracedBayEvery.sources });
+    add('Racking', 'Plan bracing set', `for a bay ${mm(run.bayWidthMm)} wide, ${mm(D)} deep, across the top`, braced, id, { note, sources: BOM_FIGURES.bracedBayEvery.sources });
+  }
   if (beamRacking(t) || t === 'carton_flow') {
     add('Racking', 'Beam lock', 'safety lock at a beam end', 4 * run.bays * raised * rows, id, { note: 'One at each end of each beam: four to a beam pair.' });
   } else if (hasLanes(run)) {
@@ -310,7 +366,8 @@ const csvField = (v: string | number) => {
 export function bomCsv(layout: Layout, bom = billOfMaterials(layout)): string {
   const name = (id: string) => layout.elements.find((e) => e.id === id)?.name ?? id;
   // Part number is left empty for the supplier to fill in with their own.
-  const rows: (string | number)[][] = [['Group', 'Item', 'Specification', 'Quantity', 'Unit', 'From', 'Note', 'Part number']];
-  for (const l of bom.lines) rows.push([l.group, l.item, l.spec, l.quantity, l.unit, l.elementIds.map(name).join('; '), l.note ?? '', '']);
+  const rows: (string | number)[][] = [['Group', 'Item', 'Specification', 'Quantity', 'Unit', 'From', 'Note', 'Sources', 'Part number']];
+  const sources = (l: BomLine) => (l.sources ?? []).map((s) => `${s.title}${s.url ? ` (${s.url})` : ''}${s.confirmed ? '' : ' [not confirmed]'}`).join('; ');
+  for (const l of bom.lines) rows.push([l.group, l.item, l.spec, l.quantity, l.unit, l.elementIds.map(name).join('; '), l.note ?? '', sources(l), '']);
   return rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
 }

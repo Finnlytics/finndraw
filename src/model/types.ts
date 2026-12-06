@@ -529,6 +529,10 @@ export interface RackAccessories {
   anchorsPerBasePlate?: number;
   /** A load notice on each row's front, as EN 15635 asks for. Default on for racking with beams, rails or arms. */
   loadNotices?: boolean;
+  /** Shims (packing plates) allowed for each base plate. Default 2, a planning allowance; 0 leaves them off the list. */
+  shimsPerBasePlate?: number;
+  /** Spine bracing at the back and plan bracing across the top, in a braced bay every few bays. Default on for drive-in, drive-through and shuttle racking. */
+  downAisleBracing?: boolean;
 }
 
 export const PICK_LIGHT_TYPES = ['pick_to_light', 'put_to_light'] as const;
