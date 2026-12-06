@@ -10,7 +10,7 @@ import { MOBILE_BASE_MM, UPRIGHT_MM, hasLanes, palletFaceMm, rackCells, rackRows
 import type { Conveyor, DeckingType, Layout, Point, RackAccessories, RackingRun, RackingType } from './types';
 import { DOCK_BUMPER } from './standards';
 import { closestOnSegment, dist, pointInPolygon, toWorld } from './vec2';
-import { bumperParts } from './views';
+import { bumperParts } from './scene';
 
 export const BOM_GROUPS = ['Racking', 'Shelving', 'Protection', 'Doors and docks', 'Conveyors and sortation', 'Mezzanines', 'Equipment', 'Picking'] as const;
 export type BomGroup = (typeof BOM_GROUPS)[number];

@@ -6,6 +6,7 @@ import { type ComponentLibrary, findComponent } from './components';
 import { rackingPreset } from './defaults';
 import { STAIR_GOING_MM, buildingEdge, doorPlace, mezzanineStairs, ofType, rowCells, runBase, sorterDestinations, stripQuads, uniquePoints } from './geometry';
 import { BEAM_MM, MOBILE_BASE_MM, UPRIGHT_MM, deckThickness, hasDecks, hasLanes, rackCells, rackRows, runLength } from './racking';
+import { DOCK_BUMPER } from './standards';
 import type { Door, Element, Layout, Point, Side, ZoneType } from './types';
 import { add, cross, deg, dist, lerp, norm, rotate, scale, signedArea, sub } from './vec2';
 import { sweptPath } from './swept';
@@ -21,7 +22,7 @@ export type Material =
   | 'floor' | 'wall' | 'column' | 'rack_upright' | 'rack_beam' | 'rack_deck' | 'pallet' | 'load'
   | 'door_dock' | 'door_roller' | 'door_personnel' | 'leveller' | 'shelter' | 'aisle' | 'road' | 'marking'
   | 'parking' | 'gate' | 'logger' | 'door_curtain' | 'mezzanine' | 'handrail' | 'conveyor' | 'equipment' | 'area' | 'kerb' | 'swept'
-  | `zone_${ZoneType}`;
+  | 'bumper' | `zone_${ZoneType}`;
 
 /** A box centred on `center` (plan x, y and height z), turned about z by rotationDeg. */
 export interface BoxSolid {
@@ -141,6 +142,22 @@ function buildingSolids(layout: Layout, el: Extract<Element, { type: 'building' 
   }
 }
 
+/** Whether a door has bumpers: as it says, or by default a dock door with a sill above the yard. */
+export const hasBumpers = (d: Door) => d.bumpers ?? (d.doorType === 'dock' && (d.sillHeightMm ?? 0) > 0);
+
+/**
+ * A door's two bumpers, as a face sees them (and the 3D view, a dock face and the bill of materials all use them): either side of the leveller (or of a 2 m wide space where there's no
+ * leveller, as narrow as the door allows), their tops at the sill. Across from the door's centre.
+ */
+export function bumperParts(d: Door): { x: number; z: number; w: number; h: number }[] {
+  const sill = d.sillHeightMm ?? 0;
+  if (!hasBumpers(d) || sill <= 0) return [];
+  const b = DOCK_BUMPER;
+  const inner = (d.leveller?.widthMm ?? Math.min(2000, Math.max(0, d.widthMm - 2 * b.widthMm))) / 2 + b.gapMm;
+  const z = Math.max(0, sill - b.heightMm), h = sill - z;
+  return [{ x: -inner - b.widthMm, z, w: b.widthMm, h }, { x: inner, z, w: b.widthMm, h }];
+}
+
 function doorSolids(layout: Layout, d: Door, out: Solid[]) {
   const p = doorPlace(layout, d);
   if (!p) return;
@@ -170,6 +187,16 @@ function doorSolids(layout: Layout, d: Door, out: Solid[]) {
     }
     const hood = beamBetween(d.id, 'shelter', add(out0, scale(proj, 0.5)), add(out1, scale(proj, 0.5)), 600, sill + d.heightMm, sill + d.heightMm + 400);
     if (hood) out.push(hood);
+  }
+  // The bumpers on the wall's outside face, standing out from it by their projection. Across runs as a face
+  // elevation sees it (inward turned a quarter clockwise), so the two views put each bumper in the same place.
+  const right: Point = [p.edge.inward[1], -p.edge.inward[0]];
+  const outward = scale(p.edge.inward, -DOCK_BUMPER.projectionMm);
+  for (const b of bumperParts(d)) {
+    const q0 = add(p.center, scale(right, b.x)), q1 = add(p.center, scale(right, b.x + b.w));
+    const mid = scale(outward, 0.5);
+    const s = beamBetween(d.id, 'bumper', add(q0, mid), add(q1, mid), DOCK_BUMPER.projectionMm, b.z, b.z + b.h);
+    if (s) out.push(s);
   }
 }
 

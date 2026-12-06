@@ -127,7 +127,7 @@ Run one heavy command (install, build, test run) at a time.
   and change the other, with a hand-checked test in `bom.test.ts`. Planning figures (row spacers per
   frame line, when pallets need supports, anchors a base plate) say so in their notes, and the ones with a
   source (bracing, frame bracing members and shims, `BOM_FIGURES`; dock bumpers, `DOCK_BUMPER` in `standards.ts`,
-  which the dock face draws too) carry it on their lines with a `confirmed` flag, as components do.
+  placed by `bumperParts` in `scene.ts`, which the dock face, the 3D view and sections all draw) carry it on their lines with a `confirmed` flag, as components do.
   No prices; the CSV's part number column is left for the supplier.
 - **The MCP server writes only valid layouts.** `change` in `mcp/src/server.ts` refuses a change that
   breaks the schema or adds an error `validateLayout` didn't find before (a dangling id, a door on a

@@ -31,7 +31,7 @@ const MATERIAL_TOKEN: Record<string, string> = {
   door_personnel: '--fd-door-personnel', leveller: '--fd-leveller', shelter: '--fd-column', aisle: '--fd-aisle', road: '--fd-road',
   marking: '--fd-marking', parking: '--fd-parking', gate: '--fd-gate', logger: '--fd-logger', door_curtain: '--fd-door-roller',
   mezzanine: '--fd-mezzanine', handrail: '--fd-rack-beam', conveyor: '--fd-conveyor', equipment: '--fd-equipment', area: '--fd-area',
-  kerb: '--fd-kerb', swept: '--fd-swept',
+  kerb: '--fd-kerb', swept: '--fd-swept', bumper: '--fd-road',
 };
 
 const ZONE_TOKEN: Record<string, string> = {

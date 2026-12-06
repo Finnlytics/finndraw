@@ -210,7 +210,7 @@ settings beside it:
     width over the first door of each size, and the sill (the dock height), door heads, shelters' tops and the
     wall's height up the left. Bumpers are 102 mm (4 in) deep, as MHI's Dock Planning 101 gives them; their
     250 by 500 mm face, 50 mm outside the leveller (or a 2 m space where there's none), is a planning size
-    (`DOCK_BUMPER` in `standards.ts`). The 3D view doesn't draw bumpers yet.
+    (`DOCK_BUMPER` in `standards.ts`). The 3D view and sections draw the same bumpers on the wall's outside face.
   - A **3D view** is a picture of the site from a direction you choose (degrees round from east and down),
     marked not to scale.
 - **Your company's title block**: a company name, logo, up to four address lines, up to four fields of
@@ -1087,7 +1087,7 @@ Not built yet, in no particular order:
   aisles' sides.
 - Picking dimensions in the 3D view (they're drawn there, but selected on the plan), and automatic
   dimensions for a sorter's chute spacing.
-- Bumpers in the 3D view, placing a section by dragging its line on the plan (the print dialog takes an
+- Placing a section by dragging its line on the plan (the print dialog takes an
   angle and a distance), details drawn
   in a circle, more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
   can set the page size, but the person still chooses Save as PDF and 100%).

@@ -7,8 +7,7 @@
  */
 import { ELEVATION_DIM_OFFSET_MM, type ElevationPartKind } from './elevation';
 import { buildingEdge, doorPlace, findElement, ofType, wallEdge } from './geometry';
-import { type Material, type Solid, sceneSolids } from './scene';
-import { DOCK_BUMPER } from './standards';
+import { type Material, type Solid, bumperParts, sceneSolids } from './scene';
 import type { Dimension, Door, Layout, Point, Sheet, SheetPanel } from './types';
 import { add, bounds, dist, dot, norm, perp, rotate, scale, sub } from './vec2';
 
@@ -269,22 +268,6 @@ export function faceTitle(layout: Layout, t: FaceTarget): string {
   const b = findElement(layout, t.buildingId, 'building');
   const docks = ofType(layout, 'door').some((d) => d.buildingId === t.buildingId && d.edge === t.edge && d.doorType === 'dock');
   return `${b?.name ?? 'Building'}, ${docks ? 'dock face' : 'face'} ${(t.edge ?? 0) + 1} elevation`;
-}
-
-/** Whether a door has bumpers: as it says, or by default a dock door with a sill above the yard. */
-export const hasBumpers = (d: Door) => d.bumpers ?? (d.doorType === 'dock' && (d.sillHeightMm ?? 0) > 0);
-
-/**
- * A door's two bumpers, as a face sees them: either side of the leveller (or of a 2 m wide space where there's no
- * leveller, as narrow as the door allows), their tops at the sill. Across from the door's centre.
- */
-export function bumperParts(d: Door): { x: number; z: number; w: number; h: number }[] {
-  const sill = d.sillHeightMm ?? 0;
-  if (!hasBumpers(d) || sill <= 0) return [];
-  const b = DOCK_BUMPER;
-  const inner = (d.leveller?.widthMm ?? Math.min(2000, Math.max(0, d.widthMm - 2 * b.widthMm))) / 2 + b.gapMm;
-  const z = Math.max(0, sill - b.heightMm), h = sill - z;
-  return [{ x: -inner - b.widthMm, z, w: b.widthMm, h }, { x: inner, z, w: b.widthMm, h }];
 }
 
 /** How far a dock shelter's pads stand either side of the door's centre, as the 3D view draws them. */

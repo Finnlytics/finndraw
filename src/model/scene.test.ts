@@ -71,6 +71,39 @@ describe('walls with doors in 3D', () => {
   });
 });
 
+describe('dock bumpers in 3D', () => {
+  /** A building 40 m by 20 m with a dock door at 1200 mm on its south face, centred 6000 along it, with a 2000 wide leveller. */
+  function dock(extra: Partial<Door> = {}): Layout {
+    const l = createLayout({ name: 'Dock' });
+    addElement(l, { type: 'building', id: 'b', outline: rect(0, 0, 40000, 20000), heightMm: 10000, wallThicknessMm: 250 });
+    addElement(l, {
+      type: 'door', id: 'd', buildingId: 'b', edge: 0, offsetMm: 6000, doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1200,
+      leveller: { levellerType: 'hydraulic_swing_lip', lengthMm: 2500, widthMm: 2000 }, ...extra,
+    });
+    return l;
+  }
+
+  it('stand either side of the leveller on the outside face, where the dock face draws them, their tops at the dock height', () => {
+    const l = dock();
+    const bumpers = boxesOf(l, 'd', 'bumper');
+    expect(bumpers).toHaveLength(2);
+    // As the face elevation: 50 outside the leveller's sides, 250 wide; 102 out from the wall into the yard; 700 to 1200 high.
+    const spans = bumpers.map((b) => {
+      const xs = corners(b).map((c) => Math.round(c[0])), ys = corners(b).map((c) => Math.round(c[1]));
+      return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), ...zRange(b).map(Math.round)];
+    }).sort((p, q) => p[0] - q[0]);
+    expect(spans).toEqual([[4700, 4950, -102, 0, 700, 1200], [7050, 7300, -102, 0, 700, 1200]]);
+  });
+
+  it('are left out when the door says so, and by default at the yard\'s level', () => {
+    expect(boxesOf(dock({ bumpers: false }), 'd', 'bumper')).toHaveLength(0);
+    expect(boxesOf(dock({ sillHeightMm: 0 }), 'd', 'bumper')).toHaveLength(0);
+    // Asked for on a door with a dock height but no leveller: either side of a 2000 wide space.
+    const spans = boxesOf(dock({ leveller: null }), 'd', 'bumper').map((b) => Math.round(Math.min(...corners(b).map((c) => c[0])))).sort((p, q) => p - q);
+    expect(spans).toEqual([4700, 7050]);
+  });
+});
+
 describe('loads in 3D', () => {
   it('draw shelving loads at the load height given, not a fixed 350 mm', () => {
     const l = createLayout({ name: 'Shelves' });
