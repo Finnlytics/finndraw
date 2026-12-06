@@ -180,7 +180,7 @@ settings beside it:
 - **The title block**, bottom right: the site's name, the drawing's title, its number, the latest
   revision and its date, drawn by, the scale, the sheet size, a north arrow (from the site's north) and
   a scale bar. To its left go the revisions (latest first) and a legend of what's drawn, or in a strip
-  above on a narrow sheet.
+  above when they don't fit beside it whole (a narrow sheet, or an A3 with a company's title block).
 
 - **Views beside the plan**: up to three more views, to the right of the plan on a landscape sheet and
   below it on a portrait one. A racking run's **elevation**, seen from its front or back at a standard

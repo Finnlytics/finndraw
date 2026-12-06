@@ -124,10 +124,13 @@ export function sheetLayout(sheet: Pick<Sheet, 'paper' | 'orientation' | 'legend
   let legend: Rect | null = null;
   let legendColumns = 0;
   if (legendColumnsWanted) {
-    // As many columns as fit beside what's in the strip already, or in the next strip.
+    // Beside what's in the bottom strip when every column fits there, else in the strip above, where it has the
+    // width of the sheet. Squeezing it into what's left beside a wide title block (a company's own, and the
+    // revisions) left one column and most of the entries off.
     const room = (i: number) => frame.w - (strips[i]?.used ?? 0);
-    const strip = room(0) >= LEGEND_MIN_W ? 0 : 1;
-    legendColumns = Math.max(1, Math.min(legendColumnsWanted, Math.floor(room(strip) / LEGEND_COLUMN_W)));
+    const whole = legendColumnsWanted * LEGEND_COLUMN_W;
+    const strip = room(0) >= whole ? 0 : room(1) >= whole || room(1) > room(0) ? 1 : 0;
+    legendColumns = Math.max(1, Math.min(legendColumnsWanted, Math.floor(Math.max(room(strip), LEGEND_MIN_W) / LEGEND_COLUMN_W)));
     const w = legendColumns * LEGEND_COLUMN_W;
     strips[strip] ??= { used: 0 };
     strips[strip].used += w;

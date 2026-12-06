@@ -107,6 +107,24 @@ describe('a company\'s title block and views beside the plan', () => {
     expect(own.revisions!.x).toBe(plain.revisions!.x - COMPANY_W);
   });
 
+  it('keeps the whole legend on an A3 with a company\'s title block, in the strip above when it won\'t fit beside', () => {
+    const tbW = titleBlockWidth({ company: 'Acme Storage' });
+    // 25 entries want three columns; beside a company's title block and the revisions there's room for one.
+    const s = sheetLayout({ paper: 'A3', orientation: 'landscape' }, { revisions: 1, legendEntries: 25, titleBlockW: tbW });
+    expect(s.legendColumns * s.legendRows).toBeGreaterThanOrEqual(25);
+    expect(s.legend!.y).toBe(s.titleBlock.y - STRIP_H);
+    expect(s.drawing.h).toBe(s.frame.h - 2 * STRIP_H);
+    // A legend that fits beside stays there, and the drawing keeps its height.
+    const few = sheetLayout({ paper: 'A3', orientation: 'landscape' }, { revisions: 1, legendEntries: 8, titleBlockW: tbW });
+    expect(few.legendColumns).toBe(1);
+    expect(few.legend!.y).toBe(few.titleBlock.y);
+    expect(few.drawing.h).toBe(few.frame.h - STRIP_H);
+    // Without the company's part, three columns fit beside.
+    const plain = sheetLayout({ paper: 'A3', orientation: 'landscape' }, { revisions: 1, legendEntries: 25 });
+    expect(plain.legendColumns).toBe(3);
+    expect(plain.legend!.y).toBe(plain.titleBlock.y);
+  });
+
   it('puts views in a column right of the plan on landscape, and in a row below it on portrait', () => {
     const land = sheetLayout({ paper: 'A3', orientation: 'landscape', panels: [{ kind: 'elevation', runId: 'r' }, { kind: '3d' }] }, { revisions: 0, legendEntries: 0 });
     expect(land.plan.w).toBeCloseTo(land.drawing.w * PLAN_SHARE);
