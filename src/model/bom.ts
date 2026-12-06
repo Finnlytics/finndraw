@@ -40,6 +40,9 @@ const TRUCK_WORKED = (t: RackingType) => t !== 'shelving' && t !== 'carton_flow'
 export const ROW_SPACER_PITCH_MM = 3000;
 export const rowSpacersPerFrame = (heightMm: number) => Math.max(2, Math.ceil(heightMm / ROW_SPACER_PITCH_MM));
 
+/** Floor anchors on each base plate: a planning figure. The maker sets the real number from the loads and the slab. */
+export const ANCHORS_PER_BASE_PLATE = 2;
+
 /** How far past a run's end to look for what stands there (another run, a wall) before calling the end open. */
 const END_PROBE_MM = 500;
 
@@ -53,6 +56,8 @@ export function rackAccessories(run: RackingRun): Required<RackAccessories> {
     rowSpacers: a.rowSpacers ?? (run.configuration === 'back_to_back' && run.rackingType !== 'shelving' && run.rackingType !== 'carton_flow'),
     endProtection: a.endProtection ?? TRUCK_WORKED(run.rackingType),
     uprightGuards: a.uprightGuards ?? (TRUCK_WORKED(run.rackingType) && run.rackingType !== 'very_narrow_aisle'),
+    anchorsPerBasePlate: Math.max(0, Math.floor(a.anchorsPerBasePlate ?? ANCHORS_PER_BASE_PLATE)),
+    loadNotices: a.loadNotices ?? run.rackingType !== 'shelving',
   };
 }
 
@@ -170,7 +175,7 @@ export function billOfMaterials(layout: Layout): BillOfMaterials {
 
   notes.push(
     'Counted from the layout: frames, beams and parts follow each run\'s bays, levels, rows and positions. Sizes are planning figures; the racking maker sizes the real parts and checks the loads against EN 15512 or ANSI MH16.1.',
-    'Not counted: base plates and anchors, bracing, beam locks, shims, floor fixings, signage and load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
+    'Not counted: bracing (part of each frame), shims and packers, signs other than load notices, sprinklers, lighting, and shuttle carriers (how many depends on throughput).',
     'Beam lengths are the clear length between frames: the bay width less one upright.',
   );
   // By group, then each item where it first came up, so the sizes of one item sit together.
@@ -235,6 +240,25 @@ function rackingLines(layout: Layout, run: RackingRun, add: Add) {
     if (acc.palletSupports) add('Racking', 'Pallet support', `${mm(D)} deep frame`, 2 * per * run.bays * raised * rows, id, { note: 'Two on each position of each beam level.' });
   }
 
+  // What holds it down and together: a base plate under every upright, its anchors, and a lock at each beam end.
+  const uprights = t === 'shelving' ? 0
+    : t === 'cantilever' ? frameLines * rows
+    : hasLanes(run) ? frameLines * (Math.max(1, Math.ceil(D / 2500)) + 1) * rows
+    : 2 * frameLines * rows;
+  const plateNote = t === 'cantilever' ? 'One under each column.' : 'One under each upright: two to a frame.';
+  add('Racking', 'Base plate', t === 'cantilever' ? 'for a cantilever column' : `for a ${mm(H)} upright`, uprights, id, { note: plateNote });
+  if (acc.anchorsPerBasePlate > 0) {
+    add('Racking', 'Floor anchor', 'for a base plate', uprights * acc.anchorsPerBasePlate, id, { note: `Planning figure: ${acc.anchorsPerBasePlate} a base plate. The maker sets the anchors from the loads and the floor slab.` });
+  }
+  if (beamRacking(t) || t === 'carton_flow') {
+    add('Racking', 'Beam lock', 'safety lock at a beam end', 4 * run.bays * raised * rows, id, { note: 'One at each end of each beam: four to a beam pair.' });
+  } else if (hasLanes(run)) {
+    add('Racking', 'Beam lock', 'safety lock at a beam end', 2 * (2 * run.bays * rows + (t === 'drive_in' ? run.bays * raised * rows : 0)), id, { note: 'One at each end of each tie beam and back beam.' });
+  }
+  if (acc.loadNotices) {
+    add('Protection', 'Load notice', 'safe working loads for the run', rows, id, { note: 'One on each row\'s front, as EN 15635 asks for. The maker supplies the figures.' });
+  }
+
   // Protection.
   if (acc.rowSpacers && run.configuration === 'back_to_back') {
     const flue = runDepth(run) - 2 * D;
@@ -285,7 +309,8 @@ const csvField = (v: string | number) => {
 /** The bill of materials as CSV, one line per item, with the names of the elements each came from. */
 export function bomCsv(layout: Layout, bom = billOfMaterials(layout)): string {
   const name = (id: string) => layout.elements.find((e) => e.id === id)?.name ?? id;
-  const rows: (string | number)[][] = [['Group', 'Item', 'Specification', 'Quantity', 'Unit', 'From', 'Note']];
-  for (const l of bom.lines) rows.push([l.group, l.item, l.spec, l.quantity, l.unit, l.elementIds.map(name).join('; '), l.note ?? '']);
+  // Part number is left empty for the supplier to fill in with their own.
+  const rows: (string | number)[][] = [['Group', 'Item', 'Specification', 'Quantity', 'Unit', 'From', 'Note', 'Part number']];
+  for (const l of bom.lines) rows.push([l.group, l.item, l.spec, l.quantity, l.unit, l.elementIds.map(name).join('; '), l.note ?? '', '']);
   return rows.map((r) => r.map(csvField).join(',')).join('\r\n') + '\r\n';
 }

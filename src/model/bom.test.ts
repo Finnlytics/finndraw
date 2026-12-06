@@ -103,9 +103,44 @@ describe('bill of materials, checked by hand against a small site', () => {
   it('writes CSV with a header and quotes fields with commas', () => {
     const csv = bomCsv(l);
     const rows = csv.trim().split('\r\n');
-    expect(rows[0]).toBe('Group,Item,Specification,Quantity,Unit,From,Note');
-    expect(rows).toContain('Racking,Upright frame,"8000 mm high, 1100 mm deep",8,each,Run A,');
+    expect(rows[0]).toBe('Group,Item,Specification,Quantity,Unit,From,Note,Part number');
+    expect(rows).toContain('Racking,Upright frame,"8000 mm high, 1100 mm deep",8,each,Run A,,');
     expect(rows.length).toBe(lines.length + 1);
+  });
+});
+
+describe('what holds the racking down and together', () => {
+  it('counts base plates, anchors, beam locks and load notices', () => {
+    const { lines } = billOfMaterials(small());
+    // A: 4 frame lines on 2 rows, two uprights a frame: 16 plates. B: 3 frame lines on 1 row: 6. Shelving has feet.
+    expect(qty(lines, 'Base plate', 'for a 8000 mm upright')).toBe(16);
+    expect(qty(lines, 'Base plate', 'for a 6000 mm upright')).toBe(6);
+    // Two a plate.
+    expect(qty(lines, 'Floor anchor')).toBe(44);
+    // Four to a beam pair. A: 3 bays, 3 beam levels, 2 rows: 18 pairs. B: 2 bays, 2 levels: 4 pairs.
+    expect(qty(lines, 'Beam lock')).toBe(88);
+    // One on each row's front of A and B; none on the shelving.
+    expect(qty(lines, 'Load notice')).toBe(3);
+  });
+
+  it('counts anchors as set, or none', () => {
+    const l = small();
+    (l.elements.find((e) => e.id === 'A') as RackingRun).accessories = { anchorsPerBasePlate: 1, loadNotices: false };
+    (l.elements.find((e) => e.id === 'B') as RackingRun).accessories = { decking: 'mesh', anchorsPerBasePlate: 0 };
+    const { lines } = billOfMaterials(l);
+    expect(qty(lines, 'Floor anchor')).toBe(16);
+    expect(qty(lines, 'Load notice')).toBe(1);
+    expect(validateSchema(l)).toEqual([]);
+  });
+
+  it('counts lane racking\'s uprights and tie beam locks', () => {
+    const l = createLayout({ name: 'Drive-in' });
+    // 2 bays, 2400 deep: posts front, back and one between (ceil(2400 / 2500) + 1 = 2 a lane line), 3 lane lines.
+    addElement(l, { type: 'racking_run', id: 'DI', rackingType: 'drive_in', position: [0, 0], bays: 2, depthMm: 2400, levels: [0, 1800, 3600], configuration: 'single', uprightHeightMm: 6000 });
+    const { lines } = billOfMaterials(l);
+    expect(qty(lines, 'Base plate')).toBe(6);
+    // Tie beams front and back of each bay (4), back beams on each raised level of each bay (4): 8 beams, two ends each.
+    expect(qty(lines, 'Beam lock')).toBe(16);
   });
 });
 
@@ -113,7 +148,7 @@ describe('racking accessories', () => {
   it('fills in each default and takes an override', () => {
     const l = small();
     const a = l.elements.find((e) => e.id === 'A') as RackingRun;
-    expect(rackAccessories(a)).toEqual({ decking: 'none', palletSupports: false, rowSpacers: true, endProtection: true, uprightGuards: true });
+    expect(rackAccessories(a)).toEqual({ decking: 'none', palletSupports: false, rowSpacers: true, endProtection: true, uprightGuards: true, anchorsPerBasePlate: 2, loadNotices: true });
     a.accessories = { endProtection: false, uprightGuards: false, rowSpacers: false };
     const { lines } = billOfMaterials(l);
     expect(find(lines, 'Row spacer')).toEqual([]);

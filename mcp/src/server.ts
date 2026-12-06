@@ -151,14 +151,16 @@ Drawings for contractors and suppliers
   dock door centres running along each face with two or more doors), a zone, area, mezzanine, column grid, wall,
   piece of equipment, parking, trailer bays or marshalling lanes, replacing the ones made for it before.
 - racking_run accessories: { decking none|mesh|timber|steel, palletSupports, rowSpacers, endProtection,
-  uprightGuards }, each optional with a default for the racking type (pallet supports when the pallet doesn't reach
-  from beam to beam, row spacers on back-to-back runs, end barriers and upright guards on racking worked by trucks,
-  guide rails instead of guards for very narrow aisle). They only change the bill of materials.
+  uprightGuards, loadNotices, anchorsPerBasePlate 0..8 }, each optional with a default for the racking type
+  (pallet supports when the pallet doesn't reach from beam to beam, row spacers on back-to-back runs, end
+  barriers and upright guards on racking worked by trucks, guide rails instead of guards for very narrow aisle,
+  load notices on all but shelving, two anchors a base plate). They only change the bill of materials.
 - bill_of_materials takes off racking and equipment from the layout: frames by height and depth, beam pairs by
   clear length and the load on a level, decking, pallet supports, row spacers, end-of-aisle barriers (only at run
-  ends open to the floor), upright guards, lane parts for drive-in, shuttle and push-back, shelving bays and
-  shelves, doors, levellers, shelters, restraints, conveyors by length, sorters and chutes, mezzanines, equipment
-  and pick-to-light modules, with counts and no prices. It can write CSV.
+  ends open to the floor), upright guards, base plates, floor anchors, beam locks, load notices, lane parts for
+  drive-in, shuttle and push-back, shelving bays and shelves, doors, levellers, shelters, restraints, conveyors by
+  length, sorters and chutes, mezzanines, equipment and pick-to-light modules, with counts and no prices. It can
+  write CSV, with an empty part number column for the supplier.
 - revisions (top level, optional): [{ number, date YYYY-MM-DD, by, description }], oldest first. A printed sheet's
   title block shows the latest. add_revision adds one.
 - sheets (top level, optional): printable sheets the editor keeps: { id, title, paper A4..A0 or ANSI_A..ANSI_E,

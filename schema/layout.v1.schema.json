@@ -1435,6 +1435,14 @@
             },
             "uprightGuards": {
               "type": "boolean"
+            },
+            "anchorsPerBasePlate": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "loadNotices": {
+              "type": "boolean"
             }
           }
         }

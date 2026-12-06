@@ -491,6 +491,10 @@ export interface RackAccessories {
   endProtection?: boolean;
   /** A guard on each upright along a face worked by trucks. Default on for racking worked by trucks, except very narrow aisle racking, which has guide rails. */
   uprightGuards?: boolean;
+  /** Floor anchors on each base plate. Default 2, a planning figure; 0 leaves anchors off the list. */
+  anchorsPerBasePlate?: number;
+  /** A load notice on each row's front, as EN 15635 asks for. Default on for racking with beams, rails or arms. */
+  loadNotices?: boolean;
 }
 
 export const PICK_LIGHT_TYPES = ['pick_to_light', 'put_to_light'] as const;

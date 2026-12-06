@@ -1192,6 +1192,10 @@ function AccessoriesSection({ el, set }: { el: Extract<Element, { type: 'racking
       {el.configuration === 'back_to_back' && <CheckField label="Row spacers" value={a.rowSpacers} fallback={d.rowSpacers} onChange={(v) => put({ rowSpacers: v })} />}
       <CheckField label="End-of-aisle barriers" value={a.endProtection} fallback={d.endProtection} onChange={(v) => put({ endProtection: v })} hint="At each end open to the floor" />
       <CheckField label="Upright guards" value={a.uprightGuards} fallback={d.uprightGuards} onChange={(v) => put({ uprightGuards: v })} hint="On each upright along a face worked by trucks" />
+      <CheckField label="Load notices" value={a.loadNotices} fallback={d.loadNotices} onChange={(v) => put({ loadNotices: v })} hint="One on each row's front, as EN 15635 asks for" />
+      {el.rackingType !== 'shelving' && (
+        <NumberField label="Anchors a base plate" value={a.anchorsPerBasePlate} min={0} max={8} integer onChange={(v) => put({ anchorsPerBasePlate: v })} hint={`A planning figure: ${d.anchorsPerBasePlate} when left empty. The maker sets it from the loads and the floor`} />
+      )}
     </Section>
   );
 }
