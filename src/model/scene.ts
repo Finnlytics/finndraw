@@ -4,10 +4,10 @@
  */
 import { type ComponentLibrary, findComponent } from './components';
 import { rackingPreset } from './defaults';
-import { STAIR_GOING_MM, doorPlace, mezzanineStairs, ofType, rowCells, runBase, sorterDestinations, stripQuads, uniquePoints } from './geometry';
+import { STAIR_GOING_MM, buildingEdge, doorPlace, mezzanineStairs, ofType, rowCells, runBase, sorterDestinations, stripQuads, uniquePoints } from './geometry';
 import { BEAM_MM, MOBILE_BASE_MM, UPRIGHT_MM, deckThickness, hasDecks, hasLanes, rackCells, rackRows, runLength } from './racking';
 import type { Door, Element, Layout, Point, Side, ZoneType } from './types';
-import { add, deg, dist, edges, lerp, rotate, scale, sub } from './vec2';
+import { add, cross, deg, dist, lerp, norm, rotate, scale, signedArea, sub } from './vec2';
 import { sweptPath } from './swept';
 
 /** How far a carton flow bed falls from the back to the pick face, drawn in steps. A planning value. */
@@ -77,34 +77,68 @@ const DOOR_MATERIAL: Record<Door['doorType'], Material> = {
   dock: 'door_dock', roller_shutter: 'door_roller', personnel: 'door_personnel', high_speed: 'door_roller', strip_curtain: 'door_curtain', cold_room: 'door_personnel',
 };
 
+/** An opening in a run of wall: from t0 to t1 along it, from its sill up to its top. */
+interface Opening { t0: number; t1: number; sill: number; top: number }
+
+/**
+ * A run of wall from along(from) to along(to), with openings cut in it. Openings are clamped to the run, and where
+ * two overlap the gap is as wide and as tall as both together, so a door is never walled over by its neighbour.
+ */
+function wallRun(id: string, along: (t: number) => Point, from: number, to: number, thickness: number, height: number, openings: Opening[], out: Solid[]) {
+  const ops = openings.map((o) => ({ ...o, t0: Math.max(o.t0, from), t1: Math.min(o.t1, to) })).filter((o) => o.t1 - o.t0 >= 1);
+  const cuts = [...new Set([from, to, ...ops.flatMap((o) => [o.t0, o.t1])])].sort((a, b) => a - b);
+  const piece = (t0: number, t1: number, z0: number, z1: number) => {
+    const s = beamBetween(id, 'wall', along(t0), along(t1), thickness, z0, z1);
+    if (s) out.push(s);
+  };
+  // Pieces of the same kind side by side are drawn as one.
+  let run: { t0: number; t1: number; key: string; spans: [number, number][] } | null = null;
+  const flush = () => {
+    if (run) for (const [z0, z1] of run.spans) piece(run.t0, run.t1, z0, z1);
+    run = null;
+  };
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const t0 = cuts[i], t1 = cuts[i + 1];
+    const over = ops.filter((o) => o.t0 <= t0 + 1e-6 && o.t1 >= t1 - 1e-6);
+    const spans: [number, number][] = over.length
+      ? [[0, Math.min(...over.map((o) => o.sill))], [Math.max(...over.map((o) => o.top)), height]]
+      : [[0, height]];
+    const key = JSON.stringify(spans);
+    if (run && run.key === key && Math.abs(run.t1 - t0) < 1e-6) run.t1 = t1;
+    else {
+      flush();
+      run = { t0, t1, key, spans };
+    }
+  }
+  flush();
+}
+
+const doorOpening = (d: Door): Opening => {
+  const sill = d.sillHeightMm ?? 0;
+  return { t0: d.offsetMm - d.widthMm / 2, t1: d.offsetMm + d.widthMm / 2, sill, top: sill + d.heightMm };
+};
+
 function buildingSolids(layout: Layout, el: Extract<Element, { type: 'building' }>, out: Solid[]) {
   out.push({ kind: 'slab', elementId: el.id, material: 'floor', polygon: el.outline, z0: -150, z1: 0 });
-  const doors = ofType(layout, 'door').filter((d) => d.buildingId === el.id);
-  edges(el.outline).forEach(([a, b], i) => {
-    const place = (d: Door) => doorPlace(layout, d);
-    const onEdge = doors.filter((d) => d.edge === i).map((d) => ({ d, p: place(d)! })).filter((x) => x.p)
-      .sort((x, y) => x.d.offsetMm - y.d.offsetMm);
-    const t = el.wallThicknessMm;
-    const inward = onEdge[0]?.p.edge.inward ?? (() => {
-      const dir = scale(sub(b, a), 1 / Math.max(dist(a, b), 1e-9));
-      return [-dir[1], dir[0]] as Point;
-    })();
-    // Wall centreline sits half a thickness inside the outline.
-    const shift = (p: Point) => add(p, scale(inward, t / 2));
-    let from = a;
-    const wall = (p: Point, q: Point, z0: number, z1: number) => {
-      const s = beamBetween(el.id, 'wall', shift(p), shift(q), t, z0, z1);
-      if (s) out.push(s);
-    };
-    for (const { d, p } of onEdge) {
-      wall(from, p.a, 0, el.heightMm);
-      const sill = d.sillHeightMm ?? 0;
-      wall(p.a, p.b, 0, sill);
-      wall(p.a, p.b, sill + d.heightMm, el.heightMm);
-      from = p.b;
-    }
-    wall(from, b, 0, el.heightMm);
-  });
+  const doors = ofType(layout, 'door').filter((d) => d.buildingId === el.id && !d.wallId);
+  const n = el.outline.length;
+  const ccw = signedArea(el.outline) >= 0;
+  const t = el.wallThicknessMm;
+  const dirOf = (i: number) => norm(sub(el.outline[(i + 1) % n], el.outline[i]));
+  // A corner that turns back into the building leaves a square open on its inside, so each wall meeting there
+  // runs on by the wall's thickness.
+  const reflex = (v: number) => {
+    const turn = cross(dirOf((v - 1 + n) % n), dirOf(v));
+    return ccw ? turn < -1e-9 : turn > 1e-9;
+  };
+  for (let i = 0; i < n; i++) {
+    const e = buildingEdge(el, i);
+    if (!e || e.length < 1) continue;
+    // The wall's centreline sits half a thickness inside the outline.
+    const along = (s: number) => add(add(e.a, scale(e.dir, s)), scale(e.inward, t / 2));
+    const openings = doors.filter((d) => d.edge === i).map(doorOpening);
+    wallRun(el.id, along, reflex(i) ? -t : 0, e.length + (reflex((i + 1) % n) ? t : 0), t, el.heightMm, openings, out);
+  }
 }
 
 function doorSolids(layout: Layout, d: Door, out: Solid[]) {
@@ -141,26 +175,11 @@ function doorSolids(layout: Layout, d: Door, out: Solid[]) {
 
 /** A wall element, with openings where doors are in it. */
 function wallSolids(layout: Layout, el: Extract<Element, { type: 'wall' }>, out: Solid[]) {
-  const doors = ofType(layout, 'door').filter((d) => d.wallId === el.id).map((d) => ({ d, p: doorPlace(layout, d) }))
-    .filter((x): x is { d: Door; p: NonNullable<ReturnType<typeof doorPlace>> } => !!x.p).sort((x, y) => x.d.offsetMm - y.d.offsetMm);
-  const dir = sub(el.end, el.start);
   const L = dist(el.start, el.end);
   if (L < 1) return;
-  const at = (t: number): Point => add(el.start, scale(dir, t / L));
-  const push = (t0: number, t1: number, z0: number, z1: number) => {
-    const s = beamBetween(el.id, 'wall', at(t0), at(t1), el.thicknessMm, z0, z1);
-    if (s) out.push(s);
-  };
-  let from = 0;
-  for (const { d } of doors) {
-    const t0 = d.offsetMm - d.widthMm / 2, t1 = d.offsetMm + d.widthMm / 2;
-    push(from, t0, 0, el.heightMm);
-    const sill = d.sillHeightMm ?? 0;
-    push(t0, t1, 0, sill);
-    push(t0, t1, sill + d.heightMm, el.heightMm);
-    from = t1;
-  }
-  push(from, L, 0, el.heightMm);
+  const dir = sub(el.end, el.start);
+  const openings = ofType(layout, 'door').filter((d) => d.wallId === el.id).map(doorOpening);
+  wallRun(el.id, (t) => add(el.start, scale(dir, t / L)), 0, L, el.thicknessMm, el.heightMm, openings, out);
 }
 
 function mezzanineSolids(m: Extract<Element, { type: 'mezzanine' }>, out: Solid[]) {
@@ -351,6 +370,8 @@ function rackSolids(run: Extract<Element, { type: 'racking_run' }>, out: Solid[]
   if (o.loads === false) return;
   const preset = rackingPreset(run.rackingType);
   const loadH = run.loadHeightMm ?? (decks ? 300 : 1400);
+  // Cartons and shelf loads are drawn no taller than 350 mm unless the run says how tall its loads are.
+  const deckLoad = (h: number) => (run.loadHeightMm === undefined ? Math.min(h, 350) : h);
   const deep = Math.max(1, run.palletsDeep ?? preset.palletsDeep);
   for (const c of rackCells(run)) {
     const h = Math.min(loadH, c.size[2] - 80);
@@ -361,12 +382,12 @@ function rackSolids(run: Extract<Element, { type: 'racking_run' }>, out: Solid[]
       for (let k = 0; k < deep; k++) {
         const localOff = -c.size[1] / 2 + (k + 0.5) * each;
         const center = add(c.center, rotate([0, c.face === 'front' ? localOff : -localOff], run.rotationDeg));
-        out.push(box(run.id, 'load', center, c.z + (k * CARTON_FALL_MM) / deep, [c.size[0] * 0.85, each * 0.9, Math.min(h, 350)], run.rotationDeg));
+        out.push(box(run.id, 'load', center, c.z + (k * CARTON_FALL_MM) / deep, [c.size[0] * 0.85, each * 0.9, deckLoad(h)], run.rotationDeg));
       }
       continue;
     }
     if (decks) {
-      out.push(box(run.id, 'load', c.center, c.z, [c.size[0] * 0.8, c.size[1] * 0.8, Math.min(h, 350)], run.rotationDeg));
+      out.push(box(run.id, 'load', c.center, c.z, [c.size[0] * 0.8, c.size[1] * 0.8, deckLoad(h)], run.rotationDeg));
       continue;
     }
     // Pallets in a lane line up front to back, filling the depth.
