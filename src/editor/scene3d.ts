@@ -61,7 +61,7 @@ const CHANGE_MIX = 0.75;
 const DIM_LIFT_MM = 40;
 const DIM_SIZES = { gapMm: 200, pastMm: 300, tickMm: 250 };
 /** A dimension's figures, in screen pixels high. */
-const DIM_TEXT_PX = 13;
+const DIM_TEXT_PX = 11;
 
 const v3 = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
 
@@ -231,7 +231,39 @@ export class Scene3D {
     const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.light.position.copy(this.camera.position).addScaledVector(right, this.cam.distance * 0.4).add(new THREE.Vector3(0, 0, this.cam.distance * 0.8));
     this.light.target.position.copy(v3(this.cam.target));
+    this.declutter();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Leave off a dimension figure that would overlap one already shown, as the plan does where a chain is too crowded
+   * at its zoom: from where the camera is now, nearest first.
+   */
+  private declutter() {
+    if (!this.sprites.length) return;
+    const h = DIM_TEXT_PX * 1.4;
+    const p = new THREE.Vector3();
+    const placed = new Map<string, [number, number, number, number][]>();
+    const cell = (x: number, y: number) => `${Math.floor(x / 80)}:${Math.floor(y / 40)}`;
+    const shown = this.sprites.map(({ sprite, aspect }) => {
+      p.copy(sprite.position).project(this.camera);
+      return { sprite, aspect, x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height, z: p.z };
+    }).sort((a, b) => a.z - b.z);
+    for (const f of shown) {
+      const w = h * f.aspect;
+      // The figure sits just above its point on screen (its centre is set below it).
+      const r: [number, number, number, number] = [f.x - w / 2, f.y - h * 1.25, f.x + w / 2, f.y - h * 0.25];
+      let clash = f.z > 1 || f.z < -1;
+      for (let cx = Math.floor(r[0] / 80) - 1; !clash && cx <= Math.floor(r[2] / 80) + 1; cx++) {
+        for (let cy = Math.floor(r[1] / 40) - 1; !clash && cy <= Math.floor(r[3] / 40) + 1; cy++) {
+          clash = (placed.get(`${cx}:${cy}`) ?? []).some((q) => r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3]);
+        }
+      }
+      f.sprite.visible = !clash;
+      if (clash) continue;
+      const k = cell(f.x, f.y);
+      placed.set(k, [...(placed.get(k) ?? []), r]);
+    }
   }
 
   private clear() {
@@ -633,6 +665,7 @@ export class Scene3D {
         sprite.position.set(f.at[0], f.at[1], z);
         // Just above the line on screen, so the figure doesn't sit on it.
         sprite.center.set(0.5, -0.25);
+        sprite.renderOrder = 5;
         sprite.userData = { shared: true, sharedMaterial: true };
         this.content.add(sprite);
         this.sprites.push({ sprite, aspect: fig.aspect });
@@ -668,7 +701,8 @@ export class Scene3D {
     ctx.fillText(text, w / 2, h / 2);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, transparent: true, depthWrite: false });
+    // Drawn over everything, as annotations are: a figure half hidden behind racking can't be read.
+    const mat = new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, transparent: true, depthWrite: false, depthTest: false });
     const f = { tex, mat, aspect: w / h };
     this.figures.set(text, f);
     return f;
