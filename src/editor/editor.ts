@@ -118,6 +118,8 @@ export class Editor {
   units: Units = 'metric';
   view: ViewMode = 'split';
   showLoads = true;
+  /** Draw the layout's dimensions in the 3D view. */
+  dimensions3d = true;
 
   toolName: ToolName = 'select';
   tool!: Tool;
@@ -213,6 +215,7 @@ export class Editor {
         this.units = prefs.units ?? this.units;
         this.view = prefs.view ?? this.view;
         this.showLoads = prefs.showLoads ?? this.showLoads;
+        this.dimensions3d = prefs.dimensions3d ?? this.dimensions3d;
       }
     } catch {
       // Blocked storage: the defaults.
@@ -601,9 +604,15 @@ export class Editor {
     this.changed();
   }
 
+  setDimensions3d(on: boolean) {
+    this.dimensions3d = on;
+    this.savePrefs();
+    this.emit();
+  }
+
   private savePrefs() {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ units: this.units, view: this.view, showLoads: this.showLoads }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ units: this.units, view: this.view, showLoads: this.showLoads, dimensions3d: this.dimensions3d }));
     } catch {
       // Not saved; it's only a preference.
     }
@@ -932,6 +941,12 @@ export class Editor {
 
   endMove3d() {
     this.drag3d?.end();
+    this.drag3d = null;
+  }
+
+  /** The browser took the pointer from a move in 3D: put it back as it was, as Escape does. */
+  cancelMove3d() {
+    this.drag3d?.cancel();
     this.drag3d = null;
   }
 

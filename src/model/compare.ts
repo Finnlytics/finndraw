@@ -5,6 +5,7 @@
  */
 import { ELEMENT_LABELS } from './defaults';
 import { outlines } from './geometry';
+import { type Solid, sceneSolids } from './scene';
 import type { Element, ElementType, Layout, Point } from './types';
 import { type Units, formatLength } from './units';
 import { dist } from './vec2';
@@ -199,6 +200,24 @@ export function comparisonMarks(before: Layout, after: Layout, c: LayoutComparis
       was: a && kind !== 'added' && kind !== 'changed' ? outlines(before, a) : [],
     };
   });
+}
+
+/** A comparison as the 3D view shows it: the colour of each changed element, and where things were before. */
+export interface ComparisonScene {
+  /** Each changed element in the later layout, by id, with the change it's coloured for. */
+  kinds: Map<string, ChangeKind>;
+  /** The earlier layout's solids for what was removed, moved or resized, to draw see-through where they were. */
+  ghosts: (Solid & { change: ChangeKind })[];
+}
+
+export function comparisonScene(before: Layout, after: Layout, c: LayoutComparison): ComparisonScene {
+  const marks = comparisonMarks(before, after, c);
+  const kinds = new Map(marks.filter((m) => m.kind !== 'removed').map((m) => [m.id, m.kind]));
+  const was = new Map(marks.filter((m) => m.was.length).map((m) => [m.id, m.kind]));
+  const ghosts = was.size
+    ? sceneSolids(before, { loads: false }).filter((s) => was.has(s.elementId)).map((s) => ({ ...s, change: was.get(s.elementId)! }))
+    : [];
+  return { kinds, ghosts };
 }
 
 /** The comparison as a few lines of plain text, for the MCP server and a copy to paste. */

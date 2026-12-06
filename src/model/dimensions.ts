@@ -84,6 +84,33 @@ export function extensionLines(g: DimensionGeometry, gapMm: number, pastMm: numb
   });
 }
 
+/**
+ * A dimension as plain lines and figures in plan millimetres, for a view that can't draw at screen size (the 3D
+ * view): the dimension line, the extension lines, a tick across each foot (a circle's worth of short lines for a
+ * running dimension's first point), and where each figure goes with what it says.
+ */
+export function dimensionDrawing(d: Pick<Dimension, 'dimensionType' | 'points' | 'axis' | 'offsetMm' | 'text'>, o: { gapMm: number; pastMm: number; tickMm: number }): { lines: [Point, Point][]; figures: { at: Point; valueMm: number; text?: string }[] } | null {
+  const g = dimensionGeometry(d);
+  if (!g) return null;
+  const lines: [Point, Point][] = [[sub(g.line[0], scale(g.dir, o.pastMm / 2)), add(g.line[1], scale(g.dir, o.pastMm / 2))]];
+  for (const [a, b] of extensionLines(g, o.gapMm, o.pastMm)) if (dist(a, b) > 1e-6) lines.push([a, b]);
+  const slash = scale(norm(add(g.dir, g.normal)), o.tickMm);
+  g.feet.forEach((f, i) => {
+    if (d.dimensionType === 'running' && i === 0) {
+      // A small circle at the first point, as eight short lines.
+      const r = o.tickMm * 0.6;
+      for (let k = 0; k < 8; k++) {
+        const a0 = (k * Math.PI) / 4, a1 = ((k + 1) * Math.PI) / 4;
+        lines.push([add(f, [r * Math.cos(a0), r * Math.sin(a0)]), add(f, [r * Math.cos(a1), r * Math.sin(a1)])]);
+      }
+    } else lines.push([sub(f, slash), add(f, slash)]);
+  });
+  const single = g.segments.length === 1;
+  const figures = g.segments.map((s) => ({ at: s.at, valueMm: s.valueMm, ...(single && d.text ? { text: d.text } : {}) }));
+  if (d.dimensionType === 'running') figures.unshift({ at: g.feet[0], valueMm: 0 });
+  return { lines, figures };
+}
+
 /** A dimension's figure as drawings show it: whole millimetres with no unit in metric, feet and inches in imperial. */
 export function dimensionText(mm: number, units: Units): string {
   if (units === 'metric') return String(Math.round(mm));

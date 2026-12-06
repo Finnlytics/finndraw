@@ -1,11 +1,9 @@
-// The editor's history, duplicating, keeping and the 3D scene, without a browser: in Node the
+// The editor's history, duplicating and keeping, without a browser (the 3D scene is in scene3d.test.ts): in Node the
 // editor has no IndexedDB and keeps nothing until a test gives it a store.
-import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { addElement, createLayout } from '@/model/ops';
 import { Editor } from './editor';
 import { Keep, type KeepBackend, memoryBackend } from './keep';
-import { Scene3D } from './scene3d';
 import type { PtrEvt } from './tools';
 
 const at = (p: [number, number], x: number): PtrEvt => ({ p, x, y: 100, shift: false, alt: false });
@@ -158,18 +156,6 @@ describe('keeping in the browser', () => {
     expect(JSON.parse(r!.text!).elements).toHaveLength(2);
     expect(confirm).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
-  });
-});
-
-describe('the 3D scene', () => {
-  it('frees its instanced meshes when it rebuilds', () => {
-    const unitBox = new THREE.BoxGeometry(1, 1, 1);
-    const content = new THREE.Group();
-    const mesh = new THREE.InstancedMesh(unitBox, new THREE.MeshLambertMaterial(), 3);
-    content.add(mesh);
-    const spy = vi.spyOn(mesh, 'dispose');
-    (Scene3D.prototype as unknown as { clear(this: unknown): void }).clear.call({ content, unitBox, heatTextures: [], pickables: [] });
-    expect(spy).toHaveBeenCalled();
   });
 });
 
