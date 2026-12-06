@@ -60,7 +60,10 @@ describe('MCP server', () => {
     const auto = await call('auto_dimensions', { path: 'a.finndraw.json', ids: [run.added.id, b.added.id] });
     expect(auto.added.find((x: { name: string }) => x.name.endsWith('bays')).valuesMm).toEqual([2700, 2700, 2700]);
     expect(auto.added.find((x: { name: string }) => x.name.endsWith('width')).valuesMm).toEqual([40000]);
-    expect(await callError('auto_dimensions', { path: 'a.finndraw.json', ids: [d.added.id] })).toMatch(/racking runs, aisles and buildings/);
+    expect(await callError('auto_dimensions', { path: 'a.finndraw.json', ids: [d.added.id] })).toMatch(/automatic dimensions are for racking run, aisle, building, mezzanine/);
+    const m = await call('add_mezzanine', { path: 'a.finndraw.json', position: [20000, 15000], widthMm: 12000, depthMm: 8000, deckHeightMm: 3500 });
+    const mAuto = await call('auto_dimensions', { path: 'a.finndraw.json', ids: [m.added.id] });
+    expect(mAuto.added.map((x: { valuesMm: number[] }) => x.valuesMm)).toEqual([[12000], [8000]]);
     const bom = await call('bill_of_materials', { path: 'a.finndraw.json', csvPath: 'a.bom.csv' });
     expect(bom.lines.find((l: { item: string }) => l.item === 'Upright frame').quantity).toBe(8);
     expect(bom.lines.find((l: { item: string }) => l.item === 'Beam pair').quantity).toBe(18);

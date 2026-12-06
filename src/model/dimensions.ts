@@ -6,9 +6,9 @@
 import { buildingEdge, doorPlace, findElement, ofType } from './geometry';
 import type { ElementInput } from './ops';
 import { rackRows, runFootprint, runLength } from './racking';
-import type { Dimension, Layout, Point } from './types';
+import type { Dimension, Element, Layout, Point } from './types';
 import { type Units, formatLength } from './units';
-import { add, bounds, dist, dot, edges, lineCrossing, norm, perp, scale, sub, toWorld } from './vec2';
+import { add, bounds, dist, dot, edges, lineCrossing, norm, perp, scale, signedArea, sub, toWorld } from './vec2';
 
 /** One figure of a dimension: from a to b on the dimension line, with its value and where its text sits. */
 export interface DimensionSegment {
@@ -237,17 +237,124 @@ export function buildingDimensions(layout: Layout, id: string): DimInput[] {
   return out;
 }
 
+/** Which side of a polygon's edge is outside it, as the sign of an offset to the left of the edge's direction. */
+function outsideSign(poly: Point[]): 1 | -1 {
+  // Anticlockwise, the inside is to the left of each edge, so outside is a negative offset.
+  return signedArea(poly) > 0 ? -1 : 1;
+}
+
+const isRectangle = (poly: Point[]) => {
+  const b = bounds(poly);
+  return !!b && poly.length === 4 && poly.every((p) => (Math.abs(p[0] - b.min[0]) < 1 || Math.abs(p[0] - b.max[0]) < 1) && (Math.abs(p[1] - b.min[1]) < 1 || Math.abs(p[1] - b.max[1]) < 1));
+};
+
+/**
+ * Dimensions for an outline such as a zone's or an area's: its overall width below it and depth to its left, and
+ * when it isn't a plain rectangle, each of its edges outside it as well.
+ */
+export function outlineDimensions(forId: string, name: string, poly: Point[]): DimInput[] {
+  const b = bounds(poly);
+  if (!b || poly.length < 3) return [];
+  const out: DimInput[] = [];
+  const rect = isRectangle(poly);
+  if (!rect) {
+    const side = outsideSign(poly);
+    edges(poly).forEach(([a, c], i) => {
+      if (dist(a, c) >= 1) out.push(dim(forId, `edge:${i}`, `${name} edge ${i + 1}`, 'aligned', [a, c], side * AUTO_OFFSET_MM));
+    });
+  }
+  const far = AUTO_OFFSET_MM + (rect ? 0 : AUTO_STEP_MM);
+  out.push(dim(forId, 'width', `${name} width`, 'linear', [b.min, [b.max[0], b.min[1]]], -far, 'x'));
+  out.push(dim(forId, 'depth', `${name} depth`, 'linear', [b.min, [b.min[0], b.max[1]]], far, 'y'));
+  return out;
+}
+
+/**
+ * Dimensions for something drawn as a turned rectangle from a corner (a mezzanine, a row of parking or trailer bays,
+ * marshalling lanes): its cells chained along the front when there are two or more and no more than
+ * AUTO_MAX_BAYS (its overall length otherwise, or for one cell), and its depth across the left end.
+ */
+function rowDimensions(forId: string, name: string, at: Point, rotationDeg: number, cells: number, cellWidth: number, depth: number, cellWord: string, frontKey = 'length', depthKey = 'depth'): DimInput[] {
+  const w = (x: number, y: number) => toWorld(at, rotationDeg, [x, y]);
+  const out: DimInput[] = [];
+  const L = cells * cellWidth;
+  // The front runs along local x at y = 0, the rest standing to its left: outside is a negative offset.
+  if (cells > 1 && cells <= AUTO_MAX_BAYS) {
+    out.push(dim(forId, cellWord, `${name} ${cellWord}`, 'aligned', Array.from({ length: cells + 1 }, (_, i) => w(i * cellWidth, 0)), -AUTO_OFFSET_MM));
+  } else {
+    out.push(dim(forId, frontKey, `${name} ${frontKey}`, 'aligned', [w(0, 0), w(L, 0)], -AUTO_OFFSET_MM));
+  }
+  // Up the left end, from the front to the back: its left is outside.
+  out.push(dim(forId, depthKey, `${name} ${depthKey}`, 'aligned', [w(0, 0), w(0, depth)], AUTO_OFFSET_MM));
+  return out;
+}
+
+/**
+ * Dimensions for a column grid: the spacings chained along its first row and up its first column (the overall span
+ * past AUTO_MAX_BAYS spacings), outside the grid.
+ */
+function gridDimensions(g: Extract<Element, { type: 'column_grid' }>): DimInput[] {
+  const w = (x: number, y: number) => toWorld(g.origin, g.rotationDeg, [x, y]);
+  const name = g.name ?? 'Columns';
+  const out: DimInput[] = [];
+  const along = (count: number, step: number, axis: 'x' | 'y') => {
+    if (count < 2) return;
+    const at = (i: number) => (axis === 'x' ? w(i * step, 0) : w(0, i * step));
+    // Along x the grid stands to the left (outside is negative); up y, outside is the left (positive).
+    const off = (axis === 'x' ? -1 : 1) * (AUTO_OFFSET_MM + Math.max(g.widthMm, g.depthMm) / 2);
+    if (count - 1 <= AUTO_MAX_BAYS) out.push(dim(g.id, `spacing-${axis}`, `${name} spacing ${axis === 'x' ? 'across' : 'up'}`, 'aligned', Array.from({ length: count }, (_, i) => at(i)), off));
+    else out.push(dim(g.id, `span-${axis}`, `${name} span ${axis === 'x' ? 'across' : 'up'}`, 'aligned', [at(0), at(count - 1)], off));
+  };
+  along(g.countX, g.spacingXMm, 'x');
+  along(g.countY, g.spacingYMm, 'y');
+  return out;
+}
+
+/** Dimensions for a wall: its length along it, on its left. */
+function wallDimensions(wall: Extract<Element, { type: 'wall' }>): DimInput[] {
+  if (dist(wall.start, wall.end) < 1) return [];
+  return [dim(wall.id, 'length', `${wall.name ?? 'Wall'} length`, 'aligned', [wall.start, wall.end], wall.thicknessMm / 2 + AUTO_OFFSET_MM)];
+}
+
+/** Dimensions for a piece of equipment: its width along its front and its depth across its left side, or a tank's diameter. */
+function equipmentDimensions(eq: Extract<Element, { type: 'equipment' }>): DimInput[] {
+  const name = eq.name ?? 'Equipment';
+  if (eq.shape === 'cylinder') {
+    const r = eq.widthMm / 2;
+    return [dim(eq.id, 'width', `${name} diameter`, 'aligned', [add(eq.position, [-r, 0]), add(eq.position, [r, 0])], -(r + AUTO_OFFSET_MM))];
+  }
+  const w = (x: number, y: number) => toWorld(eq.position, eq.rotationDeg, [x, y]);
+  const hx = eq.widthMm / 2, hy = eq.depthMm / 2;
+  return [
+    dim(eq.id, 'width', `${name} width`, 'aligned', [w(-hx, -hy), w(hx, -hy)], -AUTO_OFFSET_MM),
+    dim(eq.id, 'depth', `${name} depth`, 'aligned', [w(-hx, -hy), w(-hx, hy)], AUTO_OFFSET_MM),
+  ];
+}
+
 /** The element types automatic dimensions can be made for. */
-export const AUTO_DIMENSION_TYPES = ['racking_run', 'aisle', 'building'] as const;
+export const AUTO_DIMENSION_TYPES = [
+  'racking_run', 'aisle', 'building', 'mezzanine', 'zone', 'area', 'column_grid', 'wall', 'equipment', 'parking', 'trailer_bays', 'marshalling_lanes',
+] as const;
 
 /** Automatic dimensions for an element, or none for a type that doesn't have them. Each carries the element's id in forId. */
 export function autoDimensions(layout: Layout, id: string): DimInput[] {
   const el = layout.elements.find((e) => e.id === id);
   if (!el) return [];
-  if (el.type === 'racking_run') return runDimensions(layout, id);
-  if (el.type === 'aisle') return aisleDimensions(layout, id);
-  if (el.type === 'building') return buildingDimensions(layout, id);
-  return [];
+  switch (el.type) {
+    case 'racking_run': return runDimensions(layout, id);
+    case 'aisle': return aisleDimensions(layout, id);
+    case 'building': return buildingDimensions(layout, id);
+    case 'mezzanine': return rowDimensions(el.id, el.name ?? 'Mezzanine', el.position, el.rotationDeg, 1, el.widthMm, el.depthMm, 'width', 'width');
+    case 'zone': return outlineDimensions(el.id, el.name, el.polygon);
+    case 'area': return outlineDimensions(el.id, el.name ?? 'Area', el.polygon);
+    case 'column_grid': return gridDimensions(el);
+    case 'wall': return wallDimensions(el);
+    case 'equipment': return equipmentDimensions(el);
+    case 'parking': return rowDimensions(el.id, el.name ?? 'Parking', el.position, el.rotationDeg, el.count, el.bayWidthMm, el.bayDepthMm, 'bays');
+    case 'trailer_bays': return rowDimensions(el.id, el.name ?? 'Trailer bays', el.position, el.rotationDeg, el.count, el.bayWidthMm, el.bayDepthMm, 'bays');
+    case 'marshalling_lanes': return rowDimensions(el.id, el.name ?? 'Marshalling lanes', el.position, el.rotationDeg, el.count, el.laneWidthMm, el.laneLengthMm, 'lanes', 'width', 'length');
+    default: return [];
+  }
 }
 
 /**

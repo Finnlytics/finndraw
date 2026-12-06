@@ -1149,12 +1149,20 @@ function DesignVehicleField() {
   );
 }
 
-/** Dimensions made automatically for a racking run, an aisle or a building. */
+/** What an element's automatic dimensions measure, in words, for the Add button. */
+const AUTO_WHAT: Record<string, string> = {
+  racking_run: 'its bays, length and depth', aisle: 'its clear width and length', building: 'its overall sizes and dock door centres',
+  mezzanine: 'its width and depth', zone: 'its overall sizes, and each edge when it isn\'t a rectangle', area: 'its overall sizes, and each edge when it isn\'t a rectangle',
+  column_grid: 'its column spacings both ways', wall: 'its length', equipment: 'its width and depth', parking: 'its bays and depth',
+  trailer_bays: 'its bays and depth', marshalling_lanes: 'its lanes and their length',
+};
+
+/** Dimensions made automatically for an element: a racking run, an aisle, a building, a zone and others. */
 function AutoDimensions({ el }: { el: Element }) {
   const ed = useEditor();
   if (ed.readOnly || !(AUTO_DIMENSION_TYPES as readonly string[]).includes(el.type)) return null;
   const has = dimensionsFor(ed.layout, el.id).length;
-  const what = el.type === 'racking_run' ? 'its bays, length and depth' : el.type === 'aisle' ? 'its clear width and length' : 'its overall sizes and dock door centres';
+  const what = AUTO_WHAT[el.type] ?? 'its sizes';
   return (
     <div className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-xs text-muted-foreground">
       <span>{has ? `${has} dimensions made for it. Again replaces them.` : `Dimensions for ${what}.`}</span>

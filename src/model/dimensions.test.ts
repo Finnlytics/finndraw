@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Dimension, type Layout, type Point, addAutoDimensions, addElement, autoDimensions, checkLayout, createLayout, deriveWms, dimensionGeometry,
-  dimensionText, dimensionValues, extensionLines, followDimensions, outlines, removeElement, sceneSolids, translateElement, updateElement, validateSchema,
+  dimensionText, dimensionValues, extensionLines, followDimensions, outlines, pointInPolygon, removeElement, sceneSolids, translateElement, updateElement, validateSchema,
 } from './index';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -221,5 +221,89 @@ describe('automatic dimensions following what they measure', () => {
     followDimensions(l);
     expect((l.elements.find((e) => e.id === 'mine') as Dimension).points).toEqual([[2000, 2000], [10100, 2000]]);
     expect(validateSchema(l)).toEqual([]);
+  });
+});
+
+describe('automatic dimensions for more element types', () => {
+  const values = (l: Layout, id: string, measures: string) =>
+    dimensionValues(l.elements.find((e) => e.type === 'dimension' && e.forId === id && e.measures === measures) as Dimension).map(Math.round);
+  const outside = (l: Layout, id: string, poly: Point[]) => {
+    // Every dimension line stands outside what it measures.
+    for (const d of l.elements.filter((e): e is Dimension => e.type === 'dimension' && e.forId === id)) {
+      const g = dimensionGeometry(d)!;
+      const mid: Point = [(g.line[0][0] + g.line[1][0]) / 2, (g.line[0][1] + g.line[1][1]) / 2];
+      expect(pointInPolygon(mid, poly)).toBe(false);
+    }
+  };
+
+  it('dimensions a mezzanine across its front and up its side, and follows it when it grows', () => {
+    const l = createLayout({ name: 'm' });
+    const m = addElement(l, { type: 'mezzanine', position: [10000, 10000], rotationDeg: 0, widthMm: 12000, depthMm: 8000, deckHeightMm: 3500 });
+    addAutoDimensions(l, m.id);
+    expect(values(l, m.id, 'width')).toEqual([12000]);
+    expect(values(l, m.id, 'depth')).toEqual([8000]);
+    outside(l, m.id, rect(10000, 10000, 22000, 18000));
+    updateElement(l, m.id, { widthMm: 15000 });
+    followDimensions(l);
+    expect(values(l, m.id, 'width')).toEqual([15000]);
+  });
+
+  it('dimensions a zone\'s overall sizes, and every edge when it isn\'t a rectangle', () => {
+    const l = createLayout({ name: 'z' });
+    const z = addElement(l, { type: 'zone', name: 'Chilled', zoneType: 'storage', polygon: rect(0, 0, 20000, 10000) });
+    addAutoDimensions(l, z.id);
+    expect(values(l, z.id, 'width')).toEqual([20000]);
+    expect(values(l, z.id, 'depth')).toEqual([10000]);
+    expect(l.elements.filter((e) => e.type === 'dimension')).toHaveLength(2);
+    outside(l, z.id, rect(0, 0, 20000, 10000));
+    const ell: Point[] = [[0, 0], [20000, 0], [20000, 5000], [10000, 5000], [10000, 10000], [0, 10000]];
+    const a = addElement(l, { type: 'area', areaType: 'office', polygon: ell });
+    addAutoDimensions(l, a.id);
+    expect(values(l, a.id, 'edge:2')).toEqual([10000]);
+    expect(l.elements.filter((e) => e.type === 'dimension' && e.forId === a.id)).toHaveLength(8);
+    outside(l, a.id, ell);
+  });
+
+  it('chains a column grid\'s spacings along its first row and up its first column', () => {
+    const l = createLayout({ name: 'g' });
+    const g = addElement(l, { type: 'column_grid', origin: [0, 0], rotationDeg: 0, countX: 4, countY: 3, spacingXMm: 12000, spacingYMm: 15000, widthMm: 400, depthMm: 400, heightMm: 10000 });
+    addAutoDimensions(l, g.id);
+    expect(values(l, g.id, 'spacing-x')).toEqual([12000, 12000, 12000]);
+    expect(values(l, g.id, 'spacing-y')).toEqual([15000, 15000]);
+    updateElement(l, g.id, { countX: 5 });
+    followDimensions(l);
+    expect(values(l, g.id, 'spacing-x')).toHaveLength(4);
+  });
+
+  it('dimensions a wall, a piece of equipment and a tank', () => {
+    const l = createLayout({ name: 'w' });
+    const w = addElement(l, { type: 'wall', start: [0, 0], end: [9000, 0], thicknessMm: 150, heightMm: 3000 });
+    const bench = addElement(l, { type: 'equipment', position: [5000, 5000], rotationDeg: 90, widthMm: 2000, depthMm: 800, heightMm: 900 });
+    const tank = addElement(l, { type: 'equipment', position: [20000, 5000], rotationDeg: 0, widthMm: 6000, depthMm: 6000, heightMm: 8000, shape: 'cylinder' });
+    for (const id of [w.id, bench.id, tank.id]) addAutoDimensions(l, id);
+    expect(values(l, w.id, 'length')).toEqual([9000]);
+    expect(values(l, bench.id, 'width')).toEqual([2000]);
+    expect(values(l, bench.id, 'depth')).toEqual([800]);
+    expect(values(l, tank.id, 'width')).toEqual([6000]);
+  });
+
+  it('chains parking, trailer bays and marshalling lanes along their front, with their depth', () => {
+    const l = createLayout({ name: 'y' });
+    const p = addElement(l, { type: 'trailer_bays', position: [0, 0], rotationDeg: 0, count: 5, bayWidthMm: 3500, bayDepthMm: 16000 });
+    const m = addElement(l, { type: 'marshalling_lanes', position: [0, 30000], rotationDeg: 0, count: 1, laneWidthMm: 1500, laneLengthMm: 12000 });
+    addAutoDimensions(l, p.id);
+    addAutoDimensions(l, m.id);
+    expect(values(l, p.id, 'bays')).toEqual([3500, 3500, 3500, 3500, 3500]);
+    expect(values(l, p.id, 'depth')).toEqual([16000]);
+    // One lane: its width, not a chain, and how long it is.
+    expect(values(l, m.id, 'width')).toEqual([1500]);
+    expect(values(l, m.id, 'length')).toEqual([12000]);
+    outside(l, p.id, rect(0, 0, 17500, 16000));
+  });
+
+  it('makes none for a type it has nothing to say about', () => {
+    const l = createLayout({ name: 'n' });
+    const r = addElement(l, { type: 'road', points: [[0, 0], [10000, 0]], widthMm: 7300 });
+    expect(autoDimensions(l, r.id)).toEqual([]);
   });
 });

@@ -139,13 +139,17 @@ Drawings for contractors and suppliers
   between each pair. The dimension line stands offsetMm from the first point, square to the direction measured:
   positive to the left looking along it, negative to the right. Points are plan points. A dimension drawn by hand
   stays where it is; an automatic one (forId, the element it was made for, and measures, what of it: bays, length
-  or depth for a run, width or length for an aisle, width, depth, edge:N or doors:N for a building) moves with its
+  or depth for a run, width or length for an aisle, width, depth, edge:N or doors:N for a building, width, depth
+  or edge:N for a zone or area, width and depth for a mezzanine or equipment, spacing-x and spacing-y (or span-x
+  and span-y past 30 spacings) for a column grid, length for a wall, bays or length and depth for parking and
+  trailer bays, lanes or width and length for marshalling lanes) moves with its
   element and follows it when it's resized, reshaped or turned, here as in the editor, keeping its offsetMm and
-  text. One that no longer applies (a run's bay chain past 30 bays) goes. Drawing only: the checks,
-  the 3D view and FinnWMS leave dimensions out. add_dimension adds one; auto_dimensions makes the usual ones for a
-  racking run (bays, length, depth), an aisle (clear width between the racking faces, length) or a building
-  (overall width and depth, every edge of an outline that isn't a rectangle, dock door centres running along each
-  face with two or more doors), replacing the ones made for it before.
+  text. One that no longer applies (a run's bay chain past 30 bays) goes. Drawing only: the checks and FinnWMS
+  leave dimensions out, and the editor's 3D view draws them as lines on the floor. add_dimension adds one;
+  auto_dimensions makes the usual ones for a racking run (bays, length, depth), an aisle (clear width between the
+  racking faces, length), a building (overall width and depth, every edge of an outline that isn't a rectangle,
+  dock door centres running along each face with two or more doors), a zone, area, mezzanine, column grid, wall,
+  piece of equipment, parking, trailer bays or marshalling lanes, replacing the ones made for it before.
 - racking_run accessories: { decking none|mesh|timber|steel, palletSupports, rowSpacers, endProtection,
   uprightGuards }, each optional with a default for the racking type (pallet supports when the pallet doesn't reach
   from beam to beam, row spacers on back-to-back runs, end barriers and upright guards on racking worked by trucks,
@@ -968,16 +972,16 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('auto_dimensions', {
-    description: 'Dimension a racking run (its bays, length and depth), an aisle (its clear width between the racking faces either side, and its length) or a building (overall width and depth, each edge of an outline that is not a rectangle, and the dock door centres running along each face with two or more doors). Replaces the dimensions made for that element before; hand-drawn ones are left alone. Pass several ids to do them all.',
+    description: 'Dimension a racking run (its bays, length and depth), an aisle (its clear width between the racking faces either side, and its length), a building (overall width and depth, each edge of an outline that is not a rectangle, and the dock door centres running along each face with two or more doors), a zone or area (overall width and depth, and each edge when it is not a rectangle), a mezzanine (width and depth), a column grid (its spacings along the first row and up the first column), a wall (its length), equipment (width and depth, or a tank\'s diameter), parking, trailer bays or marshalling lanes (the bays or lanes along the front, and their depth or length). Replaces the dimensions made for that element before; hand-drawn ones are left alone. Pass several ids to do them all.',
     inputSchema: {
       path: pathArg,
-      ids: z.array(z.string()).min(1).describe('Racking runs, aisles or buildings'),
+      ids: z.array(z.string()).min(1).describe('Elements of the types listed'),
     },
   }, wrap(({ path, ids }) => {
     const { result } = change(path, (l) => ids.flatMap((id) => {
       const el = l.elements.find((e) => e.id === id);
       if (!el) throw new Error(`No element with id ${id}`);
-      if (!(AUTO_DIMENSION_TYPES as readonly string[]).includes(el.type)) throw new Error(`${id} is a ${el.type}: automatic dimensions are for racking runs, aisles and buildings`);
+      if (!(AUTO_DIMENSION_TYPES as readonly string[]).includes(el.type)) throw new Error(`${id} is a ${el.type}: automatic dimensions are for ${AUTO_DIMENSION_TYPES.join(', ').replace(/_/g, ' ')}`);
       return addAutoDimensions(l, id);
     }));
     const dims = (result as Element[]).filter((e): e is Extract<Element, { type: 'dimension' }> => e.type === 'dimension');
