@@ -44,10 +44,10 @@ describe('MCP server', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_dimension', 'add_door', 'add_element', 'add_equipment',
-      'add_mezzanine', 'add_racking_run', 'add_revision', 'add_wall', 'add_yard_element', 'add_zone', 'auto_dimensions', 'bill_of_materials',
+      'add_mezzanine', 'add_racking_run', 'add_revision', 'add_sheet', 'add_wall', 'add_yard_element', 'add_zone', 'auto_dimensions', 'bill_of_materials',
       'check_swept_path', 'compare_layouts', 'create_site', 'describe_checks',
       'describe_format', 'export_wms', 'generate_site', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements',
-      'mapping_results', 'plan_mapping_study', 'remove_element', 'update_element', 'validate', 'yard_report',
+      'mapping_results', 'plan_mapping_study', 'remove_element', 'set_title_block', 'update_element', 'validate', 'yard_report',
     ]);
   });
 
@@ -80,6 +80,13 @@ describe('MCP server', () => {
     expect(c.site).toEqual(['revision B added']);
     expect(c.summary).toContain('bays 3 to 5');
     expect(await call('describe_format')).toContain('bill_of_materials');
+    const sheet = await call('add_sheet', { path: 'b.finndraw.json', title: 'Racking', panels: [{ kind: 'elevation', runId: run.added.id }, { kind: '3d' }] });
+    expect(sheet.sheet.panels).toHaveLength(2);
+    expect(sheet.elevations[0].dimensions.find((x: { name: string }) => x.name === 'Level heights').valuesMm).toEqual([1800, 3600, 5400]);
+    expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'elevation', runId: b.added.id }] })).toMatch(/isn't one/);
+    const tb = await call('set_title_block', { path: 'b.finndraw.json', company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
+    expect(tb.titleBlock).toEqual({ company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
+    expect((await call('set_title_block', { path: 'b.finndraw.json', note: 'Not for construction' })).titleBlock.company).toBe('Acme Storage');
   });
 
   it('imports a DXF drawing to trace over, with walls and columns from its layers', async () => {

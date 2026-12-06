@@ -6,7 +6,7 @@
 import { ELEMENT_LABELS, ZONE_LABELS } from './defaults';
 import { outlines } from './geometry';
 import { newId, ID_PREFIX } from './ids';
-import type { ElementType, Layout, PaperSize, Point, Sheet, ZoneType } from './types';
+import type { ElementType, Layout, PaperSize, Point, Sheet, TitleBlock, ZoneType } from './types';
 import { type Units } from './units';
 import { bounds } from './vec2';
 
@@ -47,6 +47,18 @@ export const LEGEND_COLUMN_W = 40;
 export const LEGEND_ROW_H = 5;
 export const LEGEND_HEAD_H = 7;
 const LEGEND_MIN_W = LEGEND_COLUMN_W;
+/** The company's part of the title block, to the left of the rest, when the layout has a title block of its own. */
+export const COMPANY_W = 64;
+/** The share of the drawing area the plan keeps when a sheet has more views beside it. */
+export const PLAN_SHARE = 0.6;
+/** The strip under each view beside the plan for its title and scale. */
+export const PANEL_TITLE_H = 7;
+
+/** Whether the layout's title block has anything of a company's own to show. */
+export const hasCompanyBlock = (tb?: TitleBlock) => !!(tb && (tb.company?.trim() || tb.logo || tb.lines?.some((l) => l.trim()) || tb.fields?.length));
+
+/** How wide the title block is: wider by the company's part when there is one. */
+export const titleBlockWidth = (tb?: TitleBlock) => TITLE_BLOCK_W + (hasCompanyBlock(tb) ? COMPANY_W : 0);
 
 /** The paper's size as it's printed: across, then down. */
 export function paperSize(sheet: Pick<Sheet, 'paper' | 'orientation'>): { w: number; h: number } {
@@ -61,9 +73,15 @@ export interface SheetLayout {
   paper: { w: number; h: number };
   /** The border round everything, a margin in from the edge of the paper. */
   frame: Rect;
-  /** Where the plan is drawn. */
+  /** The area above the title block, for the plan and any views beside it. */
   drawing: Rect;
+  /** Where the plan is drawn: all of the drawing area, or its larger part when there are more views. */
+  plan: Rect;
+  /** The views beside the plan (to its right on a landscape sheet, below it on a portrait one): each one's whole area and where its drawing goes, above its title. */
+  panels: { rect: Rect; view: Rect }[];
   titleBlock: Rect;
+  /** The company's part of the title block, at its left, when the layout has one. */
+  company: Rect | null;
   revisions: Rect | null;
   legend: Rect | null;
   /** Legend entries that fit, and how many columns they take. */
@@ -76,11 +94,11 @@ export interface SheetLayout {
  * the frame; the revisions table and the legend go to its left while they fit, and in a second strip above when they
  * don't. The drawing takes the rest.
  */
-export function sheetLayout(sheet: Pick<Sheet, 'paper' | 'orientation' | 'legend'>, o: { revisions: number; legendEntries: number }): SheetLayout {
+export function sheetLayout(sheet: Pick<Sheet, 'paper' | 'orientation' | 'legend' | 'panels'>, o: { revisions: number; legendEntries: number; titleBlockW?: number }): SheetLayout {
   const paper = paperSize(sheet);
   const m = SHEET_MARGIN_MM;
   const frame: Rect = { x: m, y: m, w: paper.w - 2 * m, h: paper.h - 2 * m };
-  const tbW = Math.min(TITLE_BLOCK_W, frame.w);
+  const tbW = Math.min(o.titleBlockW ?? TITLE_BLOCK_W, frame.w);
   // Boxes to place, right to left after the title block: the revisions table, then the legend.
   const legendRows = Math.floor((STRIP_H - LEGEND_HEAD_H) / LEGEND_ROW_H);
   const wantLegend = sheet.legend !== false && o.legendEntries > 0;
@@ -116,16 +134,42 @@ export function sheetLayout(sheet: Pick<Sheet, 'paper' | 'orientation' | 'legend
     legend = { x: frame.x + frame.w - strips[strip].used, y: bottom - STRIP_H * (strip + 1), w, h: STRIP_H };
   }
   const stripCount = strips.length;
+  const drawing: Rect = { x: frame.x, y: frame.y, w: frame.w, h: frame.h - STRIP_H * stripCount };
+  const { plan, panels } = drawingAreas(drawing, Math.min(sheet.panels?.length ?? 0, 3), sheet.orientation);
+  const titleBlock: Rect = { x: frame.x + frame.w - tbW, y: bottom - STRIP_H, w: tbW, h: STRIP_H };
   return {
     paper,
     frame,
-    drawing: { x: frame.x, y: frame.y, w: frame.w, h: frame.h - STRIP_H * stripCount },
-    titleBlock: { x: frame.x + frame.w - tbW, y: bottom - STRIP_H, w: tbW, h: STRIP_H },
+    drawing,
+    plan,
+    panels,
+    titleBlock,
+    company: tbW > TITLE_BLOCK_W ? { x: titleBlock.x, y: titleBlock.y, w: tbW - TITLE_BLOCK_W, h: STRIP_H } : null,
     revisions,
     legend,
     legendColumns,
     legendRows,
   };
+}
+
+/**
+ * The plan and the views beside it in a drawing area: on a landscape sheet the views stand in a column to the right
+ * of the plan, on a portrait one in a row below it, each with a strip under it for its title.
+ */
+export function drawingAreas(drawing: Rect, n: number, orientation: Sheet['orientation']): { plan: Rect; panels: { rect: Rect; view: Rect }[] } {
+  if (!n) return { plan: drawing, panels: [] };
+  const panels: { rect: Rect; view: Rect }[] = [];
+  const titled = (r: Rect) => ({ rect: r, view: { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - PANEL_TITLE_H - 3 } });
+  if (orientation === 'landscape') {
+    const pw = drawing.w * PLAN_SHARE;
+    const cw = drawing.w - pw, ch = drawing.h / n;
+    for (let i = 0; i < n; i++) panels.push(titled({ x: drawing.x + pw, y: drawing.y + i * ch, w: cw, h: ch }));
+    return { plan: { ...drawing, w: pw }, panels };
+  }
+  const ph = drawing.h * PLAN_SHARE;
+  const rh = drawing.h - ph, rw = drawing.w / n;
+  for (let i = 0; i < n; i++) panels.push(titled({ x: drawing.x + i * rw, y: drawing.y + ph, w: rw, h: rh }));
+  return { plan: { ...drawing, h: ph }, panels };
 }
 
 /** What a sheet draws: every element whose type isn't hidden. Pictures and CAD drawings are never printed. */
@@ -184,21 +228,22 @@ export function legendEntries(layout: Layout, sheet: Pick<Sheet, 'hiddenTypes'>)
 /** Where the plan sits on a sheet and at what scale, with whether it fits. */
 export function sheetView(layout: Layout, sheet: Sheet): SheetView {
   const legend = legendEntries(layout, sheet).length;
-  const lay = sheetLayout(sheet, { revisions: Math.min(layout.revisions?.length ?? 0, 1), legendEntries: legend });
+  const titleBlockW = titleBlockWidth(layout.titleBlock);
+  const lay = sheetLayout(sheet, { revisions: Math.min(layout.revisions?.length ?? 0, 1), legendEntries: legend, titleBlockW });
   const extent = sheetExtent(layout, sheet);
   const fitted = !sheet.scale;
-  const scale = fitted ? sheetFitScale(extent, lay.drawing) : sheet.scale;
+  const scale = fitted ? sheetFitScale(extent, lay.plan) : sheet.scale;
   const mid: Point = extent ? [(extent.min[0] + extent.max[0]) / 2, (extent.min[1] + extent.max[1]) / 2] : [0, 0];
   const center = sheet.center ?? mid;
   const fits = !extent || (
-    Math.abs(extent.min[0] - center[0]) <= (lay.drawing.w * scale) / 2 + 1 && Math.abs(extent.max[0] - center[0]) <= (lay.drawing.w * scale) / 2 + 1
-    && Math.abs(extent.min[1] - center[1]) <= (lay.drawing.h * scale) / 2 + 1 && Math.abs(extent.max[1] - center[1]) <= (lay.drawing.h * scale) / 2 + 1);
+    Math.abs(extent.min[0] - center[0]) <= (lay.plan.w * scale) / 2 + 1 && Math.abs(extent.max[0] - center[0]) <= (lay.plan.w * scale) / 2 + 1
+    && Math.abs(extent.min[1] - center[1]) <= (lay.plan.h * scale) / 2 + 1 && Math.abs(extent.max[1] - center[1]) <= (lay.plan.h * scale) / 2 + 1);
   let fitsOn: PaperSize | undefined;
   if (!fits && extent) {
     const order: PaperSize[] = sheet.paper.startsWith('ANSI') ? ['ANSI_A', 'ANSI_B', 'ANSI_C', 'ANSI_D', 'ANSI_E'] : ['A4', 'A3', 'A2', 'A1', 'A0'];
     fitsOn = order.find((p) => {
-      const l = sheetLayout({ ...sheet, paper: p }, { revisions: Math.min(layout.revisions?.length ?? 0, 1), legendEntries: legend });
-      return (extent.max[0] - extent.min[0]) <= l.drawing.w * scale && (extent.max[1] - extent.min[1]) <= l.drawing.h * scale;
+      const l = sheetLayout({ ...sheet, paper: p }, { revisions: Math.min(layout.revisions?.length ?? 0, 1), legendEntries: legend, titleBlockW });
+      return (extent.max[0] - extent.min[0]) <= l.plan.w * scale && (extent.max[1] - extent.min[1]) <= l.plan.h * scale;
     });
   }
   return { layout: lay, scale, fitted, center, fits, fitsOn };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Layout, type Point, PAPERS, addElement, createLayout, sheetFitScale, legendEntries, newSheet, paperSize, scaleBarLength, sheetLayout, sheetView,
+  type Layout, type Point, COMPANY_W, PANEL_TITLE_H, PAPERS, PLAN_SHARE, STRIP_H, addElement, createLayout, hasCompanyBlock, sheetFitScale, legendEntries, newSheet, paperSize, scaleBarLength, sheetLayout, sheetView, titleBlockWidth,
   validateSchema,
 } from './index';
 
@@ -90,5 +90,41 @@ describe('legend and saving', () => {
     expect(validateSchema(l)).toEqual([]);
     l.revisions[0].date = '5 Dec';
     expect(validateSchema(l).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a company\'s title block and views beside the plan', () => {
+  it('widens the title block for a company of its own', () => {
+    expect(hasCompanyBlock(undefined)).toBe(false);
+    expect(hasCompanyBlock({ note: 'Not for construction' })).toBe(false);
+    expect(hasCompanyBlock({ company: 'Acme Storage' })).toBe(true);
+    const plain = sheetLayout({ paper: 'A3', orientation: 'landscape' }, { revisions: 1, legendEntries: 4 });
+    const own = sheetLayout({ paper: 'A3', orientation: 'landscape' }, { revisions: 1, legendEntries: 4, titleBlockW: titleBlockWidth({ company: 'Acme Storage' }) });
+    expect(plain.company).toBeNull();
+    expect(own.company).toEqual({ x: own.titleBlock.x, y: own.titleBlock.y, w: COMPANY_W, h: STRIP_H });
+    expect(own.titleBlock.w).toBe(plain.titleBlock.w + COMPANY_W);
+    // The revisions move left to make room.
+    expect(own.revisions!.x).toBe(plain.revisions!.x - COMPANY_W);
+  });
+
+  it('puts views in a column right of the plan on landscape, and in a row below it on portrait', () => {
+    const land = sheetLayout({ paper: 'A3', orientation: 'landscape', panels: [{ kind: 'elevation', runId: 'r' }, { kind: '3d' }] }, { revisions: 0, legendEntries: 0 });
+    expect(land.plan.w).toBeCloseTo(land.drawing.w * PLAN_SHARE);
+    expect(land.panels).toHaveLength(2);
+    expect(land.panels[0].rect.x).toBeCloseTo(land.plan.x + land.plan.w);
+    expect(land.panels[1].rect.y).toBeCloseTo(land.panels[0].rect.y + land.panels[0].rect.h);
+    expect(land.panels[0].view.h).toBeLessThan(land.panels[0].rect.h - PANEL_TITLE_H + 0.01);
+    const port = sheetLayout({ paper: 'A3', orientation: 'portrait', panels: [{ kind: '3d' }] }, { revisions: 0, legendEntries: 0 });
+    expect(port.plan.h).toBeCloseTo(port.drawing.h * PLAN_SHARE);
+    expect(port.panels[0].rect.y).toBeCloseTo(port.plan.y + port.plan.h);
+    expect(port.panels[0].rect.w).toBeCloseTo(port.drawing.w);
+  });
+
+  it('fits the plan to its own part of the sheet', () => {
+    const l = createLayout({ name: 'Fit' });
+    addElement(l, { type: 'building', outline: [[0, 0], [60000, 0], [60000, 30000], [0, 30000]], heightMm: 10000 });
+    const alone = sheetView(l, newSheet());
+    const beside = sheetView(l, newSheet({ panels: [{ kind: '3d' }] }));
+    expect(beside.scale).toBeGreaterThan(alone.scale);
   });
 });

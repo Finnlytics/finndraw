@@ -30,3 +30,4 @@ export * from './dimensions';
 export * from './bom';
 export * from './compare';
 export * from './sheet';
+export * from './elevation';

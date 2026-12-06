@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Crosshair, Plus, Printer, Trash, X } from 'lucide-react';
+import { Crosshair, ImagePlus, Plus, Printer, Save, Trash, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { ELEMENT_LABELS } from '@/model/defaults';
 import { ofType } from '@/model/geometry';
+import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
 import {
-  LEGEND_COLUMN_W, LEGEND_HEAD_H, LEGEND_ROW_H, PAPERS, SHEET_GROUPS, SHEET_PRESETS, SHEET_SCALES, legendEntries, newSheet, scaleBarLength, scaleText,
-  sheetElements, sheetView,
+  LEGEND_COLUMN_W, LEGEND_HEAD_H, LEGEND_ROW_H, PAPERS, SHEET_GROUPS, SHEET_PRESETS, SHEET_SCALES, type Rect, legendEntries, newSheet, scaleBarLength, scaleText,
+  sheetElements, sheetFitScale, sheetView,
 } from '@/model/sheet';
-import { PAPER_SIZES, type ElementType, type Layout, type Revision, type Sheet, type ZoneType } from '@/model/types';
+import { PAPER_SIZES, type ElementType, type Layout, type Revision, type Sheet, type SheetPanel, type TitleBlock, type ZoneType } from '@/model/types';
+import { readPicture } from '@/editor/picture';
+import { snapshot3d } from '@/editor/scene3d';
 import type { Units } from '@/model/units';
 import { DimensionMarks } from './Dimensions';
-import { SelectField, TextField } from './Fields';
+import { NumberField, SelectField, TextField } from './Fields';
 import { ElementShape, Labels, ORDER, ZONE_CLASS } from './PlanView';
 import { useEditor } from './useEditor';
 
@@ -66,10 +69,14 @@ const longDate = (iso?: string) => {
  * A sheet of the plan as SVG in paper millimetres: the plan at its scale, then the legend, revisions and title block
  * along the bottom. Always drawn on white (light theme tokens), in colour or in greys.
  */
-export function SheetSvg({ layout, sheet, units, today, className, print }: { layout: Layout; sheet: Sheet; units: Units; today: string; className?: string; print?: boolean }) {
+export function SheetSvg({ layout, sheet, units, today, className, print, pictures }: {
+  layout: Layout; sheet: Sheet; units: Units; today: string; className?: string; print?: boolean;
+  /** Pictures of the 3D view for the sheet's 3D panels, by their index. */
+  pictures?: (string | null)[];
+}) {
   const v = sheetView(layout, sheet);
   const L = v.layout;
-  const d = L.drawing;
+  const d = L.plan;
   const shown = sheetElements(layout, sheet);
   const sorted = shown.filter((e) => e.type !== 'dimension').sort((a, b) => ORDER[a.type] - ORDER[b.type]);
   const labelled = { ...layout, elements: shown };
@@ -77,7 +84,9 @@ export function SheetSvg({ layout, sheet, units, today, className, print }: { la
   const revs = layout.revisions ?? [];
   const latest = revs[revs.length - 1];
   const legend = legendEntries(layout, sheet);
-  const tb = L.titleBlock;
+  // The title block's own part, right of the company's when there is one.
+  const own = layout.titleBlock;
+  const tb = L.company ? { ...L.titleBlock, x: L.titleBlock.x + L.company.w, w: L.titleBlock.w - L.company.w } : L.titleBlock;
   const bar = scaleBarLength(v.scale, units, Math.min(50, tb.w / 3 - 6));
   const barMm = bar.planMm / v.scale;
   const north = layout.site.northDeg ?? 0;
@@ -122,7 +131,12 @@ export function SheetSvg({ layout, sheet, units, today, className, print }: { la
         <DimensionMarks dims={ofType(labelled, 'dimension')} cam={cam} units={units} size={10} />
       </svg>
       <rect x={L.frame.x} y={L.frame.y} width={L.frame.w} height={L.frame.h} className="fill-none stroke-foreground" strokeWidth={0.5} />
-      {line(L.frame.x, d.y + d.h, L.frame.x + L.frame.w, d.y + d.h, 0.5)}
+      {line(L.frame.x, L.drawing.y + L.drawing.h, L.frame.x + L.frame.w, L.drawing.y + L.drawing.h, 0.5)}
+
+      {/* Views beside the plan */}
+      {(sheet.panels ?? []).slice(0, L.panels.length).map((p, i) => (
+        <SheetPanelView key={i} layout={layout} panel={p} area={L.panels[i]} units={units} picture={pictures?.[i] ?? null} />
+      ))}
 
       {/* Legend */}
       {L.legend && (
@@ -180,8 +194,9 @@ export function SheetSvg({ layout, sheet, units, today, className, print }: { la
         {cell(tb.x, rowY[3], leftW * 0.42, 'Drawn by', sheet.drawnBy ?? latest?.by ?? '', 2.8)}
         {cell(tb.x + leftW * 0.42, rowY[3], leftW * 0.24, 'Scale', `${scaleText(v.scale)}`, 2.8)}
         {cell(tb.x + leftW * 0.66, rowY[3], leftW * 0.34, 'Sheet', `${PAPERS[sheet.paper].label.replace(/ \(.*\)$/, '')} ${sheet.orientation}`, 2.8)}
-        {text(tb.x + 1.5, tb.y + tb.h - 3.4, units === 'metric' ? 'Dimensions in millimetres. Check dimensions on site.' : 'Dimensions in feet and inches. Check dimensions on site.', 1.9, 'fill-muted-foreground')}
+        {text(tb.x + 1.5, tb.y + tb.h - 3.4, own?.note?.trim() || (units === 'metric' ? 'Dimensions in millimetres. Check dimensions on site.' : 'Dimensions in feet and inches. Check dimensions on site.'), 1.9, 'fill-muted-foreground')}
         {text(tb.x + 1.5, tb.y + tb.h - 1.2, 'Drawn with FinnDraw', 1.7, 'fill-muted-foreground')}
+        {L.company && <CompanyBlock tb={own ?? {}} r={L.company} />}
         {/* North arrow */}
         <g transform={`translate(${tb.x + leftW + 28} ${tb.y + 16}) rotate(${-north})`}>
           <circle r={8} className="fill-none stroke-foreground" strokeWidth={0.25} />
@@ -200,6 +215,123 @@ export function SheetSvg({ layout, sheet, units, today, className, print }: { la
       </g>
     </svg>
   );
+}
+
+/** Text cut to fit a width on the sheet, at a size in millimetres. */
+const fit = (t: string, w: number, size: number) => (t.length * size * 0.55 > w ? `${t.slice(0, Math.max(3, Math.floor(w / (size * 0.55)) - 1))}…` : t);
+
+/** The company's part of the title block: its logo, name, address lines and fields of its own. */
+function CompanyBlock({ tb, r }: { tb: TitleBlock; r: Rect }) {
+  const logoH = tb.logo ? 16 : 0;
+  const lines = (tb.lines ?? []).filter((l) => l.trim()).slice(0, 4);
+  const fields = (tb.fields ?? []).slice(0, 4);
+  const nameY = r.y + 2 + logoH + (tb.logo ? 4 : 3.5);
+  return (
+    <g>
+      <line x1={r.x + r.w} y1={r.y} x2={r.x + r.w} y2={r.y + r.h} className="stroke-foreground" strokeWidth={0.5} />
+      {tb.logo && <image href={tb.logo.dataUrl} x={r.x + 2} y={r.y + 2} width={r.w - 4} height={logoH} preserveAspectRatio="xMinYMid meet" />}
+      {tb.company && <text x={r.x + 2} y={nameY} fontSize={3.2} fontWeight={600} className="fill-foreground font-sans">{fit(tb.company, r.w - 4, 3.2)}</text>}
+      {lines.map((l, i) => <text key={i} x={r.x + 2} y={nameY + 3.6 + i * 2.8} fontSize={2} className="fill-muted-foreground font-sans">{fit(l, r.w - 4, 2)}</text>)}
+      {fields.map((f, i) => {
+        const fy = r.y + r.h - (fields.length - i) * 4.2 + 1.2;
+        return (
+          <g key={i}>
+            <line x1={r.x} y1={fy - 3} x2={r.x + r.w} y2={fy - 3} className="stroke-foreground" strokeWidth={0.25} />
+            <text x={r.x + 2} y={fy} fontSize={1.8} className="fill-muted-foreground font-sans">{fit(f.label, 22, 1.8)}</text>
+            <text x={r.x + 24} y={fy} fontSize={2.4} fontWeight={500} className="fill-foreground font-sans">{fit(f.value, r.w - 26, 2.4)}</text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+const ELEVATION_CLASS: Record<string, string> = {
+  base: 'fill-rack-beam/60 stroke-rack-beam', upright: 'fill-rack-upright stroke-rack-upright', beam: 'fill-rack-beam stroke-rack-beam',
+  deck: 'fill-rack-deck stroke-rack-deck', rail: 'fill-rack-beam stroke-rack-beam', arm: 'fill-rack-beam stroke-rack-beam',
+  pallet: 'fill-pallet stroke-pallet', load: 'fill-load/70 stroke-foreground/40',
+};
+
+/** A view beside the plan: a run's elevation at a standard scale, or a picture of the 3D view, with its title under it. */
+function SheetPanelView({ layout, panel, area, units, picture }: { layout: Layout; panel: SheetPanel; area: { rect: Rect; view: Rect }; units: Units; picture: string | null }) {
+  const { rect: r, view: vr } = area;
+  const run = panel.kind === 'elevation' ? ofType(layout, 'racking_run').find((x) => x.id === panel.runId) : undefined;
+  const title = (t: string, sub: string) => (
+    <g>
+      <text x={r.x + 3} y={r.y + r.h - 2.6} fontSize={2.8} fontWeight={600} className="fill-foreground font-sans">{fit(t, r.w * 0.65, 2.8)}</text>
+      <text x={r.x + r.w - 3} y={r.y + r.h - 2.6} fontSize={2.2} textAnchor="end" className="fill-muted-foreground font-sans">{sub}</text>
+    </g>
+  );
+  const frame = <rect x={r.x} y={r.y} width={r.w} height={r.h} className="fill-none stroke-foreground" strokeWidth={0.25} />;
+  if (panel.kind === '3d') {
+    return (
+      <g>
+        {frame}
+        {picture
+          ? <image href={picture} x={vr.x} y={vr.y} width={vr.w} height={vr.h} preserveAspectRatio="xMidYMid meet" />
+          : <text x={vr.x + vr.w / 2} y={vr.y + vr.h / 2} fontSize={2.4} textAnchor="middle" className="fill-muted-foreground font-sans">The 3D view is drawn here when the sheet is shown</text>}
+        {title(panel.title || '3D view', 'Not to scale')}
+      </g>
+    );
+  }
+  if (!run) {
+    return (
+      <g>
+        {frame}
+        <text x={vr.x + vr.w / 2} y={vr.y + vr.h / 2} fontSize={2.4} textAnchor="middle" className="fill-muted-foreground font-sans">Choose a racking run for this elevation</text>
+        {title(panel.title || 'Elevation', '')}
+      </g>
+    );
+  }
+  const face = panel.face ?? 'front';
+  const e = runElevation(run, face);
+  // Room round it for the dimensions: two lines below and one at each side.
+  const pad = ELEVATION_DIM_OFFSET_MM * 2.6;
+  const scale = sheetFitScale({ min: [-pad, -pad * 1.1], max: [e.widthMm + pad, e.heightMm + pad * 0.3] }, vr, 1.02);
+  const cam = { cx: e.widthMm / 2, cy: (e.heightMm - pad * 0.8) / 2, z: 1 / scale / UNIT, w: vr.w / UNIT, h: vr.h / UNIT };
+  return (
+    <g>
+      {frame}
+      <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
+        <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
+          <line x1={-pad / 2} y1={0} x2={e.widthMm + pad / 2} y2={0} className="stroke-foreground" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+          {e.parts.map((p, i) => <rect key={i} x={p.x} y={p.z} width={p.w} height={p.h} className={ELEVATION_CLASS[p.kind]} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />)}
+        </g>
+        <DimensionMarks dims={e.dimensions} cam={cam} units={units} size={9} />
+      </svg>
+      {title(panel.title || elevationTitle(run, face), scaleText(scale))}
+    </g>
+  );
+}
+
+/** A picture of the 3D view for each of a sheet's 3D panels, drawn in the sheet's light colours, at about 150 dots an inch. */
+function usePanelPictures(layout: Layout, sheet: Sheet | null, library: Parameters<typeof snapshot3d>[1]['library'], units: Units): (string | null)[] {
+  const panels = sheet?.panels ?? [];
+  const want = panels.some((p) => p.kind === '3d');
+  const view = sheet && want ? sheetView(layout, sheet).layout : null;
+  const key = view ? JSON.stringify([panels, view.panels.map((a) => [a.view.w, a.view.h]), sheet?.colour]) : '';
+  return useMemo(() => {
+    if (!view || !sheet) return [];
+    const host = document.createElement('div');
+    host.setAttribute('data-theme', 'light');
+    if (!sheet.colour) host.setAttribute('data-print', 'mono');
+    host.hidden = true;
+    document.body.appendChild(host);
+    try {
+      // Pictures and drawings to trace over aren't printed, here as on the plan.
+      const shown = { ...layout, elements: layout.elements.filter((e) => e.type !== 'underlay' && e.type !== 'cad_underlay') };
+      return panels.map((p, i) => {
+        const a = view.panels[i];
+        if (p.kind !== '3d' || !a) return null;
+        const px = 6;
+        return snapshot3d(shown, { library, units, widthPx: Math.round(a.view.w * px), heightPx: Math.round(a.view.h * px), yawDeg: p.yawDeg, pitchDeg: p.pitchDeg, tokensFrom: host });
+      });
+    } finally {
+      host.remove();
+    }
+    // The layout's elements, the panels and their sizes are what the pictures show.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout.elements, key, library, units]);
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -271,6 +403,7 @@ export function PrintDialog() {
   };
 
   const view = useMemo(() => (sheet ? sheetView(ed.layout, sheet) : null), [ed.layout, sheet, ed.rev]);
+  const pictures = usePanelPictures(ed.layout, open ? sheet : null, ed.library, ed.units);
 
   // Print at the sheet's paper size, then put things back.
   useEffect(() => {
@@ -313,7 +446,7 @@ export function PrintDialog() {
       onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
     >
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted/40 p-4 md:p-8">
-        <SheetSvg layout={ed.layout} sheet={sheet} units={ed.units} today={today()} className="max-h-full w-auto max-w-full shadow-lg ring-1 ring-border" />
+        <SheetSvg layout={ed.layout} sheet={sheet} units={ed.units} today={today()} pictures={pictures} className="max-h-full w-auto max-w-full shadow-lg ring-1 ring-border" />
       </div>
       <aside className="flex max-h-[55vh] w-full shrink-0 flex-col overflow-y-auto border-t border-border bg-card md:max-h-none md:w-80 md:border-l md:border-t-0">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-4 py-2">
@@ -382,10 +515,12 @@ export function PrintDialog() {
           })}
           <p className="text-xs text-muted-foreground">Pictures and CAD drawings to trace over are never printed.</p>
         </div>
+        <PanelsSection sheet={sheet} put={put} />
+        <TitleBlockSection />
         <RevisionsSection />
       </aside>
       {printing && createPortal(
-        <div className="fd-print-host"><SheetSvg layout={ed.layout} sheet={sheet} units={ed.units} today={today()} print /></div>,
+        <div className="fd-print-host"><SheetSvg layout={ed.layout} sheet={sheet} units={ed.units} today={today()} pictures={pictures} print /></div>,
         document.body,
       )}
     </div>
@@ -443,6 +578,147 @@ function RevisionsSection() {
           <Button size="sm" variant="outline" onClick={add}><Plus />Add the revision</Button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** The views beside the plan: a run's elevation or the 3D view, up to three. */
+function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Sheet>) => void }) {
+  const ed = useEditor();
+  const panels = sheet.panels ?? [];
+  const runs = ofType(ed.layout, 'racking_run');
+  const set = (i: number, patch: Partial<SheetPanel>) => {
+    const next = panels.map((p, j) => (j === i ? { ...p, ...patch } : p));
+    for (const p of next) for (const k of Object.keys(p) as (keyof SheetPanel)[]) if (p[k] === undefined) delete p[k];
+    put({ panels: next });
+  };
+  const remove = (i: number) => {
+    const next = panels.filter((_, j) => j !== i);
+    put({ panels: next.length ? next : undefined });
+  };
+  const add = (kind: SheetPanel['kind']) => {
+    const run = runs.find((r) => ed.selection.includes(r.id)) ?? runs[0];
+    put({ panels: [...panels, kind === 'elevation' ? { kind, ...(run ? { runId: run.id } : {}), face: 'front' } : { kind }] });
+  };
+  return (
+    <div className="space-y-2 border-t border-border px-4 py-3">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Views beside the plan</p>
+      {!panels.length && <p className="text-xs text-muted-foreground">A racking run's elevation or a picture of the 3D view, up to three, beside the plan (below it on a portrait sheet).</p>}
+      {panels.map((p, i) => (
+        <div key={i} className="space-y-1.5 rounded-md border border-border p-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium">{p.kind === '3d' ? '3D view' : 'Elevation'}</span>
+            <button type="button" aria-label="Remove this view" title="Remove this view" className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => remove(i)}><X className="h-3.5 w-3.5" /></button>
+          </div>
+          {p.kind === 'elevation' && (
+            <>
+              <SelectField label="Run" value={p.runId} placeholder="Choose a run" options={runs.map((r) => ({ value: r.id, label: r.name ?? r.id }))} onChange={(v) => set(i, { runId: v })} />
+              <SelectField label="Seen from" value={p.face ?? 'front'} options={[{ value: 'front', label: 'The front' }, { value: 'back', label: 'The back' }]} onChange={(v) => set(i, { face: v })} />
+            </>
+          )}
+          {p.kind === '3d' && (
+            <>
+              <NumberField label="Looking from, °" value={p.yawDeg} onChange={(v) => set(i, { yawDeg: v })} hint="Degrees round from east, anticlockwise: -115 when left empty" />
+              <NumberField label="Looking down, °" value={p.pitchDeg} min={2} max={89} onChange={(v) => set(i, { pitchDeg: v })} hint="35 when left empty" />
+            </>
+          )}
+          <TextField label="Title" value={p.title} placeholder={p.kind === '3d' ? '3D view' : 'From the run'} onChange={(v) => set(i, { title: v })} />
+        </div>
+      ))}
+      {panels.length < 3 && (
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => add('elevation')} disabled={!runs.length} title={runs.length ? 'A racking run seen from its front or back, with its level heights' : 'Draw a racking run first'}><Plus />Elevation</Button>
+          <Button size="sm" variant="outline" onClick={() => add('3d')}><Plus />3D view</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Where a company's title block is kept in this browser, to use on other sites. */
+const TITLE_BLOCK_KEY = 'finndraw:title-block';
+
+function savedTitleBlock(): TitleBlock | null {
+  try {
+    const t = JSON.parse(localStorage.getItem(TITLE_BLOCK_KEY) ?? 'null');
+    return t && typeof t === 'object' ? (t as TitleBlock) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A company's own title block: name, logo, address, fields of its own and the note, kept in the layout and, if wanted, in this browser for other sites. */
+function TitleBlockSection() {
+  const ed = useEditor();
+  const tb = ed.layout.titleBlock ?? {};
+  const [saved, setSaved] = useState(savedTitleBlock);
+  if (ed.readOnly) return null;
+  const put = (patch: Partial<TitleBlock>) => {
+    const next: TitleBlock = { ...tb, ...patch };
+    for (const k of Object.keys(next) as (keyof TitleBlock)[]) {
+      const v = next[k];
+      if (v === undefined || (Array.isArray(v) && !v.length)) delete next[k];
+    }
+    ed.updateLayout((l) => { if (Object.keys(next).length) l.titleBlock = next; else delete l.titleBlock; });
+  };
+  const lines = tb.lines ?? [];
+  const fields = tb.fields ?? [];
+  const pickLogo = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png,image/jpeg,image/webp';
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      try {
+        const p = await readPicture(f);
+        if (p.dataUrl.length > 400_000) return ed.flash('That logo is too big to keep in the layout: use a smaller picture');
+        put({ logo: { dataUrl: p.dataUrl, widthPx: p.widthPx, heightPx: p.heightPx } });
+      } catch (e) {
+        ed.flash((e as Error).message);
+      }
+    };
+    input.click();
+  };
+  const keep = () => {
+    try {
+      localStorage.setItem(TITLE_BLOCK_KEY, JSON.stringify(tb));
+      setSaved(tb);
+      ed.flash('Kept in this browser: other sites can use it from here');
+    } catch {
+      ed.flash('The browser wouldn\'t keep it: the logo may be too big');
+    }
+  };
+  const input = 'h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  return (
+    <div className="space-y-2 border-t border-border px-4 py-3">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Title block</p>
+      <p className="text-xs text-muted-foreground">Your company's name, logo and fields on every sheet of this site.</p>
+      <TextField label="Company" value={tb.company} onChange={(v) => put({ company: v })} />
+      {[0, 1, 2, 3].slice(0, Math.min(4, lines.length + 1)).map((i) => (
+        <TextField key={i} label={i ? '' : 'Address'} value={lines[i]} placeholder={i ? 'Another line' : 'Street, town, phone'} onChange={(v) => {
+          const next = [...lines];
+          if (v) next[i] = v; else next.splice(i, 1);
+          put({ lines: next.filter(Boolean) });
+        }} />
+      ))}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button size="sm" variant="outline" onClick={pickLogo}><ImagePlus />{tb.logo ? 'Another logo' : 'Logo'}</Button>
+        {tb.logo && <Button size="sm" variant="outline" onClick={() => put({ logo: undefined })}>No logo</Button>}
+      </div>
+      {fields.map((f, i) => (
+        <div key={i} className="flex items-center gap-1.5">
+          <input aria-label={`Field ${i + 1} name`} className={input} defaultValue={f.label} placeholder="Checked by" onBlur={(e) => put({ fields: fields.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
+          <input aria-label={`Field ${i + 1} value`} className={input} defaultValue={f.value} onBlur={(e) => put({ fields: fields.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)) })} />
+          <button type="button" aria-label={`Remove field ${i + 1}`} title="Remove" className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => put({ fields: fields.filter((_, j) => j !== i) })}><X className="h-3.5 w-3.5" /></button>
+        </div>
+      ))}
+      {fields.length < 4 && <Button size="sm" variant="outline" onClick={() => put({ fields: [...fields, { label: fields.length ? 'Approved by' : 'Checked by', value: '' }] })}><Plus />A field</Button>}
+      <TextField label="Note" value={tb.note} placeholder="Check dimensions on site" onChange={(v) => put({ note: v })} />
+      <div className="flex flex-wrap gap-1.5 pt-1">
+        {Object.keys(tb).length > 0 && <Button size="sm" variant="outline" onClick={keep} title="Keep this title block in this browser, to use on other sites"><Save />Keep for other sites</Button>}
+        {saved && JSON.stringify(saved) !== JSON.stringify(tb) && <Button size="sm" variant="outline" onClick={() => ed.updateLayout((l) => { l.titleBlock = saved; })} title={`Use the title block kept in this browser${saved.company ? ` (${saved.company})` : ''}`}>Use the kept one</Button>}
+      </div>
     </div>
   );
 }

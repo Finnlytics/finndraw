@@ -8,7 +8,8 @@ import {
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
-  dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText,
+  dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText, newSheet, runElevation, PAPER_SIZES,
+  type ElementType, type RackingRun,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -165,7 +166,13 @@ Drawings for contractors and suppliers
   title block shows the latest. add_revision adds one.
 - sheets (top level, optional): printable sheets the editor keeps: { id, title, paper A4..A0 or ANSI_A..ANSI_E,
   orientation, scale (100 for 1:100, 0 to fit at a standard scale), colour, drawingNumber, drawnBy, hiddenTypes,
-  center, legend }. Printing is in the editor (Drawings, then Print or save as PDF).
+  center, legend, panels }. panels are up to three views beside the plan (below it on a portrait sheet):
+  { kind elevation, runId, face front|back, title } for a racking run's elevation with its bays, level heights
+  and height dimensioned, or { kind 3d, yawDeg, pitchDeg, title } for a picture of the 3D view. add_sheet adds
+  one. Printing is in the editor (Drawings, then Print or save as PDF).
+- titleBlock (top level, optional): the company's own title block on every sheet: { company, logo { dataUrl,
+  widthPx, heightPx }, lines (up to four), fields [{ label, value }] (up to four), note }. set_title_block sets
+  all but the logo, which is added in the editor.
 - compare_layouts lists what changed between two layout files, matched on element ids: added, removed, moved
   (with how far), resized (with the sizes) and otherwise changed, and the site's own changes. In the editor the same
   comparison can be coloured on the plan (Drawings, Compare with a saved file, Show on the plan).
@@ -1034,6 +1041,69 @@ export function createServer(o: ServerOptions = {}): McpServer {
     layout.revisions = [...(layout.revisions ?? []), r];
     files.write(path, layout);
     return text({ added: r, revisions: layout.revisions });
+  }));
+
+  server.registerTool('add_sheet', {
+    description: 'Add a printable sheet to the layout, which the editor prints (Drawings, then Print or save as PDF): its title, paper, orientation, scale and what it leaves out, and up to three views beside the plan: a racking run\'s elevation from its front or back, or a picture of the 3D view. Returns the sheet, and for each elevation the run\'s level heights and bays as they will be dimensioned.',
+    inputSchema: {
+      path: pathArg,
+      title: z.string().optional().describe('Default General arrangement'),
+      paper: z.enum(PAPER_SIZES).optional().describe('Default A3'),
+      orientation: z.enum(['landscape', 'portrait']).optional(),
+      scale: z.number().min(0).optional().describe('The denominator, 200 for 1:200, or 0 (the default) to fit at a standard scale'),
+      colour: z.boolean().optional().describe('False for black and white'),
+      drawingNumber: z.string().optional(),
+      drawnBy: z.string().optional(),
+      hiddenTypes: z.array(z.string()).optional().describe('Element types left off the sheet'),
+      panels: z.array(z.object({
+        kind: z.enum(['elevation', '3d']),
+        runId: z.string().optional().describe('For an elevation: the racking run'),
+        face: z.enum(['front', 'back']).optional(),
+        title: z.string().optional(),
+        yawDeg: z.number().optional().describe('For 3D: looking from, degrees anticlockwise from east, default -115'),
+        pitchDeg: z.number().min(2).max(89).optional().describe('For 3D: looking down, default 35'),
+      })).max(3).optional(),
+    },
+  }, wrap(({ path, panels, hiddenTypes, ...rest }) => {
+    let out: unknown = null;
+    change(path, (l) => {
+      for (const p of panels ?? []) {
+        if (p.kind === 'elevation' && !l.elements.some((e) => e.id === p.runId && e.type === 'racking_run')) throw new Error(`An elevation needs a racking run's id: ${p.runId ?? 'none given'} isn't one`);
+      }
+      const sheet = newSheet({ ...rest, ...(hiddenTypes?.length ? { hiddenTypes: hiddenTypes as ElementType[] } : {}), ...(panels?.length ? { panels } : {}) });
+      l.sheets = [...(l.sheets ?? []), sheet];
+      const elevations = (panels ?? []).filter((p) => p.kind === 'elevation').map((p) => {
+        const run = l.elements.find((e) => e.id === p.runId) as RackingRun;
+        const e = runElevation(run, p.face ?? 'front', { loads: false });
+        return { runId: run.id, face: p.face ?? 'front', dimensions: e.dimensions.map((d) => ({ name: d.name, valuesMm: dimensionValues(d).map((v) => Math.round(v)) })) };
+      });
+      out = { sheet, elevations };
+      return [];
+    });
+    return text(out);
+  }));
+
+  server.registerTool('set_title_block', {
+    description: 'Set the company\'s own title block for every printed sheet of the layout: company name, address lines, fields of its own (Checked by, Approved by, Project, Client) and the note at its foot. A logo is added in the editor. Fields left out are kept; pass clear to start again.',
+    inputSchema: {
+      path: pathArg,
+      company: z.string().optional(),
+      lines: z.array(z.string()).max(4).optional().describe('Address, phone, web: up to four lines'),
+      fields: z.array(z.object({ label: z.string(), value: z.string() })).max(4).optional(),
+      note: z.string().optional().describe('In place of "Check dimensions on site"'),
+      clear: z.boolean().optional(),
+    },
+  }, wrap(({ path, clear, ...rest }) => {
+    let tb: Layout['titleBlock'] = undefined;
+    change(path, (l) => {
+      const next = { ...(clear ? {} : l.titleBlock ?? {}), ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) };
+      if (Object.keys(next).length) l.titleBlock = next;
+      else delete l.titleBlock;
+      tb = l.titleBlock;
+      return [];
+    });
+    const shown = tb as Layout['titleBlock'];
+    return text({ titleBlock: shown?.logo ? { ...shown, logo: '(a picture)' } : shown ?? null });
   }));
 
   server.registerTool('list_components', {

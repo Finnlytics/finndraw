@@ -169,6 +169,15 @@ export function validateLayout(data: unknown, wms: () => WmsExport = () => deriv
     }
   }
 
+  // A sheet's elevation of a run that's gone draws nothing.
+  for (const sh of layout.sheets ?? []) {
+    for (const p of sh.panels ?? []) {
+      if (p.kind === 'elevation' && !ofType(layout, 'racking_run').some((r) => r.id === p.runId)) {
+        warn(`Sheet ${sh.title || sh.id}: its elevation is of a racking run that isn't in the layout${p.runId ? ` (${p.runId})` : ''}`);
+      }
+    }
+  }
+
   const buildings = ofType(layout, 'building');
   if (!buildings.length && layout.elements.length) warn('There is no building yet');
   for (const w of wms().warnings) warn(w);

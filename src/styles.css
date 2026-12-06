@@ -292,6 +292,7 @@
   --color-rack-beam: hsl(var(--fd-rack-beam));
   --color-rack-deck: hsl(var(--fd-rack-deck));
   --color-pallet: hsl(var(--fd-pallet));
+  --color-load: hsl(var(--fd-load));
   --color-door-dock: hsl(var(--fd-door-dock));
   --color-door-roller: hsl(var(--fd-door-roller));
   --color-door-personnel: hsl(var(--fd-door-personnel));

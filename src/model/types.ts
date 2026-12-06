@@ -30,6 +30,38 @@ export interface Layout {
   revisions?: Revision[];
   /** Printable sheets of the plan, each with its paper, scale, title block and what it leaves out. Added within v1. */
   sheets?: Sheet[];
+  /** A company's own title block for every printed sheet. Added within v1. */
+  titleBlock?: TitleBlock;
+}
+
+/** A company's own title block on printed sheets: its name, logo, address and fields of its own. */
+export interface TitleBlock {
+  company?: string;
+  /** The company's logo, read in the browser and kept in the layout as a data: URL, with its size in pixels. */
+  logo?: { dataUrl: string; widthPx: number; heightPx: number };
+  /** Lines under the name: address, phone, web. Up to four. */
+  lines?: string[];
+  /** Fields of its own, such as Checked by, Approved by, Project or Client. Up to four. */
+  fields?: { label: string; value: string }[];
+  /** In place of the note at the foot of the title block ("Check dimensions on site"). */
+  note?: string;
+}
+
+/**
+ * Another view on a sheet beside the plan: a racking run's elevation, seen from its front or back, or a picture of the
+ * 3D view from a direction. Added within v1.
+ */
+export interface SheetPanel {
+  kind: 'elevation' | '3d';
+  /** For an elevation: the racking run. */
+  runId?: string;
+  /** For an elevation: the face it's seen from. Default front. */
+  face?: 'front' | 'back';
+  /** The view's title on the sheet. Default from what it shows. */
+  title?: string;
+  /** For 3D: the direction looked from, degrees anticlockwise from east (default -115), and how far down (default 35). */
+  yawDeg?: number;
+  pitchDeg?: number;
 }
 
 /** One revision of the drawing, as a revision list on a drawing has it. */
@@ -69,6 +101,8 @@ export interface Sheet {
   center?: Point;
   /** Show the legend. Default true. */
   legend?: boolean;
+  /** More views beside the plan, up to three. */
+  panels?: SheetPanel[];
 }
 
 export interface LayoutMeta {

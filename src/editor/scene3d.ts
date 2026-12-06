@@ -19,8 +19,8 @@ import { OrbitCamera, type V3 } from './camera';
 import { modelUrl } from './library';
 
 /** Read a colour token (an "h s% l%" triple) from the page's CSS. */
-export function token(name: string, fallback = '0 0% 50%'): THREE.Color {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+export function token(name: string, fallback = '0 0% 50%', from: Element = document.documentElement): THREE.Color {
+  const raw = getComputedStyle(from).getPropertyValue(name).trim() || fallback;
   const [h, s, l] = raw.split(/\s+/);
   return new THREE.Color().setStyle(`hsl(${h}, ${s}, ${l})`);
 }
@@ -144,10 +144,17 @@ export class Scene3D {
   private raf = 0;
   private resizeObs: ResizeObserver;
   private disposed = false;
+  /** Where the drawing colours are read from: the page, or an element in another theme (a printed sheet is always light). */
+  private tokenRoot: Element | null;
+  private t(name: string) { return token(name, undefined, this.tokenRoot ?? document.documentElement); }
 
-  constructor(private host: HTMLElement, private onPick: (id: string | null, shift: boolean) => void, private hooks?: DragHooks, opts: { renderer?: Renderer3D } = {}) {
+  /**
+   * `still` makes a view that draws once and takes no input or resizing, for a picture of the 3D view on a sheet.
+   */
+  constructor(private host: HTMLElement, private onPick: (id: string | null, shift: boolean) => void, private hooks?: DragHooks, opts: { renderer?: Renderer3D; tokensFrom?: Element; still?: boolean; pixelRatio?: number } = {}) {
+    this.tokenRoot = opts.tokensFrom ?? null;
     this.renderer = opts.renderer ?? new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(opts.pixelRatio ?? Math.min(window.devicePixelRatio, 2));
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.className = 'block h-full w-full touch-none outline-none';
     this.camera.up.set(0, 0, 1);
@@ -157,8 +164,10 @@ export class Scene3D {
     this.marker.visible = false;
     this.scene.add(this.hemi, this.light, this.light.target, this.ground, this.content, this.marker);
     this.resizeObs = new ResizeObserver(() => this.resize());
-    this.resizeObs.observe(host);
-    this.bindInput();
+    if (!opts.still) {
+      this.resizeObs.observe(host);
+      this.bindInput();
+    }
     this.applyTheme();
     this.resize();
   }
@@ -202,9 +211,9 @@ export class Scene3D {
   }
 
   applyTheme() {
-    this.renderer.setClearColor(token('--fd-canvas'));
-    (this.marker.material as THREE.MeshBasicMaterial).color = token('--fd-select');
-    (this.ground.material as THREE.MeshLambertMaterial).color = token('--fd-ground');
+    this.renderer.setClearColor(this.t('--fd-canvas'));
+    (this.marker.material as THREE.MeshBasicMaterial).color = this.t('--fd-select');
+    (this.ground.material as THREE.MeshLambertMaterial).color = this.t('--fd-ground');
     // The grid's colours are in its geometry: make it again at the next build.
     this.gridKey = '';
   }
@@ -223,6 +232,12 @@ export class Scene3D {
     this.camera.position.copy(v3(this.cam.eye()));
     this.camera.lookAt(v3(this.cam.target));
     this.camera.updateMatrixWorld();
+  }
+
+  /** Draw now rather than at the next frame, for a picture of the view. */
+  drawNow() {
+    cancelAnimationFrame(this.raf);
+    this.draw();
   }
 
   private draw() {
@@ -338,7 +353,7 @@ export class Scene3D {
       if (!mesh.isMesh) return;
       const src = mesh.material as THREE.MeshStandardMaterial;
       const name = src.name ?? '';
-      let base = name.startsWith('fd:') ? token(`--fd-${name.slice(3)}`) : (src.color?.clone() ?? token('--fd-equipment'));
+      let base = name.startsWith('fd:') ? this.t(`--fd-${name.slice(3)}`) : (src.color?.clone() ?? this.t('--fd-equipment'));
       if (tint) base = base.clone().lerp(tint, CHANGE_MIX);
       mesh.material = new THREE.MeshLambertMaterial({ color: base });
       mesh.userData = { id: m.elementId, shared: true };
@@ -387,7 +402,7 @@ export class Scene3D {
       }));
       this.cadGeometry.set(u.paths, byLayer);
     }
-    const mat = new THREE.LineBasicMaterial({ color: token('--fd-cad'), transparent: true, opacity: u.opacity ?? 0.7, depthWrite: false });
+    const mat = new THREE.LineBasicMaterial({ color: this.t('--fd-cad'), transparent: true, opacity: u.opacity ?? 0.7, depthWrite: false });
     for (const [layer, g] of byLayer) {
       if (u.layers[layer]?.hidden) continue;
       const lines = new THREE.LineSegments(g, mat);
@@ -403,7 +418,7 @@ export class Scene3D {
   private addHeat(slice: HeatSlice, lo: number, hi: number, opacity: number) {
     const g = slice.grid;
     if (!g) return;
-    const cold = token('--fd-heat-cold'), mid = token('--fd-heat-mid'), hot = token('--fd-heat-hot');
+    const cold = this.t('--fd-heat-cold'), mid = this.t('--fd-heat-mid'), hot = this.t('--fd-heat-hot');
     const canvas = document.createElement('canvas');
     canvas.width = g.nx;
     canvas.height = g.ny;
@@ -470,7 +485,7 @@ export class Scene3D {
       const k = o.compare?.kinds.get(id);
       if (!k) return null;
       let c = changeColour.get(k);
-      if (!c) { c = token(`--fd-diff-${k}`); changeColour.set(k, c); }
+      if (!c) { c = this.t(`--fd-diff-${k}`); changeColour.set(k, c); }
       return c;
     };
     // Elements with a loaded glTF model are drawn with it; the rest, and any still loading, with generated geometry.
@@ -504,7 +519,7 @@ export class Scene3D {
     }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
     for (const [material, list] of boxes) {
-      const base = token(materialToken(material));
+      const base = this.t(materialToken(material));
       const opacity = OPACITY[material] ?? 1;
       const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
       const mesh = new THREE.InstancedMesh(this.unitBox, mat, list.length);
@@ -541,7 +556,7 @@ export class Scene3D {
     if (this.disposed) return;
     const want = new Set(selection);
     if (hover) want.add(hover);
-    this.litColour = token('--fd-select');
+    this.litColour = this.t('--fd-select');
     const touched = new Set<THREE.InstancedMesh>();
     const apply = (id: string, on: boolean) => {
       for (const p of this.parts.get(id) ?? []) {
@@ -571,7 +586,7 @@ export class Scene3D {
     const geo = new THREE.CylinderGeometry(s.radius, s.radius, Math.max(s.z1 - s.z0, 1), 32);
     geo.rotateX(Math.PI / 2);
     geo.translate(s.center[0], s.center[1], (s.z0 + s.z1) / 2);
-    let base = token(materialToken(s.material));
+    let base = this.t(materialToken(s.material));
     if (tint) base = base.lerp(tint, CHANGE_MIX);
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: base }));
     mesh.userData.id = s.elementId;
@@ -583,7 +598,7 @@ export class Scene3D {
   private addSlab(s: Extract<Solid, { kind: 'slab' }>, tint: THREE.Color | null) {
     if (s.polygon.length < 3) return;
     const zone = s.material.startsWith('zone_');
-    let base = token(materialToken(s.material));
+    let base = this.t(materialToken(s.material));
     if (tint) base = base.lerp(tint, CHANGE_MIX);
     const opacity = zone ? 0.3 : (OPACITY[s.material] ?? 1);
     const mesh = new THREE.Mesh(slabGeometry(s), new THREE.MeshLambertMaterial({ color: base, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, polygonOffset: true, polygonOffsetFactor: -1 }));
@@ -600,7 +615,7 @@ export class Scene3D {
     for (const g of ghosts) byKind.set(g.change, [...(byKind.get(g.change) ?? []), g]);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1);
     for (const [kind, list] of byKind) {
-      const colour = token(`--fd-diff-${kind}`);
+      const colour = this.t(`--fd-diff-${kind}`);
       const mat = () => new THREE.MeshLambertMaterial({ color: colour, transparent: true, opacity: kind === 'removed' ? 0.35 : 0.2, depthWrite: false });
       const boxes = list.filter((s): s is Extract<typeof s, { kind: 'box' }> => s.kind === 'box');
       if (boxes.length) {
@@ -640,8 +655,8 @@ export class Scene3D {
     const dims = layout.elements.filter((e): e is Dimension => e.type === 'dimension');
     if (!dims.length) return;
     if (!this.dimMaterials) this.dimMaterials = { plain: new THREE.LineBasicMaterial(), lit: new THREE.LineBasicMaterial() };
-    this.dimMaterials.plain.color = token('--fd-dimension');
-    this.dimMaterials.lit.color = token('--fd-select');
+    this.dimMaterials.plain.color = this.t('--fd-dimension');
+    this.dimMaterials.lit.color = this.t('--fd-select');
     const used = new Set<string>();
     for (const d of dims) {
       const drawing = dimensionDrawing(d, DIM_SIZES);
@@ -695,9 +710,9 @@ export class Scene3D {
     // A halo in the canvas colour keeps the figure readable over anything, as on the plan.
     ctx.lineWidth = px * 0.25;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = `#${token('--fd-canvas').getHexString(THREE.SRGBColorSpace)}`;
+    ctx.strokeStyle = `#${this.t('--fd-canvas').getHexString(THREE.SRGBColorSpace)}`;
     ctx.strokeText(text, w / 2, h / 2);
-    ctx.fillStyle = `#${token('--fd-dimension').getHexString(THREE.SRGBColorSpace)}`;
+    ctx.fillStyle = `#${this.t('--fd-dimension').getHexString(THREE.SRGBColorSpace)}`;
     ctx.fillText(text, w / 2, h / 2);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -728,7 +743,7 @@ export class Scene3D {
     const key = `${n}:${step}:${at[0]}:${at[1]}`;
     if (this.grid && key === this.gridKey) return;
     this.dropGrid();
-    this.grid = new THREE.GridHelper(n * step, n, token('--fd-grid-major'), token('--fd-grid-minor'));
+    this.grid = new THREE.GridHelper(n * step, n, this.t('--fd-grid-major'), this.t('--fd-grid-minor'));
     this.grid.rotation.x = Math.PI / 2;
     this.grid.position.set(at[0], at[1], -35);
     (this.grid.material as THREE.Material).depthWrite = false;
@@ -954,4 +969,30 @@ function disposeTree(o: THREE.Object3D) {
       mat.dispose();
     }
   });
+}
+
+/**
+ * A picture of the 3D view for a printed sheet, as a PNG data URL: the layout from a direction, framed, in the sheet's
+ * colours (read from `tokensFrom`, an element in the light theme). Null where the browser can't make a WebGL context.
+ */
+export function snapshot3d(layout: Layout, o: { library: ComponentLibrary; units: Units; widthPx: number; heightPx: number; yawDeg?: number; pitchDeg?: number; tokensFrom: Element }): string | null {
+  const canvas = document.createElement('canvas');
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  } catch {
+    return null;
+  }
+  const host = { appendChild() {}, clientWidth: o.widthPx, clientHeight: o.heightPx } as unknown as HTMLElement;
+  const s = new Scene3D(host, () => {}, undefined, { renderer, tokensFrom: o.tokensFrom, still: true, pixelRatio: 1 });
+  try {
+    s.build(layout, { loads: true, selection: [], hover: null, library: o.library, dimensions: null });
+    s.cam.yaw = ((o.yawDeg ?? -115) * Math.PI) / 180;
+    s.cam.pitch = ((o.pitchDeg ?? 35) * Math.PI) / 180;
+    s.frame(layout);
+    s.drawNow();
+    return canvas.toDataURL('image/png');
+  } finally {
+    s.dispose();
+  }
 }

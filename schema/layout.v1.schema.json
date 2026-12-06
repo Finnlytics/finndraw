@@ -180,7 +180,116 @@
           },
           "legend": {
             "type": "boolean"
+          },
+          "panels": {
+            "description": "More views on the sheet beside the plan, up to three: a racking run's elevation from its front or back, or a picture of the 3D view. Added within version 1.",
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false,
+              "patternProperties": {
+                "^x-": {}
+              },
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "elevation",
+                    "3d"
+                  ]
+                },
+                "runId": {
+                  "$ref": "#/$defs/id"
+                },
+                "face": {
+                  "enum": [
+                    "front",
+                    "back"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "yawDeg": {
+                  "type": "number"
+                },
+                "pitchDeg": {
+                  "type": "number",
+                  "minimum": 2,
+                  "maximum": 89
+                }
+              }
+            }
           }
+        }
+      }
+    },
+    "titleBlock": {
+      "description": "A company's own title block for every printed sheet: its name, logo, address lines, fields of its own and the note at the foot. Added within version 1.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^x-": {}
+      },
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "logo": {
+          "type": "object",
+          "required": [
+            "dataUrl",
+            "widthPx",
+            "heightPx"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "dataUrl": {
+              "type": "string",
+              "pattern": "^data:image/(png|jpeg|webp);base64,"
+            },
+            "widthPx": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightPx": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "lines": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string"
+          }
+        },
+        "fields": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "note": {
+          "type": "string"
         }
       }
     }
