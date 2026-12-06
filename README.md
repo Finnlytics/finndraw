@@ -27,6 +27,7 @@ npm run sample     # rebuild the samples and the test DXF files from scripts/
 npm run models     # rebuild the example glTF models
 npm run check:components   # check the component library, as the tests do
 npm run bench      # time opening, checking and exporting the biggest sample
+npm run export:wms -- samples/cold-chain-warehouse.finndraw.json out/   # the FinnWMS export and layout for a file
 ```
 
 FinnDraw is open source (MIT) and contributions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) covers
@@ -826,7 +827,7 @@ new racking types are added within version 1.
 The FinnWMS menu has the steps. "Set up a FinnWMS facility from this" shows what the design gives
 FinnWMS and checks it against what FinnWMS's import refuses, then:
 
-1. Download the FinnWMS export (`<name>.wms.json`): the zones, aisles, bins and docks.
+1. Download the FinnWMS export (`<name>.wms.json`): the zones, aisles, bins, docks and yard slots.
 2. Download the layout for FinnWMS (`<name>.for-finnwms.finndraw.json`): the design without
    pictures, CAD drawings, readings or the title block's logo, which FinnWMS keeps to draw its site view.
 3. In FinnWMS, Zones & Bins, then "Set up from a FinnDraw design": pick the facility, the export
@@ -837,15 +838,21 @@ FinnWMS and checks it against what FinnWMS's import refuses, then:
 FinnWMS refuses the whole upload for any one fault, so FinnDraw checks the same rules first
 (`finnWmsRefusals` in [`src/model/finnwms.ts`](src/model/finnwms.ts), taken from FinnWMS's
 `ExportChecks`, its zone and bin request checks and `LayoutUpload.Read`): up to 50,000 bins, 1,000
-zones, 5,000 aisles and 1,000 docks, a layout of 5 MB and 25 MB an upload; at least one zone; every
-aisle and bin in a zone, and each bin in the same zone as its aisle; bin labels unique and 1 to 50
-characters, names 1 to 100; only FinnWMS's zone types, bin types and temperatures; weight, volume and
-pallet limits above nothing; each dock door with a dock bin of its own; no U+0000 character; and the
-layout and export of the same design. The dialog lists any it finds, and `export_wms` in the MCP server
-returns them as `finnWmsRefuses`. It also notes what FinnWMS takes but handles its own way: a zone
-name used twice (FinnWMS matches a record it doesn't know by id by its name, only when the name is
-used once) and yard slots, which FinnWMS keeps in the layout but doesn't import yet. A test holds every
-sample to these rules.
+zones, 5,000 aisles, 1,000 docks and 5,000 yard slots, a layout of 5 MB and 25 MB an upload; at least
+one zone; every aisle and bin in a zone, and each bin in the same zone as its aisle; bin labels unique
+and 1 to 50 characters, names 1 to 100; zone and aisle codes up to 40 characters; only FinnWMS's zone
+types, bin types and temperatures; weight, volume and pallet limits above nothing; each dock door with a
+dock bin of its own; a dock shelter, restraint, light or sorter type of 1 to 40 characters, shelter sizes
+and sill heights of nothing or more, and a sorter destination with its sorter, a number from 1 and a side;
+yard slot codes 1 to 40 characters and used once (FinnWMS keeps them as the facility's yard locations);
+no U+0000 character; and the layout and export of the same design. The dialog lists any it finds, and
+`export_wms` in the MCP server returns them as `finnWmsRefuses`. It also notes what FinnWMS takes but
+handles its own way: a zone name used twice (FinnWMS matches a record it doesn't know by id by its name,
+only when the name is used once). A test holds every sample to these rules.
+
+FinnWMS keeps a copy of the cold chain sample and its export for its own tests. `npm run export:wms`
+writes both for any layout file (the export without spaces, the layout as FinnWMS keeps it), stopping if
+FinnWMS would refuse it; FinnWMS's `TestData/FinnDraw/refresh.sh` runs it on a checkout beside it.
 
 To read a design back, save what FinnWMS's `GET /api/v1/facilities/:id/layout` answers to a file
 and open it (FinnWMS, then "Open a layout from FinnWMS", File, then Open, or drop it on the plan).
@@ -873,10 +880,11 @@ with FinnWMS's tables:
   spur of a sorter is a `staging` bin with `sortDestination`, also optional and added within
   version 1: FinnWMS already takes staging bins, and refuses bin types it doesn't know, so sort
   destinations didn't get a type of their own.
-- **docks** and **yard slots** (parking and trailer bays, for FinnYMS later). A dock carries its
-  door number, leveller and `shelter`, and, when the door says what they are, `dockShelter`
-  (`shelterType`, `projectionMm`, `widthMm`, `componentId`) and `restraint` (`restraintType`,
-  `componentId`): optional fields added within version 1, so FinnWMS can show them when it's ready
+- **docks** and **yard slots** (parking and trailer bays, which FinnWMS keeps as the facility's yard
+  locations since open_tms #235). A dock carries its door number, leveller and `shelter`, and, when the
+  door says what they are, `dockShelter` (`shelterType`, `projectionMm`, `widthMm`, `componentId`),
+  `restraint` (`restraintType`, `componentId`) and `sillHeightMm`, the dock floor's height above the
+  yard: optional fields added within version 1. FinnWMS keeps all three on its dock door
 - **warnings** about anything FinnWMS would refuse: bins outside a zone, clashing labels
 
 The export is a versioned contract of its own, `finndraw.wms-export` version 1, described by
@@ -1070,8 +1078,6 @@ Not built yet, in no particular order:
   in the export since this round).
 - Reversing with the tractor's steering worked out over time (a controller driving the model
   backwards), so the steering can be checked.
-- FinnWMS showing dock shelters and restraints (they're in the export since this round; FinnWMS
-  ignores them for now).
 - Reshaping and drawing in the 3D view (it selects and moves; drawing and reshaping are in the plan).
 - A magnifier for clicking the scale points on a picture precisely (zoom the plan in for now).
 - From DXF: hatches, raster images and paper space layouts aren't read. Reading wall thickness
@@ -1098,9 +1104,9 @@ Not built yet, in no particular order:
   better, or showing them on hover, would still help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,
   LogTag, ELPRO) once there are real exports to test against.
-- On FinnWMS's side (see "Round trip with FinnWMS"): refreshing its copy of the cold chain sample for its
-  tests, reading dock shelters and restraints, keeping zone and aisle codes, and drawing the newer element
-  and racking types in its site view.
+- On FinnWMS's side: directing goods to a sorter's destinations and lighting a bin's pick-to-light
+  module (it keeps both since open_tms #235, but nothing uses them yet), and a yard view of trailers in its
+  yard locations (WMS-DCK-08).
 - Mapping studies for Quality (a study's results as a record with sign-off), and more logger
   export formats once real files are to hand.
 - Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the

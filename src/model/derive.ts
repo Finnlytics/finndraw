@@ -110,6 +110,8 @@ export interface WmsDock {
   dockShelter?: DockShelter;
   /** What holds the vehicle at the door, when it has something. Added within wms-export v1. */
   restraint?: VehicleRestraint;
+  /** The dock floor's height above the yard, when the door gives one. Added within wms-export v1 (round 13). */
+  sillHeightMm?: number;
 }
 
 export interface YardSlot {
@@ -491,6 +493,7 @@ export function deriveWms(layout: Layout): WmsExport {
       position: [b.position[0], b.position[1]],
       ...(door.dockShelter && { dockShelter: { ...door.dockShelter } }),
       ...(door.restraint && { restraint: { ...door.restraint } }),
+      ...(door.sillHeightMm !== undefined && { sillHeightMm: door.sillHeightMm }),
     });
   }
 

@@ -126,6 +126,11 @@ describe('dock shelters and restraints in the FinnWMS export', () => {
     expect(d2).not.toHaveProperty('dockShelter');
     expect(d2).not.toHaveProperty('restraint');
     expect(d2.shelter).toBe(false);
+    // The dock height FinnWMS keeps: the door's sill, the same as its dock bin's height (round 13).
+    const sill = (l.elements.find((e) => e.id === 'd1') as Door).sillHeightMm;
+    expect(sill).toBeGreaterThan(0);
+    expect(d1.sillHeightMm).toBe(sill);
+    expect(exp.bins.find((b: { id: string }) => b.id === d1.binId).position[2]).toBe(sill);
     expect(validateWmsExport(exp)).toEqual([]);
     strict(exp);
     expect(strict.errors ?? []).toEqual([]);

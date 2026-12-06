@@ -20,6 +20,10 @@ export const FINNWMS_BINS_MAX = 50000;
 export const FINNWMS_ZONES_MAX = 1000;
 export const FINNWMS_AISLES_MAX = 5000;
 export const FINNWMS_DOCKS_MAX = 1000;
+/** The most yard slots FinnWMS imports from one design, as yard locations. */
+export const FINNWMS_YARD_SLOTS_MAX = 5000;
+/** The longest zone, aisle or yard code FinnWMS keeps, and the longest type it keeps for a shelter, restraint, light or sorter. */
+export const FINNWMS_CODE_MAX = 40;
 
 /** What FinnWMS keeps about the design it applied, beside the layout. */
 export interface FinnWmsApplied {
@@ -149,6 +153,9 @@ const TEMPERATURE_SET = new Set<string>(TEMPERATURE_ZONES);
 const DIRECTIONS = new Set(['inbound', 'outbound', 'both']);
 const idOk = (id: unknown) => typeof id === 'string' && id.length >= 1 && id.length <= 200;
 const positive = (v: number | null | undefined) => v === null || v === undefined || v > 0;
+const codeOk = (code: string | undefined) => code === undefined || code.length <= FINNWMS_CODE_MAX;
+const typeOk = (type: unknown) => typeof type === 'string' && type.length >= 1 && type.length <= FINNWMS_CODE_MAX;
+const sizeOk = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 /**
  * What FinnWMS's layout import would refuse in this export and layout, checked here so the design is put right in
@@ -164,6 +171,7 @@ export function finnWmsRefusals(wms: WmsExport, layout?: Layout): string[] {
   if (wms.zones.length > FINNWMS_ZONES_MAX) problems.push(`${wms.zones.length.toLocaleString('en-GB')} zones, more than the ${FINNWMS_ZONES_MAX.toLocaleString('en-GB')} FinnWMS imports`);
   if (wms.aisles.length > FINNWMS_AISLES_MAX) problems.push(`${wms.aisles.length.toLocaleString('en-GB')} aisles, more than the ${FINNWMS_AISLES_MAX.toLocaleString('en-GB')} FinnWMS imports`);
   if (wms.docks.length > FINNWMS_DOCKS_MAX) problems.push(`${wms.docks.length.toLocaleString('en-GB')} dock doors, more than the ${FINNWMS_DOCKS_MAX.toLocaleString('en-GB')} FinnWMS imports`);
+  if (wms.yardSlots.length > FINNWMS_YARD_SLOTS_MAX) problems.push(`${wms.yardSlots.length.toLocaleString('en-GB')} yard slots, more than the ${FINNWMS_YARD_SLOTS_MAX.toLocaleString('en-GB')} FinnWMS imports`);
 
   const zones = new Map<string, WmsExport['zones'][number]>();
   for (const z of wms.zones) {
@@ -173,6 +181,7 @@ export function finnWmsRefusals(wms: WmsExport, layout?: Layout): string[] {
     if (!ZONE_TYPE_SET.has(z.zoneType)) r.add('zone-type', `${z.name} (${z.zoneType})`, (n, e) => `Zone types FinnWMS doesn't have: ${some(n, e)}`);
     if (z.temperatureZone !== null && !TEMPERATURE_SET.has(z.temperatureZone)) r.add('zone-temp', z.name, (n, e) => `Zones whose temperature isn't ambient, refrigerated or frozen: ${some(n, e)}`);
     if (!positive(z.maxWeightKg) || !positive(z.maxVolumeCbm)) r.add('zone-limit', z.name, (n, e) => `Zones with a weight or volume limit of nothing: ${some(n, e)}`);
+    if (!codeOk(z.code)) r.add('zone-code', z.name, (n, e) => `Zone codes must be at most ${FINNWMS_CODE_MAX} characters: ${some(n, e)}`);
   }
 
   const aisles = new Map<string, WmsExport['aisles'][number]>();
@@ -180,6 +189,7 @@ export function finnWmsRefusals(wms: WmsExport, layout?: Layout): string[] {
     if (!idOk(a.id) || aisles.has(a.id)) r.add('aisle-id', a.code, (n, e) => `Aisles with a missing, too long or repeated id: ${some(n, e)}`);
     aisles.set(a.id, a);
     if (a.name.length < 1 || a.name.length > 100) r.add('aisle-name', a.code, (n, e) => `Aisle names must be 1 to 100 characters: ${some(n, e)}`);
+    if (!codeOk(a.code)) r.add('aisle-code', a.code.slice(0, 20), (n, e) => `Aisle codes must be at most ${FINNWMS_CODE_MAX} characters: ${some(n, e)}`);
     if (!a.zoneId || !zones.has(a.zoneId)) r.add('aisle-zone', a.code, (n, e) => `Aisles not in a zone (FinnWMS needs every aisle in one; draw a zone round it or set its zone): ${some(n, e)}`);
   }
 
@@ -207,6 +217,12 @@ export function finnWmsRefusals(wms: WmsExport, layout?: Layout): string[] {
     if (b.maxPalletPositions !== null && !(Number.isInteger(b.maxPalletPositions) && b.maxPalletPositions > 0)) r.add('bin-positions', b.label, (n, e) => `Bins whose pallet positions aren't a whole number above nothing: ${some(n, e)}`);
     if (b.level !== null && !Number.isInteger(b.level)) r.add('bin-level', b.label, (n, e) => `Bins whose level isn't a whole number: ${some(n, e)}`);
     if (![...b.position, ...b.size].every(Number.isFinite)) r.add('bin-place', b.label, (n, e) => `Bins without a place in the layout: ${some(n, e)}`);
+    if (b.light !== undefined && !typeOk(b.light)) r.add('bin-light', b.label, (n, e) => `Bins whose light type isn't 1 to ${FINNWMS_CODE_MAX} characters: ${some(n, e)}`);
+    const sort = b.sortDestination;
+    if (sort && (!idOk(sort.sorterId) || !Number.isInteger(sort.number) || sort.number < 1 || (sort.side !== 'left' && sort.side !== 'right')
+      || (sort.sorterType !== undefined && !typeOk(sort.sorterType)))) {
+      r.add('bin-sort', b.label, (n, e) => `Sorter destinations without a sorter, a number from 1 and a side: ${some(n, e)}`);
+    }
   }
 
   const dockBins = new Set<string>();
@@ -218,6 +234,28 @@ export function finnWmsRefusals(wms: WmsExport, layout?: Layout): string[] {
     dockBins.add(d.binId);
     if (d.doorNumber.length < 1 || d.doorNumber.length > 50) r.add('dock-number', d.doorNumber || d.id, (n, e) => `Door numbers must be 1 to 50 characters: ${some(n, e)}`);
     if (!DIRECTIONS.has(d.direction)) r.add('dock-direction', d.doorNumber, (n, e) => `Dock doors whose direction isn't inbound, outbound or both: ${some(n, e)}`);
+    const s = d.dockShelter;
+    if (s && (!typeOk(s.shelterType) || !sizeOk(s.projectionMm) || !sizeOk(s.widthMm) || (s.componentId !== undefined && !idOk(s.componentId)))) {
+      r.add('dock-shelter', d.doorNumber, (n, e) => `Dock shelters without a type of 1 to ${FINNWMS_CODE_MAX} characters, or with a size below nothing: ${some(n, e)}`);
+    }
+    const rs = d.restraint;
+    if (rs && (!typeOk(rs.restraintType) || (rs.componentId !== undefined && !idOk(rs.componentId)))) {
+      r.add('dock-restraint', d.doorNumber, (n, e) => `Vehicle restraints without a type of 1 to ${FINNWMS_CODE_MAX} characters: ${some(n, e)}`);
+    }
+    if (d.sillHeightMm !== undefined && !sizeOk(d.sillHeightMm)) r.add('dock-sill', d.doorNumber, (n, e) => `Dock doors with a sill height below nothing: ${some(n, e)}`);
+  }
+
+  // FinnWMS keeps yard slots as yard locations, each code once in a facility's yard.
+  const slots = new Set<string>();
+  const slotCodes = new Set<string>();
+  for (const y of wms.yardSlots) {
+    if (!idOk(y.id) || slots.has(y.id)) r.add('yard-id', y.code, (n, e) => `Yard slots with a missing, too long or repeated id: ${some(n, e)}`);
+    slots.add(y.id);
+    if (y.code.length < 1 || y.code.length > FINNWMS_CODE_MAX) r.add('yard-code', y.code || y.id, (n, e) => `Yard slot codes must be 1 to ${FINNWMS_CODE_MAX} characters: ${some(n, e)}`);
+    if (slotCodes.has(y.code)) r.add('yard-code-twice', y.code, (n, e) => `Yard slot codes used twice (codes are unique in a FinnWMS yard; give the rows codes of their own): ${some(n, e)}`);
+    slotCodes.add(y.code);
+    if (!typeOk(y.kind)) r.add('yard-kind', y.code, (n, e) => `Yard slots whose kind isn't 1 to ${FINNWMS_CODE_MAX} characters: ${some(n, e)}`);
+    if (![...y.position, ...y.size, y.rotationDeg].every(Number.isFinite)) r.add('yard-place', y.code, (n, e) => `Yard slots without a place in the layout: ${some(n, e)}`);
   }
 
   // FinnWMS refuses documents with the character U+0000 in them (Postgres can't keep it). The export's text is
@@ -246,6 +284,5 @@ export function finnWmsNotes(wms: WmsExport): string[] {
   if (zoneNames.length) notes.push(`More than one zone is called ${zoneNames.slice(0, 3).join(', ')}: FinnWMS takes them, but can't match them by name to zones set up there by hand`);
   const aisleNames = count(wms.aisles.map((a) => `${a.zoneId}/${a.name.toUpperCase()}`));
   if (aisleNames.length) notes.push(`${aisleNames.length} aisle names are used twice in one zone: FinnWMS takes them, but can't match them by name to aisles set up there by hand`);
-  if (wms.yardSlots.length) notes.push(`${wms.yardSlots.length.toLocaleString('en-GB')} yard slots stay in the layout: FinnWMS doesn't import them yet`);
   return notes;
 }

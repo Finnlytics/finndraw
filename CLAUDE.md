@@ -31,6 +31,7 @@ npm run sample       # rebuild the samples in samples/
 npm run models       # rebuild the example glTF models in components/
 npm run check:components   # the component library on its own (scripts/component-check.ts, shared with the tests)
 npm run bench        # time the model's work on the Sawley sample
+npm run export:wms -- <layout> <dir>   # the FinnWMS export and layout for a file (FinnWMS's test data refresh runs it)
 ```
 
 Contributors follow `CONTRIBUTING.md`; keep it, the issue templates in `.github/ISSUE_TEMPLATE/` and the
@@ -53,7 +54,9 @@ Run one heavy command (install, build, test run) at a time.
   existing file needs v2, read alongside v1.
 - **The FinnWMS export is a contract.** FinnWMS imports what `deriveWms` makes, described by
   `schema/wms-export.v1.schema.json`. Only add fields to it (and to the schema, in the same commit);
-  never remove, rename or retype one. A breaking change is `wms-export` version 2.
+  never remove, rename or retype one. A breaking change is `wms-export` version 2. A new check in
+  FinnWMS's `ExportChecks` gets the same rule in `finnWmsRefusals`, with a test, so a design is put right
+  before the upload.
 - **FinnWMS names.** Zone types, bin types, temperature zones and bin rules follow FinnWMS's
   vocabulary (`WmsVocabulary.cs` and the wms migrations in the logistics repo). Keep them lined up.
 - **Component figures need a source.** Each clearance carries its source and a `confirmed` flag.

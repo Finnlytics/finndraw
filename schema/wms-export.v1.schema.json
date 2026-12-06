@@ -173,6 +173,11 @@
             "restraintType": { "type": "string", "description": "rotating_hook, wheel_restraint or wheel_chock. Open ended" },
             "componentId": { "type": "string", "description": "The library component it was made from" }
           }
+        },
+        "sillHeightMm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The dock floor's height above the yard, when the door gives one: the same figure as the dock bin's position[2]. Added within version 1: optional, and a reader may ignore it"
         }
       }
     },

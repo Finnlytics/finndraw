@@ -114,10 +114,43 @@ describe('the round trip with FinnWMS', () => {
     expect(finnWmsReadiness(l, deriveWms(l)).problems.join(' ')).toMatch(/U\+0000/);
   });
 
-  it('notes names FinnWMS can\'t match by, and the yard it keeps for later', () => {
+  it('notes names FinnWMS can\'t match by, and no longer that it leaves the yard out', () => {
     const { l } = store(false);
     addElement(l, { type: 'zone', name: 'bulk', zoneType: 'quarantine', polygon: [[40000, 0], [45000, 0], [45000, 5000], [40000, 5000]] });
-    expect(finnWmsNotes(deriveWms(l)).join(' ')).toMatch(/More than one zone is called BULK/);
+    addElement(l, { type: 'parking', position: [0, -20000], rotationDeg: 0, count: 4, bayWidthMm: 2500, bayDepthMm: 5000, vehicle: 'car' });
+    const notes = finnWmsNotes(deriveWms(l)).join(' ');
+    expect(notes).toMatch(/More than one zone is called BULK/);
+    expect(notes).not.toMatch(/yard/);
+  });
+
+  it('refuses the codes, yard slots, dock fittings and bin equipment FinnWMS\'s import refuses (open_tms #235)', () => {
+    const { l } = store(false);
+    addElement(l, { type: 'parking', position: [0, -20000], rotationDeg: 0, count: 4, bayWidthMm: 2500, bayDepthMm: 5000, vehicle: 'car' });
+    const wms = deriveWms(l);
+    expect(finnWmsRefusals(wms)).toEqual([]);
+    const broken = JSON.parse(JSON.stringify(wms)) as typeof wms;
+    broken.zones[0].code = 'Z'.repeat(41);
+    broken.aisles[0].code = 'A'.repeat(41);
+    broken.yardSlots[1].code = broken.yardSlots[0].code;
+    broken.yardSlots[2].kind = '' as never;
+    broken.bins[0].light = '' as never;
+    broken.bins[1].sortDestination = { sorterId: 'cnv', number: 0, side: 'left' };
+    const r = finnWmsRefusals(broken).join('\n');
+    expect(r).toMatch(/Zone codes must be at most 40 characters/);
+    expect(r).toMatch(/Aisle codes must be at most 40 characters/);
+    expect(r).toMatch(/Yard slot codes used twice/);
+    expect(r).toMatch(/Yard slots whose kind/);
+    expect(r).toMatch(/light type/);
+    expect(r).toMatch(/Sorter destinations without/);
+    const docks = JSON.parse(JSON.stringify(wms)) as typeof wms;
+    docks.docks.push({
+      id: 'dx', doorNumber: 'D9', binId: 'nowhere', doorType: 'dock', direction: 'both', zoneId: null, leveller: null, shelter: true, widthMm: 3000,
+      heightMm: 3000, position: [0, 0], dockShelter: { shelterType: '' as never, projectionMm: -1, widthMm: 3000 }, restraint: { restraintType: '' } as never, sillHeightMm: -5,
+    });
+    const d = finnWmsRefusals(docks).join('\n');
+    expect(d).toMatch(/Dock shelters without a type/);
+    expect(d).toMatch(/Vehicle restraints without a type/);
+    expect(d).toMatch(/sill height below nothing/);
   });
 
   it('leaves the logo out of the layout for FinnWMS, and counts it as a picture left out', () => {
