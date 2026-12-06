@@ -14,7 +14,7 @@ import {
 } from '@/model/sheet';
 import { PAPER_SIZES, type ElementType, type Layout, type Revision, type Sheet, type SheetPanel, type TitleBlock, type ZoneType } from '@/model/types';
 import { readPicture } from '@/editor/picture';
-import { snapshot3d } from '@/editor/scene3d';
+import type { ComponentLibrary } from '@/model/components';
 import type { Units } from '@/model/units';
 import { DimensionMarks } from './Dimensions';
 import { NumberField, SelectField, TextField } from './Fields';
@@ -304,34 +304,47 @@ function SheetPanelView({ layout, panel, area, units, picture }: { layout: Layou
   );
 }
 
-/** A picture of the 3D view for each of a sheet's 3D panels, drawn in the sheet's light colours, at about 150 dots an inch. */
-function usePanelPictures(layout: Layout, sheet: Sheet | null, library: Parameters<typeof snapshot3d>[1]['library'], units: Units): (string | null)[] {
+/**
+ * A picture of the 3D view for each of a sheet's 3D panels, drawn in the sheet's light colours, at about 150 dots an
+ * inch. three.js loads only when a sheet has a 3D view, as it does for the 3D view itself.
+ */
+function usePanelPictures(layout: Layout, sheet: Sheet | null, library: ComponentLibrary, units: Units): (string | null)[] {
   const panels = sheet?.panels ?? [];
   const want = panels.some((p) => p.kind === '3d');
   const view = sheet && want ? sheetView(layout, sheet).layout : null;
   const key = view ? JSON.stringify([panels, view.panels.map((a) => [a.view.w, a.view.h]), sheet?.colour]) : '';
-  return useMemo(() => {
-    if (!view || !sheet) return [];
-    const host = document.createElement('div');
-    host.setAttribute('data-theme', 'light');
-    if (!sheet.colour) host.setAttribute('data-print', 'mono');
-    host.hidden = true;
-    document.body.appendChild(host);
-    try {
-      // Pictures and drawings to trace over aren't printed, here as on the plan.
-      const shown = { ...layout, elements: layout.elements.filter((e) => e.type !== 'underlay' && e.type !== 'cad_underlay') };
-      return panels.map((p, i) => {
-        const a = view.panels[i];
-        if (p.kind !== '3d' || !a) return null;
-        const px = 6;
-        return snapshot3d(shown, { library, units, widthPx: Math.round(a.view.w * px), heightPx: Math.round(a.view.h * px), yawDeg: p.yawDeg, pitchDeg: p.pitchDeg, tokensFrom: host });
-      });
-    } finally {
-      host.remove();
+  const [pictures, setPictures] = useState<(string | null)[]>([]);
+  useEffect(() => {
+    if (!view || !sheet) {
+      setPictures([]);
+      return;
     }
+    let live = true;
+    void import('@/editor/scene3d').then(({ snapshot3d }) => {
+      if (!live) return;
+      const host = document.createElement('div');
+      host.setAttribute('data-theme', 'light');
+      if (!sheet.colour) host.setAttribute('data-print', 'mono');
+      host.hidden = true;
+      document.body.appendChild(host);
+      try {
+        // Pictures and drawings to trace over aren't printed, here as on the plan.
+        const shown = { ...layout, elements: layout.elements.filter((e) => e.type !== 'underlay' && e.type !== 'cad_underlay') };
+        setPictures(panels.map((p, i) => {
+          const a = view.panels[i];
+          if (p.kind !== '3d' || !a) return null;
+          const px = 6;
+          return snapshot3d(shown, { library, units, widthPx: Math.round(a.view.w * px), heightPx: Math.round(a.view.h * px), yawDeg: p.yawDeg, pitchDeg: p.pitchDeg, tokensFrom: host });
+        }));
+      } finally {
+        host.remove();
+      }
+    });
+    return () => { live = false; };
     // The layout's elements, the panels and their sizes are what the pictures show.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout.elements, key, library, units]);
+  return pictures;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
