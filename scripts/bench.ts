@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { loadLibrary } from '../mcp/src/library';
 import { snapTargets } from '../src/editor/snap';
 import {
-  addAutoDimensions, billOfMaterials, checkLayout, compareLayouts, deriveWms, followDimensions, layoutText, readLayoutFile, sceneSolids, validateWmsExport,
+  addAutoDimensions, billOfMaterials, checkLayout, compareLayouts, deriveWms, faceElevation, faceTargets, finnWmsRefusals, followDimensions, layoutText,
+  readLayoutFile, sceneSolids, sectionAcross, sectionView, validateWmsExport,
 } from '../src/model';
 import type { Layout } from '../src/model';
 
@@ -43,6 +44,14 @@ const save = time(() => layoutText(layout));
 const solids = time(() => sceneSolids(layout, { loads: true }));
 const bom = time(() => billOfMaterials(layout));
 const snap = time(() => snapTargets(layout, lib));
+const refusals = time(() => finnWmsRefusals(wms.out));
+// A section across the middle of the building, looking north, and the face with the most doors, as a sheet draws them.
+const bld = layout.elements.find((e) => e.type === 'building');
+const midY = bld && bld.type === 'building' ? (Math.min(...bld.outline.map((p) => p[1])) + Math.max(...bld.outline.map((p) => p[1]))) / 2 : 0;
+const cut = sectionAcross(layout, 'north', midY);
+const section = time(() => sectionView(layout, cut.from, cut.to));
+const busiest = faceTargets(layout).sort((a, b) => b.doors - a.doors)[0];
+const face = time(() => (busiest ? faceElevation(layout, busiest.target) : null));
 const copy = JSON.parse(text) as Layout;
 const compare = time(() => compareLayouts(copy, layout));
 // Following runs on every change and every frame of a drag, so time it with everything dimensioned.
@@ -59,6 +68,9 @@ const rows: [string, number, string][] = [
   ['Save (layout text)', save.ms, ''],
   ['3D solids (with loads)', solids.ms, `${solids.out.length} solids`],
   ['Bill of materials', bom.ms, `${bom.out.lines.length} lines`],
+  ['What FinnWMS would refuse', refusals.ms, `${refusals.out.length} refusals`],
+  ['Section across the middle', section.ms, `${section.out.parts.length} parts drawn`],
+  ['Face with the most doors', face.ms, busiest ? `${busiest.doors} doors, ${face.out?.parts.length ?? 0} parts` : 'no doors'],
   ['Snap targets', snap.ms, ''],
   ['Compare with a copy', compare.ms, ''],
   ['Dimensions following their elements', follow.ms, `every run, aisle and building dimensioned: ${dims} dimensions`],

@@ -106,6 +106,12 @@ describe('the round trip with FinnWMS', () => {
     expect(r).toMatch(/volume limit of nothing/);
     expect(r).toMatch(/1 to 50 characters/);
     expect(finnWmsRefusals(wms, { ...store(false).l, id: 'lay_other' })).toEqual([expect.stringMatching(/different designs/)]);
+    const nul = JSON.parse(JSON.stringify(wms)) as typeof wms;
+    nul.zones[0].name = 'Bulk\u0000';
+    expect(finnWmsRefusals(nul).join(' ')).toMatch(/U\+0000/);
+    const l = store(false).l;
+    l.elements[0].notes = 'a\u0000b';
+    expect(finnWmsReadiness(l, deriveWms(l)).problems.join(' ')).toMatch(/U\+0000/);
   });
 
   it('notes names FinnWMS can\'t match by, and the yard it keeps for later', () => {

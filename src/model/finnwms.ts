@@ -98,7 +98,8 @@ export interface FinnWmsReadiness {
 /** Whether FinnWMS will take this design: its size and bins against FinnWMS's limits. */
 export function finnWmsReadiness(layout: Layout, wms: WmsExport): FinnWmsReadiness {
   const lean = layoutWithoutExtras(layout);
-  const layoutBytes = layoutText(lean).length;
+  const leanText = layoutText(lean);
+  const layoutBytes = leanText.length;
   const exportBytes = `${JSON.stringify(wms, null, 2)}\n`.length;
   const exportCompactBytes = JSON.stringify(wms).length;
   const mb = (b: number) => `${(b / 1024 / 1024).toLocaleString('en-GB', { maximumFractionDigits: 1 })} MB`;
@@ -107,6 +108,7 @@ export function finnWmsReadiness(layout: Layout, wms: WmsExport): FinnWmsReadine
   if (layoutBytes > FINNWMS_LAYOUT_MAX) problems.push(`The layout for FinnWMS is ${mb(layoutBytes)}, over the ${mb(FINNWMS_LAYOUT_MAX)} FinnWMS keeps: upload the export without it (FinnWMS sets up the site, but can't draw it)`);
   if (exportCompactBytes + Math.min(layoutBytes, FINNWMS_LAYOUT_MAX) > FINNWMS_BODY_MAX) problems.push(`The export and layout together are over the ${mb(FINNWMS_BODY_MAX)} FinnWMS takes in one upload`);
   problems.push(...finnWmsRefusals(wms, lean));
+  if (!problems.includes(NUL_PROBLEM) && leanText.includes('\\u0000')) problems.push(NUL_PROBLEM);
   return {
     bins: wms.bins.length,
     layoutBytes,
@@ -139,6 +141,7 @@ class Refusals {
   }
 }
 
+const NUL_PROBLEM = 'A name or note has the character U+0000 in it, which FinnWMS can\'t keep';
 const some = (n: number, examples: string[]) => `${examples.join(', ')}${n > examples.length ? ` and ${(n - examples.length).toLocaleString('en-GB')} more` : ''}`;
 const ZONE_TYPE_SET = new Set<string>(WMS_ZONE_TYPES);
 const BIN_TYPE_SET = new Set<string>(BIN_TYPES);
@@ -217,8 +220,12 @@ export function finnWmsRefusals(wms: WmsExport, layout?: Layout): string[] {
     if (!DIRECTIONS.has(d.direction)) r.add('dock-direction', d.doorNumber, (n, e) => `Dock doors whose direction isn't inbound, outbound or both: ${some(n, e)}`);
   }
 
-  // FinnWMS refuses documents with the character U+0000 in them (Postgres can't keep it).
-  if (JSON.stringify(wms).includes('\\u0000') || (layout && layoutText(layout).includes('\\u0000'))) problems.push('A name or note has the character U+0000 in it, which FinnWMS can\'t keep');
+  // FinnWMS refuses documents with the character U+0000 in them (Postgres can't keep it). The export's text is
+  // its names, codes, labels and ids; the layout's is checked by the readiness, which has written it already.
+  const texts = [wms.facility.name, wms.facility.code ?? '', ...wms.warnings,
+    ...wms.zones.flatMap((z) => [z.id, z.name, z.code ?? '']), ...wms.aisles.flatMap((a) => [a.id, a.code, a.name]),
+    ...wms.docks.flatMap((d) => [d.id, d.doorNumber]), ...wms.yardSlots.map((y) => y.code)];
+  if (texts.some((t) => t.includes('\0')) || (binsChecked && wms.bins.some((b) => b.label.includes('\0') || b.id.includes('\0')))) problems.push(NUL_PROBLEM);
   if (layout && layout.id !== wms.layoutId) problems.push('The layout and the export are of different designs: FinnWMS needs both from the same one');
   return [...problems, ...r.list()];
 }
