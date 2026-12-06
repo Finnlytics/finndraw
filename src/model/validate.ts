@@ -11,6 +11,7 @@ import type { ComponentLibrary } from './components';
 import type { CheckRef } from './standards';
 import type { Layout } from './types';
 import { area } from './vec2';
+import { faceElevation } from './views';
 
 export interface Issue {
   level: 'error' | 'warning';
@@ -175,6 +176,10 @@ export function validateLayout(data: unknown, wms: () => WmsExport = () => deriv
       if (p.kind === 'elevation' && !ofType(layout, 'racking_run').some((r) => r.id === p.runId)) {
         warn(`Sheet ${sh.title || sh.id}: its elevation is of a racking run that isn't in the layout${p.runId ? ` (${p.runId})` : ''}`);
       }
+      if (p.kind === 'face' && !faceElevation(layout, p)) {
+        warn(`Sheet ${sh.title || sh.id}: its face elevation is of a building face or wall that isn't in the layout`);
+      }
+      if (p.kind === 'section' && !(p.from && p.to)) warn(`Sheet ${sh.title || sh.id}: a section needs a line to cut along`);
     }
   }
 

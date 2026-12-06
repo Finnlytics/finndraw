@@ -6,8 +6,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { ELEMENT_LABELS } from '@/model/defaults';
-import { ofType } from '@/model/geometry';
+import { ofType, outlines } from '@/model/geometry';
+import { bounds } from '@/model/vec2';
 import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
+import {
+  DETAIL_SCALES, DETAIL_WIDTH_MM, type DrawnView, SECTION_DEPTH_MM, detailWindow, faceElevation, faceTargets, panelMarks, panelTitle, sectionAcross,
+  sectionFacing, sectionView,
+} from '@/model/views';
+import type { Point } from '@/model/types';
 import {
   LEGEND_COLUMN_W, LEGEND_HEAD_H, LEGEND_ROW_H, PAPERS, SHEET_GROUPS, SHEET_PRESETS, SHEET_SCALES, type Rect, legendEntries, newSheet, scaleBarLength, scaleText,
   sheetElements, sheetFitScale, sheetView,
@@ -17,7 +23,7 @@ import { readPicture } from '@/editor/picture';
 import type { ComponentLibrary } from '@/model/components';
 import type { Units } from '@/model/units';
 import { DimensionMarks } from './Dimensions';
-import { NumberField, SelectField, TextField } from './Fields';
+import { LengthField, NumberField, SelectField, TextField } from './Fields';
 import { ElementShape, Labels, ORDER, ZONE_CLASS } from './PlanView';
 import { useEditor } from './useEditor';
 
@@ -84,6 +90,7 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
   const revs = layout.revisions ?? [];
   const latest = revs[revs.length - 1];
   const legend = legendEntries(layout, sheet);
+  const marks = panelMarks(sheet);
   // The title block's own part, right of the company's when there is one.
   const own = layout.titleBlock;
   const tb = L.company ? { ...L.titleBlock, x: L.titleBlock.x + L.company.w, w: L.titleBlock.w - L.company.w } : L.titleBlock;
@@ -119,23 +126,17 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
       aria-label={`${sheet.title}, ${PAPERS[sheet.paper].label} sheet at ${scaleText(v.scale)}`}
     >
       <rect x={0} y={0} width={L.paper.w} height={L.paper.h} className="fill-background" />
-      {/* The plan, clipped to its area. */}
+      {/* The plan, clipped to its area, with the marks for the sections and details beside it. */}
       <svg x={d.x} y={d.y} width={d.w} height={d.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
-        <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
-          {layout.site.boundary && !(sheet.hiddenTypes ?? []).length && (
-            <polygon points={layout.site.boundary.map((q) => q.join(',')).join(' ')} className="fill-none stroke-muted-foreground/50" strokeWidth={1} strokeDasharray="8 6" vectorEffect="non-scaling-stroke" />
-          )}
-          {sorted.map((el) => <ElementShape key={el.id} layout={layout} el={el} state="normal" />)}
-        </g>
-        <Labels layout={labelled} cam={cam} />
-        <DimensionMarks dims={ofType(labelled, 'dimension')} cam={cam} units={units} size={10} />
+        <PlanContent layout={layout} sorted={sorted} labelled={labelled} cam={cam} units={units} boundary={!(sheet.hiddenTypes ?? []).length} />
+        <SheetMarks sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} />
       </svg>
       <rect x={L.frame.x} y={L.frame.y} width={L.frame.w} height={L.frame.h} className="fill-none stroke-foreground" strokeWidth={0.5} />
       {line(L.frame.x, L.drawing.y + L.drawing.h, L.frame.x + L.frame.w, L.drawing.y + L.drawing.h, 0.5)}
 
       {/* Views beside the plan */}
       {(sheet.panels ?? []).slice(0, L.panels.length).map((p, i) => (
-        <SheetPanelView key={i} layout={layout} panel={p} area={L.panels[i]} units={units} picture={pictures?.[i] ?? null} />
+        <SheetPanelView key={i} layout={layout} sheet={sheet} panel={p} mark={marks[i]} area={L.panels[i]} units={units} picture={pictures?.[i] ?? null} />
       ))}
 
       {/* Legend */}
@@ -246,16 +247,135 @@ function CompanyBlock({ tb, r }: { tb: TitleBlock; r: Rect }) {
   );
 }
 
-const ELEVATION_CLASS: Record<string, string> = {
+/** The plan's own drawing, under a camera in a quarter of a millimetre a unit: the sheet's plan and its details. */
+function PlanContent({ layout, sorted, labelled, cam, units, boundary }: {
+  layout: Layout; sorted: Layout['elements']; labelled: Layout; cam: { cx: number; cy: number; z: number; w: number; h: number }; units: Units; boundary?: boolean;
+}) {
+  return (
+    <>
+      <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
+        {boundary && layout.site.boundary && (
+          <polygon points={layout.site.boundary.map((q) => q.join(',')).join(' ')} className="fill-none stroke-muted-foreground/50" strokeWidth={1} strokeDasharray="8 6" vectorEffect="non-scaling-stroke" />
+        )}
+        {sorted.map((el) => <ElementShape key={el.id} layout={layout} el={el} state="normal" />)}
+      </g>
+      <Labels layout={labelled} cam={cam} />
+      <DimensionMarks dims={ofType(labelled, 'dimension')} cam={cam} units={units} size={10} />
+    </>
+  );
+}
+
+/**
+ * Each section's cut on the plan, with its letter and arrows the way it looks, and each detail's area with its number,
+ * as drawings mark them. In the plan's own units, a quarter of a millimetre on the paper.
+ */
+function SheetMarks({ sheet, cam, scale, views }: { sheet: Sheet; cam: { cx: number; cy: number; z: number; w: number; h: number }; scale: number; views: Rect[] }) {
+  const marks = panelMarks(sheet);
+  const at = (p: Point): Point => [cam.w / 2 + (p[0] - cam.cx) * cam.z, cam.h / 2 - (p[1] - cam.cy) * cam.z];
+  const mm = 1 / UNIT;
+  return (
+    <g className="pointer-events-none">
+      {(sheet.panels ?? []).slice(0, views.length).map((p, i) => {
+        const mark = marks[i] ?? '';
+        if (p.kind === 'section' && p.from && p.to) {
+          const a = at(p.from), b = at(p.to);
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (len < 1) return null;
+          const dir: Point = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+          // On paper y is down, so the left of the line on the plan is (dir.y, -dir.x) here.
+          const look: Point = [dir[1], -dir[0]];
+          const end = (q: Point, sign: 1 | -1) => {
+            const tip: Point = [q[0] + look[0] * 6 * mm, q[1] + look[1] * 6 * mm];
+            const back: Point = [q[0] - sign * dir[0] * 6 * mm, q[1] - sign * dir[1] * 6 * mm];
+            const label: Point = [q[0] + sign * dir[0] * 4 * mm, q[1] + sign * dir[1] * 4 * mm];
+            return (
+              <g>
+                <line x1={q[0]} y1={q[1]} x2={back[0]} y2={back[1]} className="stroke-foreground" strokeWidth={0.7 * mm} />
+                <line x1={q[0]} y1={q[1]} x2={tip[0]} y2={tip[1]} className="stroke-foreground" strokeWidth={0.3 * mm} />
+                <path d={`M${tip[0]} ${tip[1]} L${tip[0] - look[0] * 2 * mm + dir[0] * mm} ${tip[1] - look[1] * 2 * mm + dir[1] * mm} L${tip[0] - look[0] * 2 * mm - dir[0] * mm} ${tip[1] - look[1] * 2 * mm - dir[1] * mm} Z`} className="fill-foreground" />
+                <text x={label[0]} y={label[1] + 1.2 * mm} fontSize={3.4 * mm} textAnchor="middle" fontWeight={700} className="fill-foreground font-sans">{mark}</text>
+              </g>
+            );
+          };
+          return (
+            <g key={i}>
+              <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className="stroke-foreground" strokeWidth={0.25 * mm} strokeDasharray={`${6 * mm} ${1.5 * mm} ${mm} ${1.5 * mm}`} />
+              {end(a, -1)}
+              {end(b, 1)}
+            </g>
+          );
+        }
+        if (p.kind === 'detail' && p.center) {
+          const w = detailWindow(p, views[i].w, views[i].h);
+          const c = at(w.center);
+          const rw = (w.w / scale) * mm, rh = (w.h / scale) * mm;
+          return (
+            <g key={i}>
+              <rect x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="fill-none stroke-foreground" strokeWidth={0.3 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />
+              <circle cx={c[0] - rw / 2} cy={c[1] - rh / 2} r={2.6 * mm} className="fill-background stroke-foreground" strokeWidth={0.3 * mm} />
+              <text x={c[0] - rw / 2} y={c[1] - rh / 2 + 1.1 * mm} fontSize={3 * mm} textAnchor="middle" fontWeight={700} className="fill-foreground font-sans">{mark}</text>
+            </g>
+          );
+        }
+        return null;
+      })}
+    </g>
+  );
+}
+
+/** Colours for the parts of an elevation, section or face. Written out so Tailwind finds the classes. */
+const VIEW_CLASS: Record<string, string> = {
   base: 'fill-rack-beam/60 stroke-rack-beam', upright: 'fill-rack-upright stroke-rack-upright', beam: 'fill-rack-beam stroke-rack-beam',
   deck: 'fill-rack-deck stroke-rack-deck', rail: 'fill-rack-beam stroke-rack-beam', arm: 'fill-rack-beam stroke-rack-beam',
   pallet: 'fill-pallet stroke-pallet', load: 'fill-load/70 stroke-foreground/40',
+  floor: 'fill-floor stroke-wall', wall: 'fill-wall/40 stroke-wall', column: 'fill-column stroke-column',
+  rack_upright: 'fill-rack-upright stroke-rack-upright', rack_beam: 'fill-rack-beam stroke-rack-beam', rack_deck: 'fill-rack-deck stroke-rack-deck',
+  door_dock: 'fill-door-dock/60 stroke-door-dock', door_roller: 'fill-door-roller/50 stroke-door-roller', door_personnel: 'fill-door-personnel/50 stroke-door-personnel',
+  door_curtain: 'fill-door-roller/30 stroke-door-roller', leveller: 'fill-leveller stroke-leveller', shelter: 'fill-column/50 stroke-column',
+  mezzanine: 'fill-mezzanine/60 stroke-mezzanine', handrail: 'fill-rack-beam stroke-rack-beam', conveyor: 'fill-conveyor/60 stroke-conveyor',
+  equipment: 'fill-equipment/50 stroke-equipment', kerb: 'fill-kerb stroke-kerb', opening: 'fill-background stroke-foreground',
+  restraint: 'fill-foreground/70 stroke-foreground',
 };
 
-/** A view beside the plan: a run's elevation at a standard scale, or a picture of the 3D view, with its title under it. */
-function SheetPanelView({ layout, panel, area, units, picture }: { layout: Layout; panel: SheetPanel; area: { rect: Rect; view: Rect }; units: Units; picture: string | null }) {
+/**
+ * An elevation, section or face drawn at a standard scale that fits its view, with the ground line and its
+ * dimensions. Parts seen beyond a section's cut are drawn fainter and thinner than what it cuts through.
+ */
+function ViewDrawing({ view, vr, units, onScale }: { view: DrawnView; vr: Rect; units: Units; onScale?: (s: number) => void }) {
+  const e = view.extent;
+  // Room round it for the dimensions: two lines below and one at each side.
+  const pad = ELEVATION_DIM_OFFSET_MM * 2.6;
+  const scale = sheetFitScale({ min: [e.x0 - pad, e.z0 - pad * 1.1], max: [e.x1 + pad, e.z1 + pad * 0.3] }, vr, 1.02);
+  onScale?.(scale);
+  const cam = { cx: (e.x0 + e.x1) / 2, cy: (e.z0 + e.z1 - pad * 0.8) / 2, z: 1 / scale / UNIT, w: vr.w / UNIT, h: vr.h / UNIT };
+  return (
+    <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
+      <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
+        <line x1={e.x0 - pad / 2} y1={0} x2={e.x1 + pad / 2} y2={0} className="stroke-foreground" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        {view.parts.map((p, i) => (
+          <rect key={i} x={p.x} y={p.z} width={p.w} height={p.h} className={VIEW_CLASS[p.kind] ?? 'fill-equipment/30 stroke-equipment'}
+            strokeWidth={p.cut ? 1.4 : p.cut === false ? 0.3 : 0.5} opacity={p.cut === false ? 0.55 : undefined} vectorEffect="non-scaling-stroke" />
+        ))}
+      </g>
+      <DimensionMarks dims={view.dimensions} cam={cam} units={units} size={9} />
+    </svg>
+  );
+}
+
+/** The scale a drawn view comes out at in its area, as ViewDrawing works it out. */
+function viewScale(view: DrawnView, vr: Rect) {
+  const e = view.extent, pad = ELEVATION_DIM_OFFSET_MM * 2.6;
+  return sheetFitScale({ min: [e.x0 - pad, e.z0 - pad * 1.1], max: [e.x1 + pad, e.z1 + pad * 0.3] }, vr, 1.02);
+}
+
+/**
+ * A view beside the plan, with its title under it: a run's elevation, a section, a building face or wall, or a detail
+ * at a standard scale, or a picture of the 3D view.
+ */
+function SheetPanelView({ layout, sheet, panel, mark, area, units, picture }: {
+  layout: Layout; sheet: Sheet; panel: SheetPanel; mark: string | null; area: { rect: Rect; view: Rect }; units: Units; picture: string | null;
+}) {
   const { rect: r, view: vr } = area;
-  const run = panel.kind === 'elevation' ? ofType(layout, 'racking_run').find((x) => x.id === panel.runId) : undefined;
   const title = (t: string, sub: string) => (
     <g>
       <text x={r.x + 3} y={r.y + r.h - 2.6} fontSize={2.8} fontWeight={600} className="fill-foreground font-sans">{fit(t, r.w * 0.65, 2.8)}</text>
@@ -263,45 +383,63 @@ function SheetPanelView({ layout, panel, area, units, picture }: { layout: Layou
     </g>
   );
   const frame = <rect x={r.x} y={r.y} width={r.w} height={r.h} className="fill-none stroke-foreground" strokeWidth={0.25} />;
-  if (panel.kind === '3d') {
-    return (
-      <g>
-        {frame}
-        {picture
-          ? <image href={picture} x={vr.x} y={vr.y} width={vr.w} height={vr.h} preserveAspectRatio="xMidYMid meet" />
-          : <text x={vr.x + vr.w / 2} y={vr.y + vr.h / 2} fontSize={2.4} textAnchor="middle" className="fill-muted-foreground font-sans">The 3D view is drawn here when the sheet is shown</text>}
-        {title(panel.title || '3D view', 'Not to scale')}
-      </g>
-    );
-  }
-  if (!run) {
-    return (
-      <g>
-        {frame}
-        <text x={vr.x + vr.w / 2} y={vr.y + vr.h / 2} fontSize={2.4} textAnchor="middle" className="fill-muted-foreground font-sans">Choose a racking run for this elevation</text>
-        {title(panel.title || 'Elevation', '')}
-      </g>
-    );
-  }
-  const face = panel.face ?? 'front';
-  const e = runElevation(run, face);
-  // Room round it for the dimensions: two lines below and one at each side.
-  const pad = ELEVATION_DIM_OFFSET_MM * 2.6;
-  const scale = sheetFitScale({ min: [-pad, -pad * 1.1], max: [e.widthMm + pad, e.heightMm + pad * 0.3] }, vr, 1.02);
-  const cam = { cx: e.widthMm / 2, cy: (e.heightMm - pad * 0.8) / 2, z: 1 / scale / UNIT, w: vr.w / UNIT, h: vr.h / UNIT };
-  return (
+  const empty = (say: string, t: string) => (
     <g>
       {frame}
-      <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
-        <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
-          <line x1={-pad / 2} y1={0} x2={e.widthMm + pad / 2} y2={0} className="stroke-foreground" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-          {e.parts.map((p, i) => <rect key={i} x={p.x} y={p.z} width={p.w} height={p.h} className={ELEVATION_CLASS[p.kind]} strokeWidth={0.5} vectorEffect="non-scaling-stroke" />)}
-        </g>
-        <DimensionMarks dims={e.dimensions} cam={cam} units={units} size={9} />
-      </svg>
-      {title(panel.title || elevationTitle(run, face), scaleText(scale))}
+      <text x={vr.x + vr.w / 2} y={vr.y + vr.h / 2} fontSize={2.4} textAnchor="middle" className="fill-muted-foreground font-sans">{say}</text>
+      {title(t, '')}
     </g>
   );
+  const name = panelTitle(layout, panel, mark);
+  switch (panel.kind) {
+    case '3d':
+      return (
+        <g>
+          {frame}
+          {picture
+            ? <image href={picture} x={vr.x} y={vr.y} width={vr.w} height={vr.h} preserveAspectRatio="xMidYMid meet" />
+            : <text x={vr.x + vr.w / 2} y={vr.y + vr.h / 2} fontSize={2.4} textAnchor="middle" className="fill-muted-foreground font-sans">The 3D view is drawn here when the sheet is shown</text>}
+          {title(name, 'Not to scale')}
+        </g>
+      );
+    case 'elevation': {
+      const run = ofType(layout, 'racking_run').find((x) => x.id === panel.runId);
+      if (!run) return empty('Choose a racking run for this elevation', panel.title || 'Elevation');
+      const face = panel.face ?? 'front';
+      const e = runElevation(run, face);
+      const view: DrawnView = { extent: { x0: 0, x1: e.widthMm, z0: 0, z1: e.heightMm }, parts: e.parts, dimensions: e.dimensions };
+      return <g>{frame}<ViewDrawing view={view} vr={vr} units={units} />{title(panel.title || elevationTitle(run, face), scaleText(viewScale(view, vr)))}</g>;
+    }
+    case 'section': {
+      if (!panel.from || !panel.to) return empty('Choose where the section cuts', name);
+      const view = sectionView(layout, panel.from, panel.to, { depthMm: panel.depthMm });
+      if (!view.parts.length) return empty('The section cuts through nothing', name);
+      return <g>{frame}<ViewDrawing view={view} vr={vr} units={units} />{title(name, scaleText(viewScale(view, vr)))}</g>;
+    }
+    case 'face': {
+      const view = faceElevation(layout, panel);
+      if (!view) return empty('Choose a building face or a wall', name);
+      return <g>{frame}<ViewDrawing view={view} vr={vr} units={units} />{title(name, scaleText(viewScale(view, vr)))}</g>;
+    }
+    case 'detail': {
+      if (!panel.center) return empty('Choose where the detail is', name);
+      const w = detailWindow(panel, vr.w, vr.h);
+      const shown = sheetElements(layout, sheet);
+      const sorted = shown.filter((e) => e.type !== 'dimension').sort((a, b) => ORDER[a.type] - ORDER[b.type]);
+      const cam = { cx: w.center[0], cy: w.center[1], z: 1 / w.scale / UNIT, w: vr.w / UNIT, h: vr.h / UNIT };
+      return (
+        <g>
+          {frame}
+          <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
+            <PlanContent layout={layout} sorted={sorted} labelled={{ ...layout, elements: shown }} cam={cam} units={units} />
+          </svg>
+          {title(name, scaleText(w.scale))}
+        </g>
+      );
+    }
+    default:
+      return empty('This view needs a newer FinnDraw', panel.title || 'View');
+  }
 }
 
 /**
@@ -595,11 +733,20 @@ function RevisionsSection() {
   );
 }
 
-/** The views beside the plan: a run's elevation or the 3D view, up to three. */
+const LOOKING: { value: 'north' | 'south' | 'east' | 'west'; label: string }[] = [
+  { value: 'north', label: 'Across, looking north' }, { value: 'south', label: 'Across, looking south' },
+  { value: 'east', label: 'Up the plan, looking east' }, { value: 'west', label: 'Up the plan, looking west' },
+];
+const VIEW_KINDS: Record<SheetPanel['kind'], string> = { elevation: 'Elevation', '3d': '3D view', section: 'Section', detail: 'Detail', face: 'Face or wall elevation' };
+
+/** The views beside the plan: a run's elevation, a section, a detail, a building face or wall, or the 3D view, up to three. */
 function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Sheet>) => void }) {
   const ed = useEditor();
   const panels = sheet.panels ?? [];
   const runs = ofType(ed.layout, 'racking_run');
+  const faces = faceTargets(ed.layout);
+  const marks = panelMarks(sheet);
+  const faceKey = (p: Pick<SheetPanel, 'buildingId' | 'edge' | 'wallId'>) => (p.wallId ? `w:${p.wallId}` : p.buildingId ? `b:${p.buildingId}:${p.edge ?? 0}` : '');
   const set = (i: number, patch: Partial<SheetPanel>) => {
     const next = panels.map((p, j) => (j === i ? { ...p, ...patch } : p));
     for (const p of next) for (const k of Object.keys(p) as (keyof SheetPanel)[]) if (p[k] === undefined) delete p[k];
@@ -609,38 +756,99 @@ function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Shee
     const next = panels.filter((_, j) => j !== i);
     put({ panels: next.length ? next : undefined });
   };
+  /** The middle of what's selected, else of the plan view. */
+  const focus = (): Point => {
+    const sel = ed.layout.elements.filter((e) => ed.selection.includes(e.id)).flatMap((e) => outlines(ed.layout, e).flat());
+    const b = bounds(sel);
+    return b ? [Math.round((b.min[0] + b.max[0]) / 2), Math.round((b.min[1] + b.max[1]) / 2)] : [Math.round(ed.plan.center[0]), Math.round(ed.plan.center[1])];
+  };
   const add = (kind: SheetPanel['kind']) => {
     const run = runs.find((r) => ed.selection.includes(r.id)) ?? runs[0];
-    put({ panels: [...panels, kind === 'elevation' ? { kind, ...(run ? { runId: run.id } : {}), face: 'front' } : { kind }] });
+    const at = focus();
+    const face = faces.find((f) => f.docks) ?? faces[0];
+    const panel: SheetPanel = kind === 'elevation' ? { kind, ...(run ? { runId: run.id } : {}), face: 'front' }
+      : kind === 'section' ? { kind, ...sectionAcross(ed.layout, 'north', at[1]) }
+      : kind === 'detail' ? { kind, center: at, widthMm: DETAIL_WIDTH_MM }
+      : kind === 'face' ? { kind, ...(face?.target ?? {}) }
+      : { kind };
+    put({ panels: [...panels, panel] });
   };
   return (
     <div className="space-y-2 border-t border-border px-4 py-3">
       <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Views beside the plan</p>
-      {!panels.length && <p className="text-xs text-muted-foreground">A racking run's elevation or a picture of the 3D view, up to three, beside the plan (below it on a portrait sheet).</p>}
-      {panels.map((p, i) => (
-        <div key={i} className="space-y-1.5 rounded-md border border-border p-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium">{p.kind === '3d' ? '3D view' : 'Elevation'}</span>
-            <button type="button" aria-label="Remove this view" title="Remove this view" className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => remove(i)}><X className="h-3.5 w-3.5" /></button>
+      {!panels.length && <p className="text-xs text-muted-foreground">A racking run's elevation, a section through the building, a detail at a larger scale, a dock face or wall seen square on, or a picture of the 3D view, up to three, beside the plan (below it on a portrait sheet).</p>}
+      {panels.map((p, i) => {
+        const facing = p.kind === 'section' && p.from && p.to ? sectionFacing(p.from, p.to) : null;
+        return (
+          <div key={i} className="space-y-1.5 rounded-md border border-border p-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium">{VIEW_KINDS[p.kind] ?? 'View'}{marks[i] ? ` ${marks[i]}` : ''}</span>
+              <button type="button" aria-label="Remove this view" title="Remove this view" className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => remove(i)}><X className="h-3.5 w-3.5" /></button>
+            </div>
+            {p.kind === 'elevation' && (
+              <>
+                <SelectField label="Run" value={p.runId} placeholder="Choose a run" options={runs.map((r) => ({ value: r.id, label: r.name ?? r.id }))} onChange={(v) => set(i, { runId: v })} />
+                <SelectField label="Seen from" value={p.face ?? 'front'} options={[{ value: 'front', label: 'The front' }, { value: 'back', label: 'The back' }]} onChange={(v) => set(i, { face: v })} />
+              </>
+            )}
+            {p.kind === 'section' && (
+              <>
+                <SelectField
+                  label="Cut"
+                  value={facing?.looking ?? '_line'}
+                  options={[...LOOKING, ...(facing ? [] : [{ value: '_line' as const, label: 'Along the line given' }])]}
+                  onChange={(v) => { if (v !== '_line') set(i, sectionAcross(ed.layout, v, facing?.at ?? focus()[v === 'north' || v === 'south' ? 1 : 0])); }}
+                />
+                {facing && <LengthField label={facing.looking === 'north' || facing.looking === 'south' ? 'At, up the plan' : 'At, across the plan'} value={facing.at} min={-1e9} onChange={(v) => set(i, sectionAcross(ed.layout, facing.looking, v))} />}
+                {facing && (
+                  <Button size="sm" variant="outline" onClick={() => set(i, sectionAcross(ed.layout, facing.looking, focus()[facing.looking === 'north' || facing.looking === 'south' ? 1 : 0]))} title="Move the cut to the middle of what's selected, or of the plan view"><Crosshair />Through the selection</Button>
+                )}
+                <LengthField label="Shows beyond the cut" value={p.depthMm ?? SECTION_DEPTH_MM} onChange={(v) => set(i, { depthMm: v === SECTION_DEPTH_MM ? undefined : v })} hint="What's further off isn't drawn, but the walls always are" />
+              </>
+            )}
+            {p.kind === 'detail' && (
+              <>
+                <LengthField label="Width on the plan" value={p.widthMm ?? DETAIL_WIDTH_MM} min={100} onChange={(v) => set(i, { widthMm: v })} />
+                <SelectField
+                  label="Scale"
+                  value={String(p.scale ?? 0)}
+                  options={[{ value: '0', label: 'Fit the width' }, ...DETAIL_SCALES.map((d) => ({ value: String(d), label: scaleText(d) }))]}
+                  onChange={(v) => set(i, { scale: Number(v) || undefined })}
+                />
+                <Button size="sm" variant="outline" onClick={() => set(i, { center: focus() })} title="Centre the detail on what's selected, or on the plan view"><Crosshair />Centre on the selection</Button>
+              </>
+            )}
+            {p.kind === 'face' && (
+              <>
+                <SelectField
+                  label="Face or wall"
+                  value={faceKey(p) || undefined}
+                  placeholder={faces.length ? 'Choose one' : 'No doors on a face or wall yet'}
+                  options={faces.map((f) => ({ value: faceKey(f.target), label: `${f.label}: ${f.docks ? `${f.docks} dock door${f.docks === 1 ? '' : 's'}` : `${f.doors} door${f.doors === 1 ? '' : 's'}`}` }))}
+                  onChange={(v) => {
+                    const f = faces.find((x) => faceKey(x.target) === v);
+                    if (f) set(i, { buildingId: f.target.buildingId, edge: f.target.edge, wallId: f.target.wallId });
+                  }}
+                />
+                {p.wallId && <SelectField label="Seen from" value={p.face ?? 'front'} options={[{ value: 'front', label: 'Its right side' }, { value: 'back', label: 'Its left side' }]} onChange={(v) => set(i, { face: v })} />}
+              </>
+            )}
+            {p.kind === '3d' && (
+              <>
+                <NumberField label="Looking from, °" value={p.yawDeg} onChange={(v) => set(i, { yawDeg: v })} hint="Degrees round from east, anticlockwise: -115 when left empty" />
+                <NumberField label="Looking down, °" value={p.pitchDeg} min={2} max={89} onChange={(v) => set(i, { pitchDeg: v })} hint="35 when left empty" />
+              </>
+            )}
+            <TextField label="Title" value={p.title} placeholder={panelTitle(ed.layout, { ...p, title: undefined }, marks[i])} onChange={(v) => set(i, { title: v })} />
           </div>
-          {p.kind === 'elevation' && (
-            <>
-              <SelectField label="Run" value={p.runId} placeholder="Choose a run" options={runs.map((r) => ({ value: r.id, label: r.name ?? r.id }))} onChange={(v) => set(i, { runId: v })} />
-              <SelectField label="Seen from" value={p.face ?? 'front'} options={[{ value: 'front', label: 'The front' }, { value: 'back', label: 'The back' }]} onChange={(v) => set(i, { face: v })} />
-            </>
-          )}
-          {p.kind === '3d' && (
-            <>
-              <NumberField label="Looking from, °" value={p.yawDeg} onChange={(v) => set(i, { yawDeg: v })} hint="Degrees round from east, anticlockwise: -115 when left empty" />
-              <NumberField label="Looking down, °" value={p.pitchDeg} min={2} max={89} onChange={(v) => set(i, { pitchDeg: v })} hint="35 when left empty" />
-            </>
-          )}
-          <TextField label="Title" value={p.title} placeholder={p.kind === '3d' ? '3D view' : 'From the run'} onChange={(v) => set(i, { title: v })} />
-        </div>
-      ))}
+        );
+      })}
       {panels.length < 3 && (
         <div className="flex flex-wrap gap-1.5">
           <Button size="sm" variant="outline" onClick={() => add('elevation')} disabled={!runs.length} title={runs.length ? 'A racking run seen from its front or back, with its level heights' : 'Draw a racking run first'}><Plus />Elevation</Button>
+          <Button size="sm" variant="outline" onClick={() => add('section')} title="A cut through the building, through the selection"><Plus />Section</Button>
+          <Button size="sm" variant="outline" onClick={() => add('detail')} title="Part of the plan at a larger scale, round the selection"><Plus />Detail</Button>
+          <Button size="sm" variant="outline" onClick={() => add('face')} disabled={!faces.length} title={faces.length ? 'A dock face or a wall seen square on, with its doors and their heights' : 'Put a door on a building face or a wall first'}><Plus />Dock face or wall</Button>
           <Button size="sm" variant="outline" onClick={() => add('3d')}><Plus />3D view</Button>
         </div>
       )}

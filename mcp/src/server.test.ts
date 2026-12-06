@@ -84,6 +84,15 @@ describe('MCP server', () => {
     expect(sheet.sheet.panels).toHaveLength(2);
     expect(sheet.elevations[0].dimensions.find((x: { name: string }) => x.name === 'Level heights').valuesMm).toEqual([1800, 3600, 5400]);
     expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'elevation', runId: b.added.id }] })).toMatch(/isn't one/);
+    // A section across the run looking north, a detail and the south face (no doors, but there all the same).
+    const more = await call('add_sheet', { path: 'b.finndraw.json', title: 'Sections', panels: [
+      { kind: 'section', looking: 'east', at: 5000 + 2700 }, { kind: 'detail', center: [6000, 10000], widthMm: 5000 }, { kind: 'face', buildingId: b.added.id, edge: 0 },
+    ] });
+    expect(more.views.map((v: { title: string }) => v.title)).toEqual(['Section A-A', 'Detail 1', 'Building, face 1 elevation']);
+    expect(more.views[0].dimensions.find((x: { name: string }) => x.name === 'Heights').valuesMm).toContain(8000);
+    expect(more.views[2].dimensions.find((x: { name: string }) => x.name === 'Length').valuesMm).toEqual([40000]);
+    expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'section' }] })).toMatch(/from and to, or looking and at/);
+    expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'face', buildingId: b.added.id, edge: 9 }] })).toMatch(/building and an edge/);
     const tb = await call('set_title_block', { path: 'b.finndraw.json', company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
     expect(tb.titleBlock).toEqual({ company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
     expect((await call('set_title_block', { path: 'b.finndraw.json', note: 'Not for construction' })).titleBlock.company).toBe('Acme Storage');

@@ -9,7 +9,7 @@ import {
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
   dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText, newSheet, runElevation, PAPER_SIZES,
-  type ElementType, type RackingRun, finnWmsReadiness,
+  type ElementType, type RackingRun, finnWmsReadiness, type Dimension, type SheetPanel, faceElevation, panelMarks, panelTitle, sectionAcross, sectionView,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -174,8 +174,17 @@ Drawings for contractors and suppliers
   orientation, scale (100 for 1:100, 0 to fit at a standard scale), colour, drawingNumber, drawnBy, hiddenTypes,
   center, legend, panels }. panels are up to three views beside the plan (below it on a portrait sheet):
   { kind elevation, runId, face front|back, title } for a racking run's elevation with its bays, level heights
-  and height dimensioned, or { kind 3d, yawDeg, pitchDeg, title } for a picture of the 3D view. add_sheet adds
-  one. Printing is in the editor (Drawings, then Print or save as PDF).
+  and height dimensioned; { kind section, from, to, depthMm, label, title } for a section along the line from
+  one plan point to the other, looking to its left, drawing what it cuts through heavier and what's beyond up to
+  depthMm (default 6000; walls always) fainter, with the cut walls' faces and the heights of the walls, racking
+  and decks dimensioned, and marked on the plan with its letter (A, B, C by default) and arrows; { kind detail,
+  center, widthMm, scale, label, title } for the plan round a point at a larger scale (1:5 to 1:200, default the
+  largest its width fits), marked on the plan with its number; { kind face, buildingId and edge, or wallId and
+  face front|back, title } for a building face (a dock face) or wall seen square on from outside, with its door
+  openings, doors, levellers' lips, shelters and restraints, the door centres, widths and length, and the
+  heights of the sills (dock height), door heads, shelters and wall dimensioned; or { kind 3d, yawDeg, pitchDeg,
+  title } for a picture of the 3D view. add_sheet adds one. Printing is in the editor (Drawings, then Print or
+  save as PDF).
 - titleBlock (top level, optional): the company's own title block on every sheet: { company, logo { dataUrl,
   widthPx, heightPx }, lines (up to four), fields [{ label, value }] (up to four), note }. set_title_block sets
   all but the logo, which is added in the editor.
@@ -1050,7 +1059,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('add_sheet', {
-    description: 'Add a printable sheet to the layout, which the editor prints (Drawings, then Print or save as PDF): its title, paper, orientation, scale and what it leaves out, and up to three views beside the plan: a racking run\'s elevation from its front or back, or a picture of the 3D view. Returns the sheet, and for each elevation the run\'s level heights and bays as they will be dimensioned.',
+    description: 'Add a printable sheet to the layout, which the editor prints (Drawings, then Print or save as PDF): its title, paper, orientation, scale and what it leaves out, and up to three views beside the plan: a racking run\'s elevation from its front or back, a section through the building along a line (marked A-A on the plan), a detail of the plan at a larger scale (marked 1), a building face (a dock face) or a wall seen square on with its doors, levellers, shelters and their heights, or a picture of the 3D view. Returns the sheet, and for each elevation, section and face what it dimensions, as it will be drawn.',
     inputSchema: {
       path: pathArg,
       title: z.string().optional().describe('Default General arrangement'),
@@ -1062,28 +1071,59 @@ export function createServer(o: ServerOptions = {}): McpServer {
       drawnBy: z.string().optional(),
       hiddenTypes: z.array(z.string()).optional().describe('Element types left off the sheet'),
       panels: z.array(z.object({
-        kind: z.enum(['elevation', '3d']),
+        kind: z.enum(['elevation', '3d', 'section', 'detail', 'face']),
         runId: z.string().optional().describe('For an elevation: the racking run'),
-        face: z.enum(['front', 'back']).optional(),
+        face: z.enum(['front', 'back']).optional().describe('For an elevation: the run\'s face. For a wall\'s face elevation: front is its right side looking from start to end, back its left'),
         title: z.string().optional(),
         yawDeg: z.number().optional().describe('For 3D: looking from, degrees anticlockwise from east, default -115'),
         pitchDeg: z.number().min(2).max(89).optional().describe('For 3D: looking down, default 35'),
+        from: point.optional().describe('For a section: one end of the cut on the plan; it looks to the left of from to to'),
+        to: point.optional(),
+        looking: z.enum(['north', 'south', 'east', 'west']).optional().describe('For a section instead of from and to: a cut square to the plan, right across the building, looking this way'),
+        at: z.number().optional().describe('With looking: where the cut is, y for north or south, x for east or west'),
+        depthMm: z.number().min(0).optional().describe('For a section: how far beyond the cut it draws, default 6000 (walls always)'),
+        center: point.optional().describe('For a detail: the middle of the plan area it shows'),
+        widthMm: z.number().positive().optional().describe('For a detail: the width of the plan area, default 8000'),
+        scale: z.number().min(0).optional().describe('For a detail: 20 for 1:20; default the largest standard scale its width fits'),
+        buildingId: z.string().optional().describe('For a face elevation: the building, with edge (the outline edge from 0)'),
+        edge: z.number().int().min(0).optional(),
+        wallId: z.string().optional().describe('For a face elevation: a wall element instead of a building face'),
+        label: z.string().max(4).optional().describe('For a section or detail: its mark, default A, B, C or 1, 2, 3 in order'),
       })).max(3).optional(),
     },
   }, wrap(({ path, panels, hiddenTypes, ...rest }) => {
     let out: unknown = null;
     change(path, (l) => {
-      for (const p of panels ?? []) {
+      const given: SheetPanel[] = (panels ?? []).map(({ looking, at, ...p }) => {
         if (p.kind === 'elevation' && !l.elements.some((e) => e.id === p.runId && e.type === 'racking_run')) throw new Error(`An elevation needs a racking run's id: ${p.runId ?? 'none given'} isn't one`);
-      }
-      const sheet = newSheet({ ...rest, ...(hiddenTypes?.length ? { hiddenTypes: hiddenTypes as ElementType[] } : {}), ...(panels?.length ? { panels } : {}) });
-      l.sheets = [...(l.sheets ?? []), sheet];
-      const elevations = (panels ?? []).filter((p) => p.kind === 'elevation').map((p) => {
-        const run = l.elements.find((e) => e.id === p.runId) as RackingRun;
-        const e = runElevation(run, p.face ?? 'front', { loads: false });
-        return { runId: run.id, face: p.face ?? 'front', dimensions: e.dimensions.map((d) => ({ name: d.name, valuesMm: dimensionValues(d).map((v) => Math.round(v)) })) };
+        if (p.kind === 'section' && !(p.from && p.to)) {
+          if (!looking || at === undefined) throw new Error('A section needs from and to, or looking and at');
+          return { ...p, ...sectionAcross(l, looking, at) };
+        }
+        if (p.kind === 'detail' && !p.center) throw new Error('A detail needs its center');
+        if (p.kind === 'face' && !faceElevation(l, p)) throw new Error('A face elevation needs a building and an edge of it, or a wall, that the layout has');
+        return p;
       });
-      out = { sheet, elevations };
+      const sheet = newSheet({ ...rest, ...(hiddenTypes?.length ? { hiddenTypes: hiddenTypes as ElementType[] } : {}), ...(given.length ? { panels: given } : {}) });
+      l.sheets = [...(l.sheets ?? []), sheet];
+      const figures = (dims: Dimension[]) => dims.map((d) => ({ name: d.name, valuesMm: dimensionValues(d).map((v) => Math.round(v)) }));
+      const marks = panelMarks(sheet);
+      const views = given.map((p, i) => {
+        const title = panelTitle(l, p, marks[i]);
+        if (p.kind === 'elevation') {
+          const run = l.elements.find((e) => e.id === p.runId) as RackingRun;
+          return { title, dimensions: figures(runElevation(run, p.face ?? 'front', { loads: false }).dimensions) };
+        }
+        if (p.kind === 'section') return { title, from: p.from, to: p.to, dimensions: figures(sectionView(l, p.from!, p.to!, { depthMm: p.depthMm }).dimensions) };
+        if (p.kind === 'face') return { title, dimensions: figures(faceElevation(l, p)!.dimensions) };
+        return { title };
+      });
+      // elevations as before, for callers that read them; views for every view.
+      const elevations = given.filter((p) => p.kind === 'elevation').map((p) => {
+        const run = l.elements.find((e) => e.id === p.runId) as RackingRun;
+        return { runId: run.id, face: p.face ?? 'front', dimensions: figures(runElevation(run, p.face ?? 'front', { loads: false }).dimensions) };
+      });
+      out = { sheet, elevations, views };
       return [];
     });
     return text(out);

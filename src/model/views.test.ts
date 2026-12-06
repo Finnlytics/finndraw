@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type Dimension, type Layout, type Point, addElement, createLayout, detailWindow, dimensionValues, faceElevation, faceTargets, faceTitle, panelMarks,
+  panelTitle, sectionAcross, sectionFacing, sectionView, validateLayout, validateSchema,
+} from './index';
+
+const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const values = (dims: Dimension[], id: string) => dimensionValues(dims.find((d) => d.id === id)!).map(Math.round);
+
+/** A building 40 m by 20 m, 10 m high with 250 mm walls, a run of racking across the middle and two dock doors on its south face. */
+function site(): Layout {
+  const l = createLayout({ name: 'Views' });
+  addElement(l, { type: 'building', id: 'bld', outline: rect(0, 0, 40000, 20000), heightMm: 10000, wallThicknessMm: 250 });
+  addElement(l, {
+    type: 'racking_run', id: 'run', rackingType: 'selective_pallet', position: [5000, 9000], bays: 4, bayWidthMm: 2700, depthMm: 1100,
+    uprightHeightMm: 8000, levels: [0, 2000, 4000, 6000], configuration: 'single',
+  });
+  addElement(l, {
+    type: 'door', id: 'd1', buildingId: 'bld', edge: 0, offsetMm: 6000, doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1200, doorNumber: 'D01',
+    leveller: { levellerType: 'hydraulic_swing_lip', lengthMm: 2500, widthMm: 2000 }, dockShelter: { shelterType: 'shelter', projectionMm: 600, widthMm: 3500 },
+    restraint: { restraintType: 'wheel_restraint' },
+  });
+  addElement(l, { type: 'door', id: 'd2', buildingId: 'bld', edge: 0, offsetMm: 10000, doorType: 'dock', widthMm: 3000, heightMm: 3000, sillHeightMm: 1200, doorNumber: 'D02' });
+  return l;
+}
+
+describe('sections', () => {
+  it('cuts through the walls and the racking, with the walls\' faces along the bottom and the heights up the side', () => {
+    const l = site();
+    // North to south through the run's second frame line, looking east.
+    const { from, to } = sectionAcross(l, 'east', 7700);
+    expect(sectionFacing(from, to)).toEqual({ looking: 'east', at: 7700 });
+    const v = sectionView(l, from, to);
+    const cut = v.parts.filter((p) => p.cut);
+    expect(cut.filter((p) => p.kind === 'wall')).toHaveLength(2);
+    expect(cut.some((p) => p.kind === 'rack_upright')).toBe(true);
+    // The north and south walls, 250 thick and 19.5 m apart inside.
+    expect(values(v.dimensions, 'sec_walls')).toEqual([250, 19500, 250]);
+    expect(values(v.dimensions, 'sec_heights')).toEqual([8000, 10000]);
+    // Cut parts are drawn last, over what's seen beyond.
+    const firstCut = v.parts.findIndex((p) => p.cut);
+    expect(v.parts.slice(firstCut).every((p) => p.cut)).toBe(true);
+  });
+
+  it('sees what\'s beyond the cut up to its depth, and nothing behind it', () => {
+    const l = site();
+    // Looking north from y 5000: the run (from 9000) is 4 m beyond, the south wall behind.
+    const near = sectionView(l, ...Object.values(sectionAcross(l, 'north', 5000)) as [Point, Point]);
+    expect(near.parts.some((p) => p.kind === 'rack_upright' && !p.cut)).toBe(true);
+    // The far (north) wall is drawn however far off; the south wall is behind and isn't.
+    expect(near.parts.filter((p) => p.kind === 'wall' && !p.cut).length).toBeGreaterThan(0);
+    const { from, to } = sectionAcross(l, 'north', 5000);
+    const shallow = sectionView(l, from, to, { depthMm: 2000 });
+    expect(shallow.parts.some((p) => p.kind === 'rack_upright')).toBe(false);
+    // Looking south from the same line, the run is behind.
+    const back = sectionAcross(l, 'south', 5000);
+    expect(sectionView(l, back.from, back.to).parts.some((p) => p.kind === 'rack_upright')).toBe(false);
+    // A pallet seen again further along a lane is drawn once.
+    const keys = near.parts.map((p) => `${p.kind}${p.cut}${Math.round(p.x)},${Math.round(p.z)},${Math.round(p.w)},${Math.round(p.h)}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('makes a line square to the plan looking each way', () => {
+    const l = site();
+    for (const looking of ['north', 'south', 'east', 'west'] as const) {
+      const { from, to } = sectionAcross(l, looking, 7000);
+      expect(sectionFacing(from, to)).toEqual({ looking, at: 7000 });
+    }
+    expect(sectionFacing([0, 0], [1000, 1000])).toBeNull();
+  });
+});
+
+describe('building faces and walls seen square on', () => {
+  it('draws a dock face with its doors, levellers, shelters and restraints, and dimensions their heights', () => {
+    const l = site();
+    const v = faceElevation(l, { buildingId: 'bld', edge: 0 })!;
+    const kinds = new Set(v.parts.map((p) => p.kind));
+    for (const k of ['wall', 'opening', 'door_dock', 'leveller', 'shelter', 'restraint']) expect(kinds.has(k as never)).toBe(true);
+    // Seen from outside the south face, across runs east: the doors' centres from the west corner.
+    expect(values(v.dimensions, 'face_doors')).toEqual([6000, 10000]);
+    expect(values(v.dimensions, 'face_length')).toEqual([40000]);
+    // Sill (the dock height), door heads, the shelter's top and the wall.
+    expect(values(v.dimensions, 'face_heights')).toEqual([1200, 4200, 4600, 10000]);
+    expect(values(v.dimensions, 'face_door_0')).toEqual([3000]);
+    // The second door is the same size: its width isn't written again.
+    expect(v.dimensions.some((d) => d.id === 'face_door_1')).toBe(false);
+    // The opening sits at the sill, the leveller's lip just under it.
+    const opening = v.parts.find((p) => p.kind === 'opening')!;
+    expect([opening.x, opening.z, opening.w, opening.h]).toEqual([4500, 1200, 3000, 3000]);
+    const lip = v.parts.find((p) => p.kind === 'leveller')!;
+    expect(lip.z + lip.h).toBe(1200);
+    expect(faceTitle(l, { buildingId: 'bld', edge: 0 })).toBe('Building, dock face 1 elevation');
+  });
+
+  it('sees the north face from outside, so across runs west', () => {
+    const l = site();
+    addElement(l, { type: 'door', id: 'n1', buildingId: 'bld', edge: 2, offsetMm: 5000, doorType: 'personnel', widthMm: 1000, heightMm: 2100 });
+    // Edge 2 runs from (40000, 20000) west; 5 m along it is x 35000, 5 m from the east corner, which is on the left as seen from the north.
+    const v = faceElevation(l, { buildingId: 'bld', edge: 2 })!;
+    expect(values(v.dimensions, 'face_doors')).toEqual([5000]);
+  });
+
+  it('draws a wall with doors from either side', () => {
+    const l = site();
+    addElement(l, { type: 'wall', id: 'w', name: 'Cold room', start: [20000, 2000], end: [30000, 2000], thicknessMm: 150, heightMm: 5000, wallType: 'insulated' });
+    addElement(l, { type: 'door', id: 'cd', wallId: 'w', offsetMm: 2000, doorType: 'cold_room', widthMm: 1200, heightMm: 2400 });
+    const front = faceElevation(l, { wallId: 'w' })!;
+    const back = faceElevation(l, { wallId: 'w', face: 'back' })!;
+    expect(values(front.dimensions, 'face_doors')).toEqual([2000]);
+    expect(values(back.dimensions, 'face_doors')).toEqual([8000]);
+    expect(values(front.dimensions, 'face_heights')).toEqual([2400, 5000]);
+    expect(faceTargets(l).map((f) => f.label)).toEqual(['Building, face 1', 'Cold room']);
+    expect(faceTargets(l)[0].docks).toBe(2);
+    expect(faceElevation(l, { wallId: 'gone' })).toBeNull();
+  });
+});
+
+describe('details and marks on the sheet', () => {
+  it('draws a detail at the largest standard scale its width fits, or its own', () => {
+    expect(detailWindow({ center: [100, 200], widthMm: 8000 }, 150, 90)).toEqual({ center: [100, 200], scale: 100, w: 15000, h: 9000 });
+    expect(detailWindow({ center: [0, 0], widthMm: 2500 }, 150, 90).scale).toBe(20);
+    expect(detailWindow({ center: [0, 0], scale: 25 }, 150, 90).w).toBe(3750);
+  });
+
+  it('marks sections A, B and details 1, 2 in the order on the sheet, and titles them', () => {
+    const l = site();
+    const panels = [{ kind: 'section' as const }, { kind: 'detail' as const }, { kind: 'section' as const, label: 'X' }];
+    expect(panelMarks({ panels })).toEqual(['A', '1', 'X']);
+    expect(panelTitle(l, panels[0], 'A')).toBe('Section A-A');
+    expect(panelTitle(l, panels[1], '1')).toBe('Detail 1');
+    expect(panelTitle(l, { kind: 'face', buildingId: 'bld', edge: 0 }, null)).toBe('Building, dock face 1 elevation');
+  });
+
+  it('keeps the new views in the layout\'s sheets, and warns about a face that isn\'t there', () => {
+    const l = site();
+    const { from, to } = sectionAcross(l, 'north', 9500);
+    l.sheets = [{
+      id: 'sh', title: 'Sections', paper: 'A1', orientation: 'landscape', scale: 0, colour: true,
+      panels: [{ kind: 'section', from, to, depthMm: 4000 }, { kind: 'detail', center: [6000, 1000], widthMm: 6000, scale: 50 }, { kind: 'face', buildingId: 'bld', edge: 7 }],
+    }];
+    expect(validateSchema(l).map((e) => `${e.path} ${e.message}`)).toEqual([]);
+    expect(validateLayout(l).map((i) => i.message).join(' ')).toMatch(/face elevation is of a building face or wall that isn't in the layout/);
+  });
+});

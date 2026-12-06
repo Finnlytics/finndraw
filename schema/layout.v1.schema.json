@@ -182,7 +182,7 @@
             "type": "boolean"
           },
           "panels": {
-            "description": "More views on the sheet beside the plan, up to three: a racking run's elevation from its front or back, or a picture of the 3D view. Added within version 1.",
+            "description": "More views on the sheet beside the plan, up to three: a racking run's elevation from its front or back, a picture of the 3D view, a section through the building, a detail of the plan at a larger scale, or a building face or wall seen square on. Added within version 1.",
             "type": "array",
             "maxItems": 3,
             "items": {
@@ -198,7 +198,10 @@
                 "kind": {
                   "enum": [
                     "elevation",
-                    "3d"
+                    "3d",
+                    "section",
+                    "detail",
+                    "face"
                   ]
                 },
                 "runId": {
@@ -220,6 +223,41 @@
                   "type": "number",
                   "minimum": 2,
                   "maximum": 89
+                },
+                "from": {
+                  "$ref": "#/$defs/point"
+                },
+                "to": {
+                  "$ref": "#/$defs/point"
+                },
+                "depthMm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "center": {
+                  "$ref": "#/$defs/point"
+                },
+                "widthMm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "scale": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "buildingId": {
+                  "$ref": "#/$defs/id"
+                },
+                "edge": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "wallId": {
+                  "$ref": "#/$defs/id"
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 4
                 }
               }
             }

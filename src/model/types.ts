@@ -48,20 +48,37 @@ export interface TitleBlock {
 }
 
 /**
- * Another view on a sheet beside the plan: a racking run's elevation, seen from its front or back, or a picture of the
- * 3D view from a direction. Added within v1.
+ * Another view on a sheet beside the plan: a racking run's elevation, seen from its front or back, a picture of the
+ * 3D view from a direction, a section through the building, a detail of the plan at a larger scale, or a building
+ * face (a dock face) or wall seen square on. Added within v1; section, detail and face were added later in v1.
  */
 export interface SheetPanel {
-  kind: 'elevation' | '3d';
+  kind: 'elevation' | '3d' | 'section' | 'detail' | 'face';
   /** For an elevation: the racking run. */
   runId?: string;
-  /** For an elevation: the face it's seen from. Default front. */
+  /** For an elevation: the face it's seen from. For a wall's face elevation: its right (front) or left (back). Default front. */
   face?: 'front' | 'back';
   /** The view's title on the sheet. Default from what it shows. */
   title?: string;
   /** For 3D: the direction looked from, degrees anticlockwise from east (default -115), and how far down (default 35). */
   yawDeg?: number;
   pitchDeg?: number;
+  /** For a section: the cut on the plan, from one point to the other, looking to its left. */
+  from?: Point;
+  to?: Point;
+  /** For a section: how far beyond the cut it draws what's seen. Default 6000. */
+  depthMm?: number;
+  /** For a detail: the middle of the plan area it shows, and that area's width. Default 8000 wide. */
+  center?: Point;
+  widthMm?: number;
+  /** For a detail: its scale's denominator, 20 for 1:20. Default the largest standard scale its width fits at. */
+  scale?: number;
+  /** For a face elevation: a building and the edge of its outline, or a wall element. */
+  buildingId?: string;
+  edge?: number;
+  wallId?: string;
+  /** For a section or detail: its mark on the plan (A for section A-A, 1 for detail 1). Default by order on the sheet. */
+  label?: string;
 }
 
 /** One revision of the drawing, as a revision list on a drawing has it. */

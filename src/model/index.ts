@@ -31,3 +31,4 @@ export * from './bom';
 export * from './compare';
 export * from './sheet';
 export * from './elevation';
+export * from './views';

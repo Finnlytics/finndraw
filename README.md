@@ -186,12 +186,26 @@ settings beside it:
   above when they don't fit beside it whole (a narrow sheet, or an A3 with a company's title block).
 
 - **Views beside the plan**: up to three more views, to the right of the plan on a landscape sheet and
-  below it on a portrait one. A racking run's **elevation**, seen from its front or back at a standard
-  scale, shows its uprights, beams (decks on shelving, rails end on for drive-in and shuttle lanes, arms
-  for cantilever), pallets and loads, with its bays and length along the bottom, its level heights up
-  the left and its height up the right: what a racking supplier wants beside the plan. A **3D view** is
-  a picture of the site from a direction you choose (degrees round from east and down), marked not to
-  scale.
+  below it on a portrait one, each at a standard scale that fits (but the 3D view):
+  - A racking run's **elevation**, seen from its front or back, shows its uprights, beams (decks on
+    shelving, rails end on for drive-in and shuttle lanes, arms for cantilever), pallets and loads, with
+    its bays and length along the bottom, its level heights up the left and its height up the right:
+    what a racking supplier wants beside the plan.
+  - A **section** cuts through the building along a line, across the plan or up it, looking either way
+    ("Through the selection" moves the cut to what's selected). What it cuts through is drawn heavier,
+    and what it sees beyond, up to a depth you set (6 m unless you change it; the walls always), fainter
+    behind it. The cut walls' faces are dimensioned along the bottom and the heights of the walls,
+    racking and any deck up the left. The cut is marked on the plan with its letter (A-A, B-B) and arrows
+    the way it looks.
+  - A **detail** draws part of the plan at a larger scale (1:5 to 1:200, or the largest its width fits),
+    round the selection or the plan view, with its area marked on the plan and numbered.
+  - A **dock face or wall elevation** shows a building face or a wall with doors in it seen square on from
+    outside (a wall from either side): the wall, each door's opening and its door, the dock shelters or
+    seals round them, the leveller's lip at the sill and any vehicle restraint (a marker, not to size). The
+    door centres and the face's length run along the bottom, the width over the first door of each size, and the sill
+    (the dock height), door heads, shelters' tops and the wall's height up the left.
+  - A **3D view** is a picture of the site from a direction you choose (degrees round from east and down),
+    marked not to scale.
 - **Your company's title block**: a company name, logo, up to four address lines, up to four fields of
   your own (Checked by, Approved by, Project) and the note at the foot. It's kept in the layout and
   widens the title block on every sheet; "Keep for other sites" keeps it in this browser, and "Use the
@@ -733,8 +747,14 @@ The rules that matter:
   drawnBy, hiddenTypes, center, legend }`, `paper` being `A4` to `A0` or `ANSI_A` to `ANSI_E` and
   `scale` the denominator (0 fits it). A sheet's optional `panels` are up to three views beside the
   plan: `{ kind: "elevation", runId, face, title }` for a racking run's elevation from its `front` or
-  `back`, or `{ kind: "3d", yawDeg, pitchDeg, title }` for a picture of the 3D view. Readers can ignore
-  all of these.
+  `back`; `{ kind: "section", from, to, depthMm, label, title }` for a section along the line between two
+  plan points, looking to its left, drawing what's beyond up to `depthMm` (default 6000); `{ kind:
+  "detail", center, widthMm, scale, label, title }` for the plan round a point at a larger scale (default
+  8000 wide, at the largest standard scale it fits); `{ kind: "face", buildingId, edge, title }` or `{
+  kind: "face", wallId, face, title }` for a building face or a wall seen square on (a wall's `front` is
+  its right side, looking from its start to its end); or `{ kind: "3d", yawDeg, pitchDeg, title }` for a
+  picture of the 3D view. A section's `label` is its letter and a detail's its number, by default in order
+  on the sheet. Readers can ignore all of these.
 - **Title block.** `titleBlock` (top level, optional) is the company's own title block on every sheet:
   `{ company, logo: { dataUrl, widthPx, heightPx }, lines, fields: [{ label, value }], note }`, with up
   to four `lines` (address, phone) and four `fields` (Checked by, Approved by, Project, Client). The

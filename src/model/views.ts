@@ -1,0 +1,341 @@
+/**
+ * Views of the layout for a printed sheet besides the plan and a racking run's elevation: a section through the
+ * building along a line, a building face or a wall seen square on (a dock face, with its doors, levellers, shelters
+ * and restraints), and a detail of the plan at a larger scale. Coordinates of a section or face are millimetres across
+ * it (x, from the left as you look at it) and up from the floor (z), as a run's elevation has them; their
+ * dimensions use x and z for plan x and y, so the plan's dimension drawing draws them. No UI code.
+ */
+import { ELEVATION_DIM_OFFSET_MM, type ElevationPartKind } from './elevation';
+import { buildingEdge, doorPlace, findElement, ofType, wallEdge } from './geometry';
+import { type Material, type Solid, sceneSolids } from './scene';
+import type { Dimension, Door, Layout, Point, Sheet, SheetPanel } from './types';
+import { add, bounds, dist, dot, norm, perp, rotate, scale, sub } from './vec2';
+
+/** One rectangle of a section or face: from (x, z) at its bottom left, w across and h up. */
+export interface ViewPart {
+  /** What it is: a 3D material for a section, or a part of a face. */
+  kind: Material | FacePartKind | ElevationPartKind;
+  x: number;
+  z: number;
+  w: number;
+  h: number;
+  /** In a section, cut through by the section's plane (true, drawn heavier) or seen beyond it (false, drawn fainter). */
+  cut?: boolean;
+}
+
+export type FacePartKind = 'opening' | 'restraint';
+
+export interface DrawnView {
+  /** What the parts cover: across from x0 to x1 and up from z0 to z1. */
+  extent: { x0: number; x1: number; z0: number; z1: number };
+  /** Far to near, so each covers what's behind it. */
+  parts: ViewPart[];
+  dimensions: Dimension[];
+}
+
+const dimension = (id: string, name: string, d: Pick<Dimension, 'dimensionType' | 'points' | 'offsetMm'>): Dimension => ({ id, type: 'dimension', name, ...d });
+
+function extentOf(parts: ViewPart[]): DrawnView['extent'] {
+  if (!parts.length) return { x0: 0, x1: 1000, z0: 0, z1: 1000 };
+  return {
+    x0: Math.min(...parts.map((p) => p.x)), x1: Math.max(...parts.map((p) => p.x + p.w)),
+    z0: Math.min(0, ...parts.map((p) => p.z)), z1: Math.max(...parts.map((p) => p.z + p.h)),
+  };
+}
+
+/** Values that differ by at least `gap`, smallest first. */
+function distinct(values: number[], gap: number): number[] {
+  const out: number[] = [];
+  for (const v of [...values].sort((a, b) => a - b)) if (!out.length || v - out[out.length - 1] >= gap) out.push(v);
+  return out;
+}
+
+// --- Sections ------------------------------------------------------------------
+
+/** How far beyond the cut a section draws what it sees, by default. Walls are drawn however far off they are. */
+export const SECTION_DEPTH_MM = 6000;
+
+/** What a section leaves out: markings and areas on the floor, which have no height worth drawing. */
+const FLAT = new Set<string>(['aisle', 'marking', 'parking', 'road', 'swept', 'area', 'logger', 'gate']);
+
+/** A solid's outline on the plan, as a polygon, or a circle. */
+function footprint(s: Solid): { poly: Point[] } | { center: Point; r: number } {
+  if (s.kind === 'cylinder') return { center: s.center, r: s.radius };
+  if (s.kind === 'slab') return { poly: s.polygon };
+  const [hx, hy] = [s.size[0] / 2, s.size[1] / 2];
+  const c: Point = [s.center[0], s.center[1]];
+  return { poly: ([[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]] as Point[]).map((p) => add(c, rotate(p, s.rotationDeg))) };
+}
+
+const zRange = (s: Solid): [number, number] => (s.kind === 'box' ? [s.center[2] - s.size[2] / 2, s.center[2] + s.size[2] / 2] : [s.z0, s.z1]);
+
+/** Where a polygon crosses the line v = 0, as stretches of u inside it. */
+function crossings(uv: Point[]): [number, number][] {
+  const us: number[] = [];
+  for (let i = 0; i < uv.length; i++) {
+    const [u0, v0] = uv[i], [u1, v1] = uv[(i + 1) % uv.length];
+    if ((v0 > 0) !== (v1 > 0)) us.push(u0 + ((u1 - u0) * (0 - v0)) / (v1 - v0));
+  }
+  us.sort((a, b) => a - b);
+  const out: [number, number][] = [];
+  for (let i = 0; i + 1 < us.length; i += 2) out.push([us[i], us[i + 1]]);
+  return out;
+}
+
+/**
+ * A section along the line from `from` to `to`, looking to its left (as the arrows on a section mark show): what the
+ * plane cuts through, drawn as cut, and what's beyond it up to `depthMm` (walls however far), drawn as seen, the far
+ * things first. With the cut walls' faces dimensioned along the bottom and the heights of what's cut (walls, racking,
+ * decks) up the left.
+ */
+export function sectionView(layout: Layout, from: Point, to: Point, o: { depthMm?: number; solids?: Solid[] } = {}): DrawnView {
+  const L = dist(from, to);
+  const dir = norm(sub(to, from));
+  const look = perp(dir);
+  const depth = o.depthMm ?? SECTION_DEPTH_MM;
+  const solids = o.solids ?? sceneSolids(layout, { loads: true });
+  const found = new Map<string, ViewPart & { far: number }>();
+  const put = (p: ViewPart, far: number) => {
+    const x0 = Math.max(0, p.x), x1 = Math.min(L, p.x + p.w);
+    if (x1 - x0 < 1 || p.h < 1) return;
+    const part = { ...p, x: x0, w: x1 - x0, far };
+    // The same rectangle seen again further back (the next pallet along a lane) is drawn once, nearest.
+    const key = `${part.kind}|${part.cut ? 1 : 0}|${Math.round(part.x)}|${Math.round(part.z)}|${Math.round(part.w)}|${Math.round(part.h)}`;
+    const had = found.get(key);
+    if (!had || had.far > far) found.set(key, part);
+  };
+  for (const s of solids) {
+    if (FLAT.has(s.material) || s.material.startsWith('zone_')) continue;
+    const [z0, z1] = zRange(s);
+    const f = footprint(s);
+    if ('r' in f) {
+      const u = dot(sub(f.center, from), dir), v = dot(sub(f.center, from), look);
+      if (v + f.r < 0) continue;
+      if (Math.abs(v) <= f.r) {
+        const half = Math.sqrt(f.r * f.r - v * v);
+        put({ kind: s.material, x: u - half, z: z0, w: 2 * half, h: z1 - z0, cut: true }, 0);
+      } else if (v - f.r <= depth) put({ kind: s.material, x: u - f.r, z: z0, w: 2 * f.r, h: z1 - z0, cut: false }, v - f.r);
+      continue;
+    }
+    const uv = f.poly.map((p): Point => [dot(sub(p, from), dir), dot(sub(p, from), look)]);
+    const vMin = Math.min(...uv.map((q) => q[1])), vMax = Math.max(...uv.map((q) => q[1]));
+    if (vMax < 0) continue;
+    if (vMin <= 0) {
+      for (const [a, b] of crossings(uv)) put({ kind: s.material, x: a, z: z0, w: b - a, h: z1 - z0, cut: true }, 0);
+    } else if (vMin <= depth || s.material === 'wall') {
+      const uMin = Math.min(...uv.map((q) => q[0])), uMax = Math.max(...uv.map((q) => q[0]));
+      put({ kind: s.material, x: uMin, z: z0, w: uMax - uMin, h: z1 - z0, cut: false }, vMin);
+    }
+  }
+  const all = [...found.values()].sort((a, b) => (a.cut ? 1 : 0) - (b.cut ? 1 : 0) || b.far - a.far);
+  const parts: ViewPart[] = all.map(({ far: _f, ...p }) => p);
+  const extent = extentOf(parts);
+
+  const dims: Dimension[] = [];
+  const cut = parts.filter((p) => p.cut);
+  // Along the bottom: the faces of each wall cut, so the building's width and its walls read off.
+  const walls = cut.filter((p) => p.kind === 'wall');
+  const xs = distinct(walls.flatMap((p) => [p.x, p.x + p.w]), 1);
+  if (xs.length >= 2) {
+    dims.push(dimension('sec_walls', 'Walls', { dimensionType: 'aligned', points: xs.map((x): Point => [x, 0]), offsetMm: -ELEVATION_DIM_OFFSET_MM }));
+  } else if (cut.length) {
+    const c = extentOf(cut);
+    dims.push(dimension('sec_width', 'Width', { dimensionType: 'aligned', points: [[c.x0, 0], [c.x1, 0]], offsetMm: -ELEVATION_DIM_OFFSET_MM }));
+  }
+  // Up the left: the heights of what's cut that people ask about: the walls, the racking and any deck.
+  const tops = distinct(cut.filter((p) => p.kind === 'wall' || p.kind === 'rack_upright' || p.kind === 'mezzanine' || p.kind === 'column').map((p) => p.z + p.h), 150)
+    .filter((h) => h > 0).slice(-8);
+  if (tops.length) {
+    dims.push(dimension('sec_heights', 'Heights', { dimensionType: 'running', points: [[extent.x0, 0], ...tops.map((h): Point => [extent.x0, h])], offsetMm: ELEVATION_DIM_OFFSET_MM }));
+  }
+  return { extent, parts, dimensions: dims };
+}
+
+/** The line for a section across the plan at a point: east to west looking north or south, or north to south looking east or west. */
+export function sectionAcross(layout: Layout, looking: 'north' | 'south' | 'east' | 'west', at: number): { from: Point; to: Point } {
+  const pts = layout.elements.flatMap((e) => (e.type === 'building' ? e.outline : []));
+  const b = bounds(pts.length ? pts : [[0, 0], [10000, 10000]])!;
+  const m = 2000;
+  switch (looking) {
+    case 'north': return { from: [b.min[0] - m, at], to: [b.max[0] + m, at] };
+    case 'south': return { from: [b.max[0] + m, at], to: [b.min[0] - m, at] };
+    case 'east': return { from: [at, b.max[1] + m], to: [at, b.min[1] - m] };
+    default: return { from: [at, b.min[1] - m], to: [at, b.max[1] + m] };
+  }
+}
+
+/** Which way a section looks, when its line runs square to the plan, and where it stands. */
+export function sectionFacing(from: Point, to: Point): { looking: 'north' | 'south' | 'east' | 'west'; at: number } | null {
+  const d = sub(to, from);
+  if (Math.abs(d[1]) < 1) return { looking: d[0] > 0 ? 'north' : 'south', at: from[1] };
+  if (Math.abs(d[0]) < 1) return { looking: d[1] < 0 ? 'east' : 'west', at: from[0] };
+  return null;
+}
+
+// --- Faces and walls -----------------------------------------------------------
+
+/** A building face or wall a face elevation can show. */
+export interface FaceTarget {
+  buildingId?: string;
+  edge?: number;
+  wallId?: string;
+  /** For a wall: seen from its right (front, the side its doors' shelters stand out on) or its left (back). */
+  face?: 'front' | 'back';
+}
+
+/** The faces worth an elevation: each building face with a door on it, and each wall with doors in it. */
+export function faceTargets(layout: Layout): { target: FaceTarget; label: string; doors: number; docks: number }[] {
+  const out: { target: FaceTarget; label: string; doors: number; docks: number }[] = [];
+  const doors = ofType(layout, 'door');
+  for (const b of ofType(layout, 'building')) {
+    for (let i = 0; i < b.outline.length; i++) {
+      const on = doors.filter((d) => d.buildingId === b.id && d.edge === i && !d.wallId);
+      if (!on.length) continue;
+      const docks = on.filter((d) => d.doorType === 'dock').length;
+      out.push({ target: { buildingId: b.id, edge: i }, label: `${b.name ?? 'Building'}, face ${i + 1}`, doors: on.length, docks });
+    }
+  }
+  for (const w of ofType(layout, 'wall')) {
+    const on = doors.filter((d) => d.wallId === w.id);
+    if (on.length) out.push({ target: { wallId: w.id }, label: w.name ?? 'Wall', doors: on.length, docks: on.filter((d) => d.doorType === 'dock').length });
+  }
+  return out;
+}
+
+/** What a face elevation is called on a sheet. */
+export function faceTitle(layout: Layout, t: FaceTarget): string {
+  if (t.wallId) return `${findElement(layout, t.wallId, 'wall')?.name ?? 'Wall'}, ${t.face === 'back' ? 'back' : 'front'} elevation`;
+  const b = findElement(layout, t.buildingId, 'building');
+  const docks = ofType(layout, 'door').some((d) => d.buildingId === t.buildingId && d.edge === t.edge && d.doorType === 'dock');
+  return `${b?.name ?? 'Building'}, ${docks ? 'dock face' : 'face'} ${(t.edge ?? 0) + 1} elevation`;
+}
+
+/** How far a dock shelter's pads stand either side of the door's centre, as the 3D view draws them. */
+const shelterHalf = (d: Door) => (d.dockShelter ? Math.max(d.dockShelter.widthMm / 2 - 150, d.widthMm / 2) : d.widthMm / 2 + 300);
+
+/**
+ * A building face or a wall seen square on from outside (a wall from its front or back): the wall with its door
+ * openings, each door closed, the dock shelters and seals round them, the leveller's lip at the sill and any
+ * restraint, with the doors' centres and the wall's length along the bottom, the width over the first door of each
+ * size, and the
+ * heights that matter up the left: the sills (the dock height), the door heads, the shelters' tops and the wall.
+ * The yard is at 0, as in the 3D view. Null when the face isn't there.
+ */
+export function faceElevation(layout: Layout, t: FaceTarget): DrawnView | null {
+  let edge: { a: Point; b: Point; inward: Point } | null = null;
+  let height = 0;
+  let doors: Door[] = [];
+  if (t.wallId) {
+    const w = findElement(layout, t.wallId, 'wall');
+    if (!w) return null;
+    const e = wallEdge(w);
+    edge = { a: w.start, b: w.end, inward: t.face === 'back' ? scale(e.inward, -1) : e.inward };
+    height = w.heightMm;
+    doors = ofType(layout, 'door').filter((d) => d.wallId === w.id);
+  } else {
+    const b = findElement(layout, t.buildingId, 'building');
+    const e = b && t.edge !== undefined ? buildingEdge(b, t.edge) : null;
+    if (!b || !e) return null;
+    edge = { a: e.a, b: e.b, inward: e.inward };
+    height = b.heightMm;
+    doors = ofType(layout, 'door').filter((d) => d.buildingId === b.id && d.edge === t.edge && !d.wallId);
+  }
+  // Looking in (along inward), across runs to the right: inward turned a quarter clockwise.
+  const right: Point = [edge.inward[1], -edge.inward[0]];
+  const xa = dot(edge.a, right), xb = dot(edge.b, right);
+  const x0 = Math.min(xa, xb);
+  const L = Math.abs(xb - xa);
+  const across = (p: Point) => dot(p, right) - x0;
+
+  const parts: ViewPart[] = [{ kind: 'wall', x: 0, z: 0, w: L, h: height }];
+  const placed = doors.map((d) => ({ d, place: doorPlace(layout, d) })).filter((x) => x.place)
+    .map(({ d, place }) => ({ d, x: across(place!.center), sill: d.sillHeightMm ?? 0 }))
+    .sort((p, q) => p.x - q.x);
+  for (const { d, x, sill } of placed) {
+    const half = d.widthMm / 2;
+    if (d.shelter || d.dockShelter) {
+      // The pads either side and the head across the top, as in 3D.
+      const sh = shelterHalf(d);
+      const top = sill + d.heightMm + 400;
+      parts.push({ kind: 'shelter', x: x - sh - 150, z: sill - 200, w: 300, h: top - (sill - 200) });
+      parts.push({ kind: 'shelter', x: x + sh - 150, z: sill - 200, w: 300, h: top - (sill - 200) });
+      parts.push({ kind: 'shelter', x: x - sh - 150, z: sill + d.heightMm, w: 2 * sh + 300, h: 400 });
+    }
+    parts.push({ kind: 'opening', x: x - half, z: sill, w: d.widthMm, h: d.heightMm });
+    const leaf = d.doorType === 'dock' ? 'door_dock' : d.doorType === 'personnel' || d.doorType === 'cold_room' ? 'door_personnel' : 'door_roller';
+    parts.push({ kind: leaf, x: x - half + 30, z: sill, w: d.widthMm - 60, h: d.heightMm - 30 });
+    if (d.leveller) parts.push({ kind: 'leveller', x: x - d.leveller.widthMm / 2, z: sill - 80, w: d.leveller.widthMm, h: 80 });
+    if (d.restraint) {
+      // A hook under the leveller, or a restraint or chock at the wheel on the yard: drawn as a marker, not to size.
+      parts.push(d.restraint.restraintType === 'rotating_hook'
+        ? { kind: 'restraint', x: x - 150, z: Math.max(0, sill - 500), w: 300, h: 300 }
+        : { kind: 'restraint', x: x - half + 200, z: 0, w: 500, h: 250 });
+    }
+  }
+
+  const dims: Dimension[] = [];
+  const off = ELEVATION_DIM_OFFSET_MM;
+  if (placed.length) dims.push(dimension('face_doors', 'Door centres', { dimensionType: 'running', points: [[0, 0], ...placed.map((p): Point => [p.x, 0])], offsetMm: -off }));
+  dims.push(dimension('face_length', 'Length', { dimensionType: 'aligned', points: [[0, 0], [L, 0]], offsetMm: -off * (placed.length ? 2 : 1) }));
+  // A door's width over its head (above its shelter when it has one): the first door of each size, as a face of
+  // twenty doors the same width needs it written once, and twenty figures side by side would run together.
+  const sizes = new Set<string>();
+  placed.forEach(({ d, x, sill }, i) => {
+    const size = `${d.widthMm}|${d.heightMm}|${sill}`;
+    if (sizes.has(size)) return;
+    sizes.add(size);
+    const over = d.shelter || d.dockShelter ? 400 + off * 0.6 : off * 0.6;
+    dims.push(dimension(`face_door_${i}`, `${d.doorNumber ?? 'Door'} width`, { dimensionType: 'aligned', points: [[x - d.widthMm / 2, sill + d.heightMm], [x + d.widthMm / 2, sill + d.heightMm]], offsetMm: over }));
+  });
+  const heights = distinct([
+    ...placed.filter((p) => p.sill > 0).map((p) => p.sill),
+    ...placed.map((p) => p.sill + p.d.heightMm),
+    ...placed.filter((p) => p.d.shelter || p.d.dockShelter).map((p) => p.sill + p.d.heightMm + 400),
+    height,
+  ], 100).filter((h) => h > 0);
+  dims.push(dimension('face_heights', 'Heights', { dimensionType: 'running', points: [[0, 0], ...heights.map((h): Point => [0, h])], offsetMm: off }));
+  const extent = extentOf(parts);
+  return { extent, parts, dimensions: dims };
+}
+
+// --- Details --------------------------------------------------------------------
+
+/** Scales a detail is drawn at, larger than a plan's. */
+export const DETAIL_SCALES = [5, 10, 20, 25, 50, 100, 200];
+
+/** How wide a detail's area on the plan is by default. */
+export const DETAIL_WIDTH_MM = 8000;
+
+/**
+ * Where a detail sits on the plan and at what scale in a view `viewW` by `viewH` millimetres of paper: its own scale,
+ * or the largest of DETAIL_SCALES at which its width fits, and the plan area it then shows.
+ */
+export function detailWindow(panel: Pick<SheetPanel, 'center' | 'widthMm' | 'scale'>, viewW: number, viewH: number): { center: Point; scale: number; w: number; h: number } {
+  const want = Math.max(100, panel.widthMm ?? DETAIL_WIDTH_MM);
+  const scale = panel.scale && panel.scale > 0 ? panel.scale : DETAIL_SCALES.find((s) => s * viewW >= want) ?? Math.ceil(want / viewW / 100) * 100;
+  return { center: panel.center ?? [0, 0], scale, w: viewW * scale, h: viewH * scale };
+}
+
+// --- On the sheet -----------------------------------------------------------------
+
+/** The letter or number each section and detail on a sheet is marked with: A, B and C for sections, 1, 2 and 3 for details. */
+export function panelMarks(sheet: Pick<Sheet, 'panels'>): (string | null)[] {
+  let s = 0, d = 0;
+  return (sheet.panels ?? []).map((p) => {
+    if (p.kind === 'section') return p.label || String.fromCharCode(65 + s++);
+    if (p.kind === 'detail') return p.label || String(++d);
+    return null;
+  });
+}
+
+/** What a view beside the plan is called on a sheet, when the panel doesn't name it. */
+export function panelTitle(layout: Layout, panel: SheetPanel, mark: string | null): string {
+  if (panel.title) return panel.title;
+  switch (panel.kind) {
+    case 'section': return `Section ${mark ?? 'A'}-${mark ?? 'A'}`;
+    case 'detail': return `Detail ${mark ?? '1'}`;
+    case 'face': return faceTitle(layout, panel);
+    case '3d': return '3D view';
+    default: return 'Elevation';
+  }
+}
