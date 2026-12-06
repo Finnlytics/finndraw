@@ -162,17 +162,67 @@ export function sectionView(layout: Layout, from: Point, to: Point, o: { depthMm
   return { extent, parts, dimensions: dims };
 }
 
+/** What a section's line spans: the buildings, or a 10 m square when there are none. */
+function sectionBounds(layout: Layout) {
+  const pts = layout.elements.flatMap((e) => (e.type === 'building' ? e.outline : []));
+  return bounds(pts.length ? pts : [[0, 0], [10000, 10000]])!;
+}
+
+/** How far a section's line runs past the buildings at each end. */
+const SECTION_OVERRUN_MM = 2000;
+
 /** The line for a section across the plan at a point: east to west looking north or south, or north to south looking east or west. */
 export function sectionAcross(layout: Layout, looking: 'north' | 'south' | 'east' | 'west', at: number): { from: Point; to: Point } {
-  const pts = layout.elements.flatMap((e) => (e.type === 'building' ? e.outline : []));
-  const b = bounds(pts.length ? pts : [[0, 0], [10000, 10000]])!;
-  const m = 2000;
+  const b = sectionBounds(layout);
+  const m = SECTION_OVERRUN_MM;
   switch (looking) {
     case 'north': return { from: [b.min[0] - m, at], to: [b.max[0] + m, at] };
     case 'south': return { from: [b.max[0] + m, at], to: [b.min[0] - m, at] };
     case 'east': return { from: [at, b.max[1] + m], to: [at, b.min[1] - m] };
     default: return { from: [at, b.min[1] - m], to: [at, b.max[1] + m] };
   }
+}
+
+/**
+ * The line for a section at any angle: looking towards `lookingDeg` (degrees anticlockwise from east, so 90 looks
+ * north, as the 3D view's direction is given), standing `offsetMm` from the buildings' middle the way it looks
+ * (negative behind it), and running past the buildings at both ends. Its ends are whole millimetres, so a line at
+ * 0, 90, 180 or -90 degrees is square to the plan and sectionFacing reads it.
+ */
+export function sectionAt(layout: Layout, lookingDeg: number, offsetMm: number): { from: Point; to: Point } {
+  const b = sectionBounds(layout);
+  const c: Point = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
+  const r = (lookingDeg * Math.PI) / 180;
+  const look: Point = [Math.cos(r), Math.sin(r)];
+  // Looking to the line's left, so the line runs a quarter turn clockwise of the way it looks.
+  const dir: Point = [look[1], -look[0]];
+  const p0 = add(c, scale(look, offsetMm));
+  const us = [b.min, [b.max[0], b.min[1]] as Point, b.max, [b.min[0], b.max[1]] as Point].map((q) => dot(sub(q, p0), dir));
+  const whole = (p: Point): Point => [Math.round(p[0]), Math.round(p[1])];
+  return {
+    from: whole(add(p0, scale(dir, Math.min(...us) - SECTION_OVERRUN_MM))),
+    to: whole(add(p0, scale(dir, Math.max(...us) + SECTION_OVERRUN_MM))),
+  };
+}
+
+/**
+ * The angle a section looks towards (degrees anticlockwise from east, -180 to 180, to a hundredth) and how far it
+ * stands from the buildings' middle the way it looks: what sectionAt takes.
+ */
+export function sectionAngle(layout: Layout, from: Point, to: Point): { lookingDeg: number; offsetMm: number } {
+  const b = sectionBounds(layout);
+  const c: Point = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
+  const look = perp(norm(sub(to, from)));
+  const deg = Math.round((Math.atan2(look[1], look[0]) * 180) / Math.PI * 100) / 100;
+  return { lookingDeg: deg === -180 ? 180 : deg, offsetMm: Math.round(dot(sub(from, c), look)) };
+}
+
+/** The offset for sectionAt that puts a section looking towards `lookingDeg` through a point. */
+export function sectionOffsetThrough(layout: Layout, lookingDeg: number, through: Point): number {
+  const b = sectionBounds(layout);
+  const c: Point = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
+  const r = (lookingDeg * Math.PI) / 180;
+  return Math.round(dot(sub(through, c), [Math.cos(r), Math.sin(r)]));
 }
 
 /** Which way a section looks, when its line runs square to the plan, and where it stands. */

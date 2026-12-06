@@ -11,7 +11,7 @@ import { bounds } from '@/model/vec2';
 import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
 import {
   DETAIL_SCALES, DETAIL_WIDTH_MM, type DrawnView, SECTION_DEPTH_MM, detailWindow, faceElevation, faceTargets, panelMarks, panelTitle, sectionAcross,
-  sectionFacing, sectionView,
+  sectionAngle, sectionAt, sectionFacing, sectionOffsetThrough, sectionView,
 } from '@/model/views';
 import type { Point } from '@/model/types';
 import {
@@ -377,13 +377,13 @@ function ViewDrawingOf({ view, vr, units }: { view: DrawnView; vr: Rect; units: 
         ))}
       </g>
       {(view.levels ?? []).map((lv, i) => {
-        // A hidden line, dashed, with its name above its left end. In paper units: a quarter of a millimetre each.
+        // A hidden line, dashed, with its name above its right end, clear of the heights up the left. In paper units: a quarter of a millimetre each.
         const x0 = cam.w / 2 + (lv.x0 - cam.cx) * cam.z, x1 = cam.w / 2 + (lv.x1 - cam.cx) * cam.z;
         const y = cam.h / 2 - (lv.z - cam.cy) * cam.z;
         return (
           <g key={`level${i}`}>
             <line x1={x0} y1={y} x2={x1} y2={y} className="stroke-foreground" strokeWidth={1} strokeDasharray="12 6" />
-            <text x={x0 + 6} y={y - 4} fontSize={9} className="fill-foreground font-sans">{lv.label}</text>
+            <text x={x1 - 6} y={y - 4} fontSize={9} textAnchor="end" className="fill-foreground font-sans">{lv.label}</text>
           </g>
         );
       })}
@@ -792,6 +792,12 @@ function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Shee
     const b = bounds(sel);
     return b ? [Math.round((b.min[0] + b.max[0]) / 2), Math.round((b.min[1] + b.max[1]) / 2)] : [Math.round(ed.plan.center[0]), Math.round(ed.plan.center[1])];
   };
+  /** A section turned to look towards `deg`, about the middle of its line. */
+  const turned = (deg: number, p: SheetPanel) => {
+    const mid: Point = p.from && p.to ? [(p.from[0] + p.to[0]) / 2, (p.from[1] + p.to[1]) / 2] : focus();
+    const d = ((((deg + 180) % 360) + 360) % 360) - 180;
+    return sectionAt(ed.layout, d, sectionOffsetThrough(ed.layout, d, mid));
+  };
   const add = (kind: SheetPanel['kind']) => {
     const run = runs.find((r) => ed.selection.includes(r.id)) ?? runs[0];
     const at = focus();
@@ -809,6 +815,7 @@ function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Shee
       {!panels.length && <p className="text-xs text-muted-foreground">A racking run's elevation, a section through the building, a detail at a larger scale, a dock face or wall seen square on, or a picture of the 3D view, up to three, beside the plan (below it on a portrait sheet).</p>}
       {panels.map((p, i) => {
         const facing = p.kind === 'section' && p.from && p.to ? sectionFacing(p.from, p.to) : null;
+        const angle = p.kind === 'section' && p.from && p.to ? sectionAngle(ed.layout, p.from, p.to) : null;
         return (
           <div key={i} className="space-y-1.5 rounded-md border border-border p-2">
             <div className="flex items-center justify-between">
@@ -825,13 +832,23 @@ function PanelsSection({ sheet, put }: { sheet: Sheet; put: (patch: Partial<Shee
               <>
                 <SelectField
                   label="Cut"
-                  value={facing?.looking ?? '_line'}
-                  options={[...LOOKING, ...(facing ? [] : [{ value: '_line' as const, label: 'Along the line given' }])]}
-                  onChange={(v) => { if (v !== '_line') set(i, sectionAcross(ed.layout, v, facing?.at ?? focus()[v === 'north' || v === 'south' ? 1 : 0])); }}
+                  value={facing?.looking ?? (angle ? '_angle' : '_line')}
+                  options={[...LOOKING, { value: '_angle' as const, label: 'At an angle' }, ...(facing || angle ? [] : [{ value: '_line' as const, label: 'Along the line given' }])]}
+                  onChange={(v) => {
+                    if (v === '_line') return;
+                    if (v === '_angle') { if (angle) set(i, turned(angle.lookingDeg + 30, p)); return; }
+                    set(i, sectionAcross(ed.layout, v, facing?.at ?? focus()[v === 'north' || v === 'south' ? 1 : 0]));
+                  }}
                 />
                 {facing && <LengthField label={facing.looking === 'north' || facing.looking === 'south' ? 'At, up the plan' : 'At, across the plan'} value={facing.at} min={-1e9} onChange={(v) => set(i, sectionAcross(ed.layout, facing.looking, v))} />}
-                {facing && (
-                  <Button size="sm" variant="outline" onClick={() => set(i, sectionAcross(ed.layout, facing.looking, focus()[facing.looking === 'north' || facing.looking === 'south' ? 1 : 0]))} title="Move the cut to the middle of what's selected, or of the plan view"><Crosshair />Through the selection</Button>
+                {angle && (
+                  <NumberField label="Looking towards, °" value={angle.lookingDeg} min={-360} max={360} onChange={(v) => { if (v !== undefined) set(i, turned(v, p)); }} hint="Degrees round from east, anticlockwise: 90 looks north. The cut turns about its middle" />
+                )}
+                {angle && !facing && (
+                  <LengthField label="From the middle" value={angle.offsetMm} min={-1e9} onChange={(v) => set(i, sectionAt(ed.layout, angle.lookingDeg, v))} hint="How far the cut stands from the buildings' middle, the way it looks" />
+                )}
+                {angle && (
+                  <Button size="sm" variant="outline" onClick={() => set(i, sectionAt(ed.layout, angle.lookingDeg, sectionOffsetThrough(ed.layout, angle.lookingDeg, focus())))} title="Move the cut to the middle of what's selected, or of the plan view, at the same angle"><Crosshair />Through the selection</Button>
                 )}
                 <LengthField label="Shows beyond the cut" value={p.depthMm ?? SECTION_DEPTH_MM} onChange={(v) => set(i, { depthMm: v === SECTION_DEPTH_MM ? undefined : v })} hint="What's further off isn't drawn, but the walls always are" />
               </>

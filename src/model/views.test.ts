@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Dimension, type Door, type Layout, type Point, addElement, createLayout, detailWindow, dimensionValues, faceElevation, faceTargets, faceTitle, panelMarks,
-  panelTitle, sectionAcross, sectionFacing, sectionView, validateLayout, validateSchema,
+  panelTitle, sectionAcross, sectionAngle, sectionAt, sectionFacing, sectionOffsetThrough, sectionView, validateLayout, validateSchema,
 } from './index';
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Point[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -67,6 +67,35 @@ describe('sections', () => {
       expect(sectionFacing(from, to)).toEqual({ looking, at: 7000 });
     }
     expect(sectionFacing([0, 0], [1000, 1000])).toBeNull();
+  });
+
+  it('cuts at any angle, through the buildings and past them, and reads its angle back', () => {
+    const l = site();
+    // The building's middle is (20000, 10000). Looking north-east (45 degrees) through the middle.
+    const { from, to } = sectionAt(l, 45, 0);
+    expect(sectionFacing(from, to)).toBeNull();
+    expect(sectionAngle(l, from, to)).toEqual({ lookingDeg: 45, offsetMm: 0 });
+    // The line runs from the north-west to the south-east, a quarter turn clockwise of the way it looks.
+    expect(from[0]).toBeLessThan(to[0]);
+    expect(from[1]).toBeGreaterThan(to[1]);
+    // Past the corners at both ends: each end 2 m beyond the furthest corner along the line.
+    const along = (p: Point) => ((p[0] - 20000) - (p[1] - 10000)) / Math.SQRT2;
+    expect(Math.round(along(from))).toBe(Math.round(along([0, 20000]) - 2000));
+    expect(Math.round(along(to))).toBe(Math.round(along([40000, 0]) + 2000));
+    // At 45 degrees the south and east walls, 250 thick, are cut over 250 x sqrt 2 = 354 each.
+    const v = sectionView(l, from, to);
+    const walls = v.parts.filter((p) => p.cut && p.kind === 'wall').map((p) => Math.round(p.w));
+    expect(walls).toEqual([354, 354]);
+    // Square angles come out square, the same line as cutting across.
+    expect(sectionAt(l, 90, -1000)).toEqual(sectionAcross(l, 'north', 9000));
+    expect(sectionFacing(...Object.values(sectionAt(l, 0, 5000)) as [Point, Point])).toEqual({ looking: 'east', at: 25000 });
+    expect(sectionAngle(l, ...Object.values(sectionAt(l, -120, 3000)) as [Point, Point])).toEqual({ lookingDeg: -120, offsetMm: 3000 });
+    // Through a point at an angle: the line passes through it.
+    const through: Point = [6000, 9000];
+    const cut = sectionAt(l, 30, sectionOffsetThrough(l, 30, through));
+    const d = [cut.to[0] - cut.from[0], cut.to[1] - cut.from[1]];
+    const cross = (d[0] * (through[1] - cut.from[1]) - d[1] * (through[0] - cut.from[0])) / Math.hypot(d[0], d[1]);
+    expect(Math.abs(cross)).toBeLessThan(1);
   });
 });
 
