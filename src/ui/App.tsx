@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import {
-  ArrowDownToLine, ArrowUpFromLine, Box, Boxes, ClipboardList, Columns2, Download, Eye, FileDiff, Printer, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, LayoutGrid, Map as MapIcon, Menu, PanelLeftOpen, PanelRightOpen, Redo2, Save, Share2, SquarePen, TriangleAlert, Undo2, Warehouse, X,
+  ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Box, Boxes, ClipboardList, Columns2, Download, Eye, FileDiff, Printer, FileBraces, FilePlus, FolderOpen, History, ImagePlus, Keyboard, LayoutGrid, Map as MapIcon, Menu, PanelLeftOpen, PanelRightOpen, Redo2, Save, Share2, SquarePen, TriangleAlert, Undo2, Warehouse, X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
 import {
@@ -171,6 +171,33 @@ function ViewerHeader() {
   );
 }
 
+/** The header while two files are compared on the plan: which two, the views, and Back to the open site. */
+function CompareHeader() {
+  const ed = useEditor();
+  return (
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur md:px-4">
+      <Logo size="sm" className="mr-1 shrink-0 lg:mr-2" wordClassName="hidden lg:inline" />
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground" title="Two files compared: the later one is shown read-only, with what changed since the earlier one coloured">
+        <FileDiff className="h-3.5 w-3.5" /><span className="hidden sm:inline">Comparing</span>
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm">
+        <span className="text-muted-foreground">{ed.comparing?.fileName}</span>
+        <span className="px-1.5 text-muted-foreground" aria-hidden>to</span>
+        <span className="font-medium">{ed.comparingFiles}</span>
+      </span>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <DrawingsMenu viewer />
+        <ViewToggle />
+        <ViewButtons />
+        <button type="button" onClick={() => ed.endFileComparison()} title="Stop comparing and go back to the site you had open"
+          className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
+          <ArrowLeft className="h-3.5 w-3.5" /><span className="hidden sm:inline">Back to my site</span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
 export function App() {
   const ed = useEditor();
 
@@ -189,12 +216,13 @@ export function App() {
   }, [ed]);
 
   useEffect(() => {
-    document.title = ed.readOnly ? `${ed.layout.elements.length ? ed.layout.name : 'Viewer'} · FinnDraw (view only)` : `${ed.layout.name} · FinnDraw`;
-  }, [ed.layout.name, ed.readOnly, ed.layout.elements.length]);
+    document.title = ed.comparingFiles ? `Comparing ${ed.comparing?.fileName ?? ''} and ${ed.comparingFiles} · FinnDraw`
+      : ed.readOnly ? `${ed.layout.elements.length ? ed.layout.name : 'Viewer'} · FinnDraw (view only)` : `${ed.layout.name} · FinnDraw`;
+  }, [ed.layout.name, ed.readOnly, ed.layout.elements.length, ed.comparingFiles, ed.comparing]);
 
   return (
     <div className="flex h-full flex-col bg-background font-sans text-foreground">
-      {ed.readOnly ? <ViewerHeader /> : <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur md:px-4">
+      {ed.comparingFiles ? <CompareHeader /> : ed.readOnly ? <ViewerHeader /> : <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur md:px-4">
         <button type="button" className={cn(iconButton, 'shrink-0 md:hidden')} onClick={() => ed.setDrawer('tools', true)} title="Tools and the site's elements" aria-label="Open the tools panel"><PanelLeftOpen className="h-4 w-4" /></button>
         <Logo size="sm" className="mr-1 hidden shrink-0 sm:inline-flex lg:mr-2" wordClassName="hidden lg:inline" />
         <DropdownMenu onOpenChange={(o) => { if (o) void ed.refreshRecent(); }}>

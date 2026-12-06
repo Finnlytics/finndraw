@@ -259,3 +259,47 @@ describe('moving in 3D', () => {
     expect(e.drag3d).toBeNull();
   });
 });
+
+describe('comparing two files when neither is open', () => {
+  const file = (name: string, x: number) => {
+    const l = createLayout({ name });
+    addElement(l, { type: 'equipment', id: 'eq_1', position: [x, 0] });
+    return { layout: l, fileName: `${name}.finndraw.json` };
+  };
+
+  it('shows the later file read-only, and Back puts the open site back as it was', () => {
+    const e = new Editor();
+    const mine = box(e, 0);
+    box(e, 3000);
+    e.select(mine.id);
+    const rev = e.layout.id;
+    e.compareFiles(file('rev-a', 1000), file('rev-b', 2000));
+    expect(e.comparingFiles).toBe('rev-b.finndraw.json');
+    expect(e.comparing?.fileName).toBe('rev-a.finndraw.json');
+    expect(position(e, 'eq_1')).toEqual([2000, 0]);
+    // Nothing changes the file shown.
+    e.commit(() => addElement(e.layout, { type: 'equipment', position: [9000, 0] }));
+    expect(e.layout.elements).toHaveLength(1);
+    e.undo();
+    e.endFileComparison();
+    expect(e.comparingFiles).toBeNull();
+    expect(e.comparing).toBeNull();
+    expect(e.readOnly).toBe(false);
+    expect(e.layout.id).toBe(rev);
+    expect(e.layout.elements).toHaveLength(2);
+    expect(e.selection).toEqual([mine.id]);
+    expect(e.dirty).toBe(true);
+    e.undo();
+    expect(e.layout.elements).toHaveLength(1);
+  });
+
+  it('hiding the comparison goes back too, and closing the page still asks about the site set aside', () => {
+    const e = new Editor();
+    box(e, 0);
+    e.compareFiles(file('rev-a', 1000), file('rev-b', 2000));
+    expect(e.safeToClose).toBe(false);
+    e.setComparing(null);
+    expect(e.comparingFiles).toBeNull();
+    expect(e.layout.elements).toHaveLength(1);
+  });
+});

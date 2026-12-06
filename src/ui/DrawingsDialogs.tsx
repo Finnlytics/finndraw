@@ -139,8 +139,16 @@ export function CompareDialog() {
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               {(Object.keys(KIND_TITLES) as ChangeKind[]).map((k) => <Badge key={k} variant={result.counts[k] ? KIND_BADGE[k] : 'muted'}>{result.counts[k]} {KIND_TITLES[k].toLowerCase()}</Badge>)}
               <Button size="sm" variant="outline" className="ml-auto" onClick={() => void copy()}><Copy />{copied ? 'Copied' : 'Copy the list'}</Button>
-              {!after && before && (
-                <Button size="sm" onClick={() => { ed.setComparing(before); ed.setDrawings(null); }} title="Colour what changed on the plan: added, removed, moved, resized and otherwise changed">
+              {before && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (after) ed.compareFiles(before, after);
+                    else ed.setComparing(before);
+                    ed.setDrawings(null);
+                  }}
+                  title={after ? `Show ${after.fileName} read-only, with what changed coloured on the plan and in 3D. Back returns to this site` : 'Colour what changed on the plan and in 3D: added, removed, moved, resized and otherwise changed'}
+                >
                   <Eye />Show on the plan
                 </Button>
               )}

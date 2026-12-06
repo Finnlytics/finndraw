@@ -310,7 +310,9 @@ export class Editor {
 
   /** True when closing the page loses nothing: saved to a file, or kept in the browser with nothing waiting. */
   get safeToClose() {
-    return !this.dirty || (this.keepState.state === 'kept' && !this.autosaveDirty && !this.keeping);
+    // While two files are compared, it's the open site set aside that might have something to lose.
+    const dirty = this.parked?.dirty ?? this.dirty, waiting = this.parked?.autosaveDirty ?? this.autosaveDirty;
+    return !dirty || (this.keepState.state === 'kept' && !waiting && !this.keeping);
   }
 
   /** What's wrong with the copy kept in the browser, if anything, for the header. */
@@ -1022,6 +1024,7 @@ export class Editor {
       this.flash(`That isn't a FinnDraw layout: ${problems[0].message}`);
       return false;
     }
+    this.endFileComparison();
     this.tool.cancel();
     this.bigByKey.clear();
     this.keptKey = null;
@@ -1114,6 +1117,8 @@ export class Editor {
    * unsaved changes are still under File, then Recent. Only a site too big to keep asks first.
    */
   private async mayLeave(): Promise<boolean> {
+    // Two files being compared: the open site comes back first, and it's that one that might be left.
+    this.endFileComparison();
     if (!this.dirty) return true;
     await this.autosave(true);
     if (this.keepState.state === 'kept') return true;
@@ -1250,8 +1255,71 @@ export class Editor {
   comparing: { layout: Layout; fileName: string } | null = null;
 
   setComparing(c: { layout: Layout; fileName: string } | null) {
+    if (!c && this.parked) return this.endFileComparison();
     this.comparing = c;
     this.emit();
+  }
+
+  /**
+   * The open site, set aside while two files are compared on the plan and neither of them is it. The later file is
+   * shown read-only meanwhile, and Back (or opening anything else) puts the site back exactly as it was.
+   */
+  private parked: {
+    layout: Layout; fileName: string; handle: FileHandle | null; dirty: boolean; autosaveDirty: boolean; edits: number;
+    undo: string[]; redo: string[]; selection: string[]; keptKey: string | null; readOnly: boolean; hint: string;
+  } | null = null;
+
+  /** The file shown while two files are compared, when neither is the open site. */
+  get comparingFiles(): string | null {
+    return this.parked ? this.fileName : null;
+  }
+
+  /** Show a comparison of two files on the plan and in 3D: the later one, read-only, with the earlier one's changes coloured. */
+  compareFiles(before: { layout: Layout; fileName: string }, after: { layout: Layout; fileName: string }) {
+    this.cancelGesture();
+    this.tool.cancel();
+    if (!this.parked) {
+      this.parked = {
+        layout: this.layout, fileName: this.fileName, handle: this.handle, dirty: this.dirty, autosaveDirty: this.autosaveDirty, edits: this.edits,
+        undo: this.undoStack, redo: this.redoStack, selection: this.selection, keptKey: this.keptKey, readOnly: this.readOnly, hint: this.hint,
+      };
+    }
+    this.layout = after.layout;
+    this.fileName = after.fileName;
+    this.handle = null;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.selection = [];
+    // Read-only: nothing changes the file shown, and nothing is kept in the browser while it's shown.
+    this.readOnly = true;
+    this.setTool('select');
+    this.comparing = before;
+    this.hint = `Comparing ${before.fileName} with ${after.fileName}. Back returns to ${this.parked.layout.name}`;
+    this.changed();
+    this.zoomExtents();
+  }
+
+  /** Stop comparing two files and put the open site back as it was. */
+  endFileComparison() {
+    const p = this.parked;
+    if (!p) return;
+    this.parked = null;
+    this.tool.cancel();
+    this.layout = p.layout;
+    this.fileName = p.fileName;
+    this.handle = p.handle;
+    this.dirty = p.dirty;
+    this.autosaveDirty = p.autosaveDirty;
+    this.edits = p.edits;
+    this.undoStack = p.undo;
+    this.redoStack = p.redo;
+    this.selection = p.selection.filter((id) => this.element(id));
+    this.keptKey = p.keptKey;
+    this.readOnly = p.readOnly;
+    this.hint = p.hint;
+    this.comparing = null;
+    this.changed();
+    this.zoomExtents();
   }
 
   /** The drawings dialogs: printing a sheet, the bill of materials, and comparing with a saved file. */
