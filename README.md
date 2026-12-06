@@ -875,7 +875,7 @@ in [`src/model/validate.ts`](src/model/validate.ts) checks a file against it.
 
 The Sawley RDC sample is the biggest: 247 elements, about 40,000 bins and 107,000 solids in 3D with
 loads shown. Measured on an Apple M5 Pro in Chrome 158 (a 120 Hz screen), on the built site, in December
-2026:
+2026 (hovering and selecting in 3D, and sheets, measured again on 6 December):
 
 | What | Time |
 |---|---|
@@ -884,13 +884,19 @@ loads shown. Measured on an Apple M5 Pro in Chrome 158 (a 120 Hz screen), on the
 | Hovering and selecting on the plan | 5 to 10 ms |
 | An edit (the checks and the FinnWMS export run again) | about 50 to 60 ms (was about 245 ms) |
 | Opening the 3D view | about 150 ms (was about 350 ms) |
-| Orbiting, zooming and selecting in 3D | every frame at 120 Hz |
+| Orbiting and zooming in 3D | every frame at 120 Hz |
+| Hovering in 3D | every frame at 120 Hz: under 0.5 ms in the handler, the highlight on screen two frames (17 ms) later |
+| Selecting in 3D | about 15 ms of work (the properties panel), on screen in 25 ms, at worst 50 ms |
+| A change to a sheet with a section and a dock face beside the plan | about 70 ms, sections and faces kept until the elements change (about 200 ms before they were kept) |
 
-`npm run bench` times the model's side in Node on the same machine (Node 24): the checks about 50 to
-65 ms (with the FinnWMS export inside them), the export on its own about 40 to 46 ms, the 3D solids
-about 13 ms, the bill of materials about 5 ms, and automatic dimensions following their elements about
-5 ms with every run, aisle and building dimensioned (321 dimensions). While something is dragged, the
-checks and the export keep their last results and run again when it's dropped.
+`npm run bench` times the model's side in Node on the same machine (Node 24), measured again on
+6 December 2026: the checks about 70 ms (with the FinnWMS export inside them), the export on its own
+about 52 ms, the 3D solids about 14 ms, the bill of materials about 5 ms, automatic dimensions following
+their elements about 5 ms with every run, aisle and building dimensioned (321 dimensions), what FinnWMS's
+import would refuse about 13 ms (only when the FinnWMS dialog is open), a section across the middle of the
+building about 39 ms (3,060 parts drawn, from 106,797 solids) and the dock face with the most doors
+(32) under 1 ms. While something is dragged, the checks and the export keep their last results and run
+again when it's dropped.
 
 With the 3D view open beside the plan, hovering and selecting used to build the whole 3D scene again
 (about 107,000 solids on this sample) each time; since December 2026 they only recolour what's there.
@@ -1058,15 +1064,17 @@ Not built yet, in no particular order:
 - The site generator: a mezzanine beside the racking rather than across the zone's whole width, loop
   sorters (cross-belt and tilt-tray), two-storey offices, and columns over a dock floor along the
   aisles' sides.
-- Automatic dimensions for doors in internal walls, conveyors and roads, and picking dimensions in the
-  3D view (they're drawn there, but selected on the plan).
-- More kinds of view on a sheet: a section through the building, a detail at a larger scale, and an
-  elevation of a wall or a dock face; and the browser's print dialog set up for you (FinnDraw can set the
-  page size, but the person still chooses Save as PDF and 100%).
+- Picking dimensions in the 3D view (they're drawn there, but selected on the plan), and automatic
+  dimensions for a sorter's chute spacing.
+- Sections at an angle from the print dialog (the MCP server and the format take any line; the dialog
+  cuts across or up the plan), a dock face showing the floor level inside and the bumpers, details drawn
+  in a circle, more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
+  can set the page size, but the person still chooses Save as PDF and 100%).
 - Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its
   boxes stay where they are).
-- Prices in the bill of materials and makers' part numbers (the CSV has a column for the supplier's), and
-  bracing, shims and signs other than load notices.
+- Prices in the bill of materials and makers' part numbers (the CSV has a column for the supplier's), signs
+  other than load notices, frame bracing members for frames bought in parts, and makers' figures for how
+  often a run is braced down the aisle (one bay in five is a planning figure).
 - On touch, the finger hides the point being placed; a loupe or an offset cursor would help for
   precise points. The tool options are only in the drawer on a phone.
 - A shared view with its pictures and readings (they make links too long; send the file), and the
@@ -1075,7 +1083,9 @@ Not built yet, in no particular order:
   better, or showing them on hover, would still help on busy plans.
 - Time zones for logger readings (they're read as written), and more logger formats (Testo,
   LogTag, ELPRO) once there are real exports to test against.
-- FinnWMS's import of the export (that's FinnWMS's side).
+- On FinnWMS's side (see "Round trip with FinnWMS"): refreshing its copy of the cold chain sample for its
+  tests, reading dock shelters and restraints, keeping zone and aisle codes, and drawing the newer element
+  and racking types in its site view.
 - Mapping studies for Quality (a study's results as a record with sign-off), and more logger
   export formats once real files are to hand.
 - Confirming the unconfirmed figures against EN 15620, ANSI MH16.1, NFPA 13, EN 12845 and the

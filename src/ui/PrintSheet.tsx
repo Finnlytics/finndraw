@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Crosshair, ImagePlus, Plus, Printer, Save, Trash, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -338,15 +338,34 @@ const VIEW_CLASS: Record<string, string> = {
 };
 
 /**
- * An elevation, section or face drawn at a standard scale that fits its view, with the ground line and its
- * dimensions. Parts seen beyond a section's cut are drawn fainter and thinner than what it cuts through.
+ * Sections and faces worked out before, by what they show: a sheet draws again on every change to it (its paper,
+ * its title), and a section of a big site projects about 100,000 solids. Kept while the elements are the same,
+ * which their text says (pictures and CAD drawings left out, as a sheet never draws them).
  */
-function ViewDrawing({ view, vr, units, onScale }: { view: DrawnView; vr: Rect; units: Units; onScale?: (s: number) => void }) {
+const viewCache = new Map<string, { elements: string; view: DrawnView | null }>();
+function cachedView(layout: Layout, key: string, make: () => DrawnView | null): DrawnView | null {
+  const elements = JSON.stringify(layout.elements.filter((e) => e.type !== 'underlay' && e.type !== 'cad_underlay'));
+  const had = viewCache.get(key);
+  if (had && had.elements === elements) return had.view;
+  const view = make();
+  viewCache.set(key, { elements, view });
+  // A few views at a time: the sheets open in the dialog.
+  while (viewCache.size > 12) viewCache.delete(viewCache.keys().next().value!);
+  return view;
+}
+
+/**
+ * An elevation, section or face drawn at a standard scale that fits its view, with the ground line and its
+ * dimensions. Parts seen beyond a section's cut are drawn fainter and thinner than what it cuts through. Drawn again
+ * only when the view or its area changes.
+ */
+const ViewDrawing = memo(ViewDrawingOf, (a, b) => a.view === b.view && a.units === b.units && a.vr.x === b.vr.x && a.vr.y === b.vr.y && a.vr.w === b.vr.w && a.vr.h === b.vr.h);
+
+function ViewDrawingOf({ view, vr, units }: { view: DrawnView; vr: Rect; units: Units }) {
   const e = view.extent;
   // Room round it for the dimensions: two lines below and one at each side.
   const pad = ELEVATION_DIM_OFFSET_MM * 2.6;
   const scale = sheetFitScale({ min: [e.x0 - pad, e.z0 - pad * 1.1], max: [e.x1 + pad, e.z1 + pad * 0.3] }, vr, 1.02);
-  onScale?.(scale);
   const cam = { cx: (e.x0 + e.x1) / 2, cy: (e.z0 + e.z1 - pad * 0.8) / 2, z: 1 / scale / UNIT, w: vr.w / UNIT, h: vr.h / UNIT };
   return (
     <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
@@ -412,12 +431,12 @@ function SheetPanelView({ layout, sheet, panel, mark, area, units, picture }: {
     }
     case 'section': {
       if (!panel.from || !panel.to) return empty('Choose where the section cuts', name);
-      const view = sectionView(layout, panel.from, panel.to, { depthMm: panel.depthMm });
+      const view = cachedView(layout, `section|${panel.from}|${panel.to}|${panel.depthMm ?? ''}`, () => sectionView(layout, panel.from!, panel.to!, { depthMm: panel.depthMm }))!;
       if (!view.parts.length) return empty('The section cuts through nothing', name);
       return <g>{frame}<ViewDrawing view={view} vr={vr} units={units} />{title(name, scaleText(viewScale(view, vr)))}</g>;
     }
     case 'face': {
-      const view = faceElevation(layout, panel);
+      const view = cachedView(layout, `face|${panel.buildingId}|${panel.edge}|${panel.wallId}|${panel.face ?? ''}`, () => faceElevation(layout, panel));
       if (!view) return empty('Choose a building face or a wall', name);
       return <g>{frame}<ViewDrawing view={view} vr={vr} units={units} />{title(name, scaleText(viewScale(view, vr)))}</g>;
     }
