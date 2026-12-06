@@ -19,11 +19,14 @@ export function layoutText(layout: Layout, schemaUrl?: string): string {
 
 /**
  * The layout without what only FinnDraw uses and that makes files big: pictures and CAD drawings to
- * trace over and mapping study readings. For handing a layout to FinnWMS, which keeps layouts up to 5 MB.
+ * trace over, mapping study readings and the title block's logo. For handing a layout to FinnWMS, which keeps layouts up to 5 MB.
  */
 export function layoutWithoutExtras(layout: Layout): Layout {
+  // The company's logo is a picture too, and FinnWMS doesn't print sheets.
+  const titleBlock = layout.titleBlock?.logo ? (({ logo: _l, ...rest }) => rest)(layout.titleBlock) : layout.titleBlock;
   return {
     ...layout,
+    ...(titleBlock && { titleBlock }),
     elements: layout.elements
       .filter((e) => e.type !== 'underlay' && e.type !== 'cad_underlay')
       .map((e) => {

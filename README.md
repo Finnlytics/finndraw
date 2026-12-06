@@ -767,16 +767,28 @@ new racking types are added within version 1.
 ### Round trip with FinnWMS
 
 The FinnWMS menu has the steps. "Set up a FinnWMS facility from this" shows what the design gives
-FinnWMS and checks it against what FinnWMS takes (up to 50,000 bins, a layout of 5 MB and 25 MB an
-upload), then:
+FinnWMS and checks it against what FinnWMS's import refuses, then:
 
 1. Download the FinnWMS export (`<name>.wms.json`): the zones, aisles, bins and docks.
 2. Download the layout for FinnWMS (`<name>.for-finnwms.finndraw.json`): the design without
-   pictures, CAD drawings or readings, which FinnWMS keeps to draw its site view.
+   pictures, CAD drawings, readings or the title block's logo, which FinnWMS keeps to draw its site view.
 3. In FinnWMS, Zones & Bins, then "Set up from a FinnDraw design": pick the facility, the export
    and the layout, then "See what it would do".
 4. Check the preview and apply it. Importing a changed design again updates what's there, matched
    on FinnDraw's ids.
+
+FinnWMS refuses the whole upload for any one fault, so FinnDraw checks the same rules first
+(`finnWmsRefusals` in [`src/model/finnwms.ts`](src/model/finnwms.ts), taken from FinnWMS's
+`ExportChecks`, its zone and bin request checks and `LayoutUpload.Read`): up to 50,000 bins, 1,000
+zones, 5,000 aisles and 1,000 docks, a layout of 5 MB and 25 MB an upload; at least one zone; every
+aisle and bin in a zone, and each bin in the same zone as its aisle; bin labels unique and 1 to 50
+characters, names 1 to 100; only FinnWMS's zone types, bin types and temperatures; weight, volume and
+pallet limits above nothing; each dock door with a dock bin of its own; no U+0000 character; and the
+layout and export of the same design. The dialog lists any it finds, and `export_wms` in the MCP server
+returns them as `finnWmsRefuses`. It also notes what FinnWMS takes but handles its own way: a zone
+name used twice (FinnWMS matches a record it doesn't know by id by its name, only when the name is
+used once) and yard slots, which FinnWMS keeps in the layout but doesn't import yet. A test holds every
+sample to these rules.
 
 To read a design back, save what FinnWMS's `GET /api/v1/facilities/:id/layout` answers to a file
 and open it (FinnWMS, then "Open a layout from FinnWMS", File, then Open, or drop it on the plan).

@@ -8,7 +8,7 @@
  */
 import type { WmsExport } from './derive';
 import { layoutText, layoutWithoutExtras } from './serialise';
-import type { Layout } from './types';
+import { BIN_TYPES, type Layout, TEMPERATURE_ZONES, WMS_ZONE_TYPES } from './types';
 
 /** The most a layout FinnWMS keeps can be, in characters of JSON. */
 export const FINNWMS_LAYOUT_MAX = 5 * 1024 * 1024;
@@ -16,6 +16,10 @@ export const FINNWMS_LAYOUT_MAX = 5 * 1024 * 1024;
 export const FINNWMS_BODY_MAX = 25 * 1024 * 1024;
 /** The most bins FinnWMS imports from one design. */
 export const FINNWMS_BINS_MAX = 50000;
+/** The most zones, aisles and docks FinnWMS imports from one design (`FinnDrawExport` in the logistics repo). */
+export const FINNWMS_ZONES_MAX = 1000;
+export const FINNWMS_AISLES_MAX = 5000;
+export const FINNWMS_DOCKS_MAX = 1000;
 
 /** What FinnWMS keeps about the design it applied, beside the layout. */
 export interface FinnWmsApplied {
@@ -85,6 +89,8 @@ export interface FinnWmsReadiness {
   warnings: string[];
   /** Reasons FinnWMS won't take it as it is. */
   problems: string[];
+  /** Things FinnWMS takes but handles in a way worth knowing before the import. */
+  notes: string[];
   /** What's left out of the layout for FinnWMS. */
   leftOut: { pictures: number; drawings: number; readings: number };
 }
@@ -100,6 +106,7 @@ export function finnWmsReadiness(layout: Layout, wms: WmsExport): FinnWmsReadine
   if (wms.bins.length > FINNWMS_BINS_MAX) problems.push(`${wms.bins.length.toLocaleString('en-GB')} bins, more than the ${FINNWMS_BINS_MAX.toLocaleString('en-GB')} FinnWMS imports from one design`);
   if (layoutBytes > FINNWMS_LAYOUT_MAX) problems.push(`The layout for FinnWMS is ${mb(layoutBytes)}, over the ${mb(FINNWMS_LAYOUT_MAX)} FinnWMS keeps: upload the export without it (FinnWMS sets up the site, but can't draw it)`);
   if (exportCompactBytes + Math.min(layoutBytes, FINNWMS_LAYOUT_MAX) > FINNWMS_BODY_MAX) problems.push(`The export and layout together are over the ${mb(FINNWMS_BODY_MAX)} FinnWMS takes in one upload`);
+  problems.push(...finnWmsRefusals(wms, lean));
   return {
     bins: wms.bins.length,
     layoutBytes,
@@ -107,10 +114,131 @@ export function finnWmsReadiness(layout: Layout, wms: WmsExport): FinnWmsReadine
     exportCompactBytes,
     warnings: wms.warnings,
     problems,
+    notes: finnWmsNotes(wms),
     leftOut: {
-      pictures: layout.elements.filter((e) => e.type === 'underlay').length,
+      pictures: layout.elements.filter((e) => e.type === 'underlay').length + (layout.titleBlock?.logo ? 1 : 0),
       drawings: layout.elements.filter((e) => e.type === 'cad_underlay').length,
       readings: layout.elements.filter((e) => e.type === 'mapping_study' && e.results).length,
     },
   };
+}
+
+/** Problems gathered by kind, so 40,000 bins with the same fault make one line with a count and a few examples. */
+class Refusals {
+  private kinds = new Map<string, { n: number; examples: string[]; say: (n: number, examples: string[]) => string }>();
+
+  add(kind: string, example: string, say: (n: number, examples: string[]) => string) {
+    const k = this.kinds.get(kind) ?? { n: 0, examples: [], say };
+    k.n++;
+    if (k.examples.length < 3) k.examples.push(example);
+    this.kinds.set(kind, k);
+  }
+
+  list() {
+    return [...this.kinds.values()].map((k) => k.say(k.n, k.examples));
+  }
+}
+
+const some = (n: number, examples: string[]) => `${examples.join(', ')}${n > examples.length ? ` and ${(n - examples.length).toLocaleString('en-GB')} more` : ''}`;
+const ZONE_TYPE_SET = new Set<string>(WMS_ZONE_TYPES);
+const BIN_TYPE_SET = new Set<string>(BIN_TYPES);
+const TEMPERATURE_SET = new Set<string>(TEMPERATURE_ZONES);
+const DIRECTIONS = new Set(['inbound', 'outbound', 'both']);
+const idOk = (id: unknown) => typeof id === 'string' && id.length >= 1 && id.length <= 200;
+const positive = (v: number | null | undefined) => v === null || v === undefined || v > 0;
+
+/**
+ * What FinnWMS's layout import would refuse in this export and layout, checked here so the design is put right in
+ * FinnDraw rather than found out at the upload. The rules are FinnWMS's (WMS-FAC-15): `ExportChecks` in
+ * `FinnDrawExport.cs`, the zone and bin request checks it reuses (`CreateZoneRequest`, `CreateBinRequest`,
+ * `WmsVocabulary`) and `LayoutUpload.Read` in `LayoutRequests.cs`, in the logistics repo. FinnWMS refuses the whole
+ * upload for any one of them, so each is a problem, not a warning.
+ */
+export function finnWmsRefusals(wms: WmsExport, layout?: Layout): string[] {
+  const r = new Refusals();
+  const problems: string[] = [];
+  if (!wms.zones.length) problems.push('No zones: FinnWMS needs at least one, and every bin in one');
+  if (wms.zones.length > FINNWMS_ZONES_MAX) problems.push(`${wms.zones.length.toLocaleString('en-GB')} zones, more than the ${FINNWMS_ZONES_MAX.toLocaleString('en-GB')} FinnWMS imports`);
+  if (wms.aisles.length > FINNWMS_AISLES_MAX) problems.push(`${wms.aisles.length.toLocaleString('en-GB')} aisles, more than the ${FINNWMS_AISLES_MAX.toLocaleString('en-GB')} FinnWMS imports`);
+  if (wms.docks.length > FINNWMS_DOCKS_MAX) problems.push(`${wms.docks.length.toLocaleString('en-GB')} dock doors, more than the ${FINNWMS_DOCKS_MAX.toLocaleString('en-GB')} FinnWMS imports`);
+
+  const zones = new Map<string, WmsExport['zones'][number]>();
+  for (const z of wms.zones) {
+    if (!idOk(z.id) || zones.has(z.id)) r.add('zone-id', z.name, (n, e) => `Zones with a missing, too long or repeated id: ${some(n, e)}`);
+    zones.set(z.id, z);
+    if (z.name.length < 1 || z.name.length > 100) r.add('zone-name', z.name || z.id, (n, e) => `Zone names must be 1 to 100 characters: ${some(n, e)}`);
+    if (!ZONE_TYPE_SET.has(z.zoneType)) r.add('zone-type', `${z.name} (${z.zoneType})`, (n, e) => `Zone types FinnWMS doesn't have: ${some(n, e)}`);
+    if (z.temperatureZone !== null && !TEMPERATURE_SET.has(z.temperatureZone)) r.add('zone-temp', z.name, (n, e) => `Zones whose temperature isn't ambient, refrigerated or frozen: ${some(n, e)}`);
+    if (!positive(z.maxWeightKg) || !positive(z.maxVolumeCbm)) r.add('zone-limit', z.name, (n, e) => `Zones with a weight or volume limit of nothing: ${some(n, e)}`);
+  }
+
+  const aisles = new Map<string, WmsExport['aisles'][number]>();
+  for (const a of wms.aisles) {
+    if (!idOk(a.id) || aisles.has(a.id)) r.add('aisle-id', a.code, (n, e) => `Aisles with a missing, too long or repeated id: ${some(n, e)}`);
+    aisles.set(a.id, a);
+    if (a.name.length < 1 || a.name.length > 100) r.add('aisle-name', a.code, (n, e) => `Aisle names must be 1 to 100 characters: ${some(n, e)}`);
+    if (!a.zoneId || !zones.has(a.zoneId)) r.add('aisle-zone', a.code, (n, e) => `Aisles not in a zone (FinnWMS needs every aisle in one; draw a zone round it or set its zone): ${some(n, e)}`);
+  }
+
+  const bins = new Map<string, WmsExport['bins'][number]>();
+  const labels = new Set<string>();
+  // Past FinnWMS's limit on bins the upload is refused anyway, and the readiness says so.
+  const binsChecked = wms.bins.length <= FINNWMS_BINS_MAX;
+  for (const b of binsChecked ? wms.bins : []) {
+    if (!idOk(b.id) || bins.has(b.id)) r.add('bin-id', b.label, (n, e) => `Bins with a missing, too long or repeated id: ${some(n, e)}`);
+    bins.set(b.id, b);
+    if (labels.has(b.label)) r.add('bin-label-twice', b.label, (n, e) => `Bin labels used twice (labels are unique in a FinnWMS facility): ${some(n, e)}`);
+    labels.add(b.label);
+    if (b.label.length < 1 || b.label.length > 50) r.add('bin-label', b.label || b.id, (n, e) => `Bin labels must be 1 to 50 characters: ${some(n, e)}`);
+    if (!b.zoneId || !zones.has(b.zoneId)) r.add('bin-zone', b.label, (n, e) => `Bins not in a zone (FinnWMS needs every bin in one): ${some(n, e)}`);
+    else if (b.aisleId) {
+      const a = aisles.get(b.aisleId);
+      if (!a || a.zoneId !== b.zoneId) {
+        r.add(`bin-aisle:${b.aisleId}`, b.label, (n, e) => `${n.toLocaleString('en-GB')} bins on aisle ${a?.code ?? b.aisleId} aren't in the aisle's zone (${a?.zoneId ? zones.get(a.zoneId)?.name ?? a.zoneId : 'none'}), and FinnWMS needs a bin's aisle in its own zone: set the aisle's zone, or the run's (${some(n, e)})`);
+      }
+    }
+    if (!BIN_TYPE_SET.has(b.binType)) r.add('bin-type', `${b.label} (${b.binType})`, (n, e) => `Bin types FinnWMS doesn't have: ${some(n, e)}`);
+    if (b.temperatureZone !== null && !TEMPERATURE_SET.has(b.temperatureZone)) r.add('bin-temp', b.label, (n, e) => `Bins whose temperature isn't ambient, refrigerated or frozen: ${some(n, e)}`);
+    if (!positive(b.maxWeightKg)) r.add('bin-weight', b.label, (n, e) => `Bins with a weight limit of nothing: ${some(n, e)}`);
+    if (!positive(b.maxVolumeCbm)) r.add('bin-volume', b.label, (n, e) => `Bins with a volume limit of nothing: ${some(n, e)}`);
+    if (b.maxPalletPositions !== null && !(Number.isInteger(b.maxPalletPositions) && b.maxPalletPositions > 0)) r.add('bin-positions', b.label, (n, e) => `Bins whose pallet positions aren't a whole number above nothing: ${some(n, e)}`);
+    if (b.level !== null && !Number.isInteger(b.level)) r.add('bin-level', b.label, (n, e) => `Bins whose level isn't a whole number: ${some(n, e)}`);
+    if (![...b.position, ...b.size].every(Number.isFinite)) r.add('bin-place', b.label, (n, e) => `Bins without a place in the layout: ${some(n, e)}`);
+  }
+
+  const dockBins = new Set<string>();
+  const docks = new Set<string>();
+  for (const d of wms.docks) {
+    if (!idOk(d.id) || docks.has(d.id)) r.add('dock-id', d.doorNumber, (n, e) => `Dock doors with a missing, too long or repeated id: ${some(n, e)}`);
+    docks.add(d.id);
+    if ((binsChecked && bins.get(d.binId)?.binType !== 'dock_door') || dockBins.has(d.binId)) r.add('dock-bin', d.doorNumber, (n, e) => `Dock doors without a dock bin of their own: ${some(n, e)}`);
+    dockBins.add(d.binId);
+    if (d.doorNumber.length < 1 || d.doorNumber.length > 50) r.add('dock-number', d.doorNumber || d.id, (n, e) => `Door numbers must be 1 to 50 characters: ${some(n, e)}`);
+    if (!DIRECTIONS.has(d.direction)) r.add('dock-direction', d.doorNumber, (n, e) => `Dock doors whose direction isn't inbound, outbound or both: ${some(n, e)}`);
+  }
+
+  // FinnWMS refuses documents with the character U+0000 in them (Postgres can't keep it).
+  if (JSON.stringify(wms).includes('\\u0000') || (layout && layoutText(layout).includes('\\u0000'))) problems.push('A name or note has the character U+0000 in it, which FinnWMS can\'t keep');
+  if (layout && layout.id !== wms.layoutId) problems.push('The layout and the export are of different designs: FinnWMS needs both from the same one');
+  return [...problems, ...r.list()];
+}
+
+/**
+ * What FinnWMS takes but handles in a way worth knowing first. FinnWMS matches records it doesn't know by id by name
+ * (a zone) or name in its zone (an aisle), and only when the name is used once (`Matcher` in `LayoutPlanner.cs`), so
+ * repeated names import as new records rather than taking over ones set up by hand.
+ */
+export function finnWmsNotes(wms: WmsExport): string[] {
+  const notes: string[] = [];
+  const count = (keys: string[]) => {
+    const m = new Map<string, number>();
+    for (const k of keys) m.set(k, (m.get(k) ?? 0) + 1);
+    return [...m].filter(([, n]) => n > 1).map(([k]) => k);
+  };
+  const zoneNames = count(wms.zones.map((z) => z.name.toUpperCase()));
+  if (zoneNames.length) notes.push(`More than one zone is called ${zoneNames.slice(0, 3).join(', ')}: FinnWMS takes them, but can't match them by name to zones set up there by hand`);
+  const aisleNames = count(wms.aisles.map((a) => `${a.zoneId}/${a.name.toUpperCase()}`));
+  if (aisleNames.length) notes.push(`${aisleNames.length} aisle names are used twice in one zone: FinnWMS takes them, but can't match them by name to aisles set up there by hand`);
+  if (wms.yardSlots.length) notes.push(`${wms.yardSlots.length.toLocaleString('en-GB')} yard slots stay in the layout: FinnWMS doesn't import them yet`);
+  return notes;
 }

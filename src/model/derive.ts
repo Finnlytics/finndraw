@@ -125,7 +125,8 @@ export interface YardSlot {
 /** Floor area per pallet on a floor bin, allowing for access round it. A planning figure. */
 export const FLOOR_M2_PER_PALLET = 2;
 
-const cbm = (w: number, d: number, h: number) => Math.round((w * d * h) / 1e6) / 1000;
+/** Cubic metres to three places, never rounded down to nothing: FinnWMS refuses a volume limit of 0. */
+const cbm = (w: number, d: number, h: number) => (w * d * h > 0 ? Math.max(0.001, Math.round((w * d * h) / 1e6) / 1000) : 0);
 const natural = new Intl.Collator('en', { numeric: true });
 
 /** Merge bin rules, later ones winning field by field. */
@@ -198,7 +199,7 @@ export function runBins(layout: Layout, run: RackingRun, runIndex: number, warni
         binType: preset.binType,
         maxPalletPositions: preset.binType === 'pallet' ? deep : undefined,
         maxWeightKg: (run.loadWeightKg ?? preset.maxWeightKg) * deep,
-        maxVolumeCbm: cbm(c.size[0], c.size[1], c.size[2]),
+        maxVolumeCbm: cbm(c.size[0], c.size[1], c.size[2]) || undefined,
         hazmatCertified: zs?.hazmatCertified,
       },
       zone?.binRules,
@@ -511,6 +512,15 @@ export function deriveWms(layout: Layout): WmsExport {
         size: [el.bayWidthMm, el.bayDepthMm],
       });
     }
+  }
+
+  // FinnWMS refuses a bin whose aisle is in another zone: say which aisles, so the zone or the aisle can be set.
+  const aisleZone = new Map(aisles.map((a) => [a.id, a.zoneId]));
+  const astray = new Map<string, number>();
+  for (const b of bins) if (b.aisleId && b.zoneId && aisleZone.get(b.aisleId) !== b.zoneId) astray.set(b.aisleId, (astray.get(b.aisleId) ?? 0) + 1);
+  for (const [id, n] of astray) {
+    const a = aisles.find((x) => x.id === id);
+    warnings.push(`${n} bins on aisle ${a?.code ?? id} are in another zone than the aisle; FinnWMS needs a bin's aisle in its own zone, so set the aisle's zone or the run's`);
   }
 
   const labels = new Map<string, number>();

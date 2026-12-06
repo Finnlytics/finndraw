@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  FINNWMS_BINS_MAX, FINNWMS_LAYOUT_MAX, type Layout, addElement, createLayout, deriveWms, finnWmsFileName, finnWmsReadiness, layoutWithoutExtras,
-  readLayoutFile, validateSchema,
+  FINNWMS_BINS_MAX, FINNWMS_LAYOUT_MAX, type Layout, addElement, createLayout, deriveWms, finnWmsFileName, finnWmsNotes, finnWmsReadiness, finnWmsRefusals,
+  layoutWithoutExtras, readLayoutFile, validateSchema,
 } from './index';
 
 const sample = JSON.parse(readFileSync(new URL('../../samples/cold-chain-warehouse.finndraw.json', import.meta.url), 'utf8')) as Layout;
@@ -53,5 +53,79 @@ describe('the round trip with FinnWMS', () => {
     expect(finnWmsReadiness(l, many).problems[0]).toMatch(/50,001 bins, more than the 50,000/);
     l.elements.push(...Array.from({ length: 30000 }, (_, i) => ({ id: `col_${i}`, type: 'column' as const, name: `A long column name to make the file bigger ${i}`, notes: 'x'.repeat(100), position: [i, 0] as [number, number], widthMm: 400, depthMm: 400, heightMm: 8000 })));
     expect(finnWmsReadiness(l, wms).problems.join(' ')).toMatch(/over the 5 MB FinnWMS keeps/);
+  });
+
+  it.each(['cold-chain-warehouse', 'sawley-rdc', 'cross-dock', 'hospital-store'])('the %s sample gives FinnWMS an export and layout it takes', (name) => {
+    const l = JSON.parse(readFileSync(new URL(`../../samples/${name}.finndraw.json`, import.meta.url), 'utf8')) as Layout;
+    const wms = deriveWms(l);
+    expect(finnWmsRefusals(wms, layoutWithoutExtras(l))).toEqual([]);
+    expect(finnWmsReadiness(l, wms).problems).toEqual([]);
+    expect(wms.warnings).toEqual([]);
+    // Zones, aisles, bins and their codes, doors and the yard: what FinnWMS reads, and the yard it keeps for later.
+    expect(wms.zones.length).toBeGreaterThan(0);
+    expect(wms.bins.every((b) => b.zoneId && b.label.length <= 50)).toBe(true);
+    expect(wms.docks.length).toBe(l.elements.filter((e) => e.type === 'door' && e.doorType === 'dock').length);
+    expect(wms.yardSlots.length).toBeGreaterThan(0);
+  });
+
+  /** A small store: a zone over the racking, another over its aisle, unless they're the same. */
+  const store = (aisleInOtherZone: boolean) => {
+    const l = createLayout({ name: 'Store' });
+    addElement(l, { type: 'building', outline: [[0, 0], [30000, 0], [30000, 20000], [0, 20000]], heightMm: 9000 });
+    const bulk = addElement(l, { type: 'zone', name: 'Bulk', zoneType: 'ambient', polygon: aisleInOtherZone ? [[0, 5000], [30000, 5000], [30000, 20000], [0, 20000]] : [[0, 0], [30000, 0], [30000, 20000], [0, 20000]] });
+    if (aisleInOtherZone) addElement(l, { type: 'zone', name: 'Pick', zoneType: 'pick', polygon: [[0, 0], [30000, 0], [30000, 5000], [0, 5000]] });
+    addElement(l, { type: 'aisle', code: 'A01', start: [1000, 4000], end: [25000, 4000], widthMm: 3000 });
+    addElement(l, { type: 'racking_run', rackingType: 'selective_pallet', position: [1000, 5500], bays: 4 });
+    return { l, bulk };
+  };
+
+  it('says FinnWMS would refuse bins whose aisle is in another zone, before the upload does', () => {
+    const ok = store(false).l;
+    expect(finnWmsRefusals(deriveWms(ok))).toEqual([]);
+    const { l } = store(true);
+    const wms = deriveWms(l);
+    expect(wms.warnings.join(' ')).toMatch(/bins on aisle A01 are in another zone than the aisle/);
+    const refusals = finnWmsRefusals(wms);
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]).toMatch(/^\d+ bins on aisle A01 aren't in the aisle's zone \(Pick\)/);
+    expect(finnWmsReadiness(l, wms).problems).toContain(refusals[0]);
+  });
+
+  it('refuses what FinnWMS refuses: no zones, labels used twice, unknown vocabulary, docks without their bin', () => {
+    const empty = createLayout({ name: 'Empty' });
+    expect(finnWmsRefusals(deriveWms(empty))[0]).toMatch(/^No zones/);
+    const wms = deriveWms(store(false).l);
+    const broken = JSON.parse(JSON.stringify(wms)) as typeof wms;
+    broken.bins[1].label = broken.bins[0].label;
+    (broken.zones[0] as { zoneType: string }).zoneType = 'cold_store';
+    broken.bins[2].maxVolumeCbm = 0;
+    broken.bins[3].label = 'X'.repeat(51);
+    const r = finnWmsRefusals(broken).join('\n');
+    expect(r).toMatch(/Bin labels used twice/);
+    expect(r).toMatch(/Zone types FinnWMS doesn't have: Bulk \(cold_store\)/);
+    expect(r).toMatch(/volume limit of nothing/);
+    expect(r).toMatch(/1 to 50 characters/);
+    expect(finnWmsRefusals(wms, { ...store(false).l, id: 'lay_other' })).toEqual([expect.stringMatching(/different designs/)]);
+  });
+
+  it('notes names FinnWMS can\'t match by, and the yard it keeps for later', () => {
+    const { l } = store(false);
+    addElement(l, { type: 'zone', name: 'bulk', zoneType: 'quarantine', polygon: [[40000, 0], [45000, 0], [45000, 5000], [40000, 5000]] });
+    expect(finnWmsNotes(deriveWms(l)).join(' ')).toMatch(/More than one zone is called BULK/);
+  });
+
+  it('leaves the logo out of the layout for FinnWMS, and counts it as a picture left out', () => {
+    const l = { ...sample, titleBlock: { company: 'Acme', logo: { dataUrl: 'data:image/png;base64,AAAA', widthPx: 10, heightPx: 10 } } };
+    expect(layoutWithoutExtras(l).titleBlock).toEqual({ company: 'Acme' });
+    expect(finnWmsReadiness(l, deriveWms(l)).leftOut.pictures).toBe(finnWmsReadiness(sample, deriveWms(sample)).leftOut.pictures + 1);
+  });
+
+  it('never gives a bin a volume limit of nothing, which FinnWMS refuses', () => {
+    const l = createLayout({ name: 'Tiny' });
+    addElement(l, { type: 'zone', name: 'Pick', zoneType: 'pick', polygon: [[0, 0], [5000, 0], [5000, 5000], [0, 5000]] });
+    addElement(l, { type: 'racking_run', rackingType: 'shelving', position: [500, 1000], bays: 1, bayWidthMm: 300, depthMm: 100, positionsPerLevel: 4, levels: [{ heightMm: 0 }, { heightMm: 20 }, { heightMm: 40 }] });
+    const bins = deriveWms(l).bins.filter((b) => b.binType === 'shelf');
+    expect(bins.length).toBeGreaterThan(0);
+    expect(bins.every((b) => b.maxVolumeCbm === null || b.maxVolumeCbm > 0)).toBe(true);
   });
 });

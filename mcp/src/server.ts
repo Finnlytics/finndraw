@@ -9,7 +9,7 @@ import {
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
   dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText, newSheet, runElevation, PAPER_SIZES,
-  type ElementType, type RackingRun,
+  type ElementType, type RackingRun, finnWmsReadiness,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -1118,14 +1118,16 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('export_wms', {
-    description: 'Work out what FinnWMS would import: zones, aisles, bins with addresses and rules, docks and yard slots. Writes the full export to outPath if given and returns a summary.',
+    description: 'Work out what FinnWMS would import: zones, aisles, bins with addresses and rules, docks and yard slots. Writes the full export to outPath if given and returns a summary, with anything FinnWMS\'s import would refuse (finnWmsRefuses: FinnWMS refuses the whole upload for any one of them) and what it takes but handles in its own way (finnWmsNotes).',
     inputSchema: {
       path: pathArg,
       outPath: z.string().optional().describe('Where to write the export JSON'),
       binSample: z.number().int().min(0).optional().describe('How many bins to include in the reply, default 20'),
     },
   }, wrap(({ path, outPath, binSample }) => {
-    const exp = deriveWms(files.read(path));
+    const layout = files.read(path);
+    const exp = deriveWms(layout);
+    const ready = finnWmsReadiness(layout, exp);
     if (outPath) {
       const file = files.resolve(outPath);
       mkdirSync(dirname(file), { recursive: true });
@@ -1141,6 +1143,8 @@ export function createServer(o: ServerOptions = {}): McpServer {
       docks: exp.docks,
       yardSlotCount: exp.yardSlots.length,
       warnings: exp.warnings,
+      finnWmsRefuses: ready.problems,
+      finnWmsNotes: ready.notes,
     });
   }));
 

@@ -42,7 +42,10 @@ function SendSteps() {
             <span>{plural(r.warnings.length, 'warning')} in the export, such as: {r.warnings[0]}</span>
           </li>
         )}
-        {!r.problems.length && <li className="flex items-start gap-1.5"><CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />Within what FinnWMS takes (50,000 bins, a 5 MB layout, 25 MB an upload).</li>}
+        {r.notes.map((n) => (
+          <li key={n} className="flex items-start gap-1.5"><CircleExclamationPoint className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />{n}</li>
+        ))}
+        {!r.problems.length && <li className="flex items-start gap-1.5"><CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />Nothing FinnWMS's import would refuse: within its limits (50,000 bins, a 5 MB layout, 25 MB an upload), every bin and aisle in a zone, labels unique and only the zone and bin types FinnWMS has.</li>}
       </ul>
       <ol className="space-y-4">
         <Step n={1} title="Download the FinnWMS export">
