@@ -1,5 +1,7 @@
 # FinnDraw
 
+![The Sawley RDC sample in FinnDraw: the site plan beside the 3D view, with 39,589 bins for FinnWMS](docs/screenshots/sawley-rdc.png)
+
 FinnDraw is a web app for designing logistics buildings and sites: warehouses, cross docks, yards
 and stores. It's like SketchUp, but for logistics. You draw the building, put doors on its walls,
 mark out zones, lay out racking runs of the right type and draw the yard, and FinnDraw works out
@@ -13,6 +15,27 @@ up a facility's zones, aisles and bins and show the warehouse in 2D and 3D.
 FinnDraw runs in the browser as a static site. There's no server and no account: designs live in
 your browser while you work (in its IndexedDB store, never uploaded) and in your own files when you
 save them.
+
+## Screenshots
+
+The Sawley RDC sample in 3D: ambient and temperature controlled warehouses with about 39,000 pallet
+positions, the dock doors along two faces and the yards around them.
+
+![The Sawley RDC sample in the 3D view](docs/screenshots/sawley-rdc-3d.png)
+
+The cold chain sample on the plan: chilled and ambient stores, the pick area, dock doors with their
+dimensions, a temperature mapping study's loggers and a vehicle's swept path round the yard road.
+
+![The cold chain sample on the plan](docs/screenshots/cold-chain-plan.png)
+
+The cross dock sample, laid out by the site generator from its "Cross dock" preset.
+
+![The cross dock sample in the 3D view](docs/screenshots/cross-dock-3d.png)
+
+Printing a sheet: the cold chain sample's general arrangement on A3 at 1:500, with its legend,
+revisions and title block.
+
+![Printing the cold chain sample's general arrangement](docs/screenshots/print-sheet.png)
 
 ## Running it
 
