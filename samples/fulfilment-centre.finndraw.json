@@ -1,0 +1,1503 @@
+{
+  "$schema": "../schema/layout.v1.schema.json",
+  "format": "finndraw.layout",
+  "version": 1,
+  "id": "lay_sample_fulfilment",
+  "name": "Fulfilment centre (sample)",
+  "units": "mm",
+  "site": {
+    "id": "site_sample_westbrook",
+    "name": "Westbrook fulfilment centre",
+    "facilityCode": "WFC1",
+    "region": "uk",
+    "boundary": [
+      [
+        -25000,
+        -50000
+      ],
+      [
+        72000,
+        -50000
+      ],
+      [
+        72000,
+        42000
+      ],
+      [
+        -25000,
+        42000
+      ]
+    ]
+  },
+  "addressing": {
+    "pattern": "{aisle}-{bay:2}-{levelLetter}{position}"
+  },
+  "elements": [
+    {
+      "name": "Fulfilment centre",
+      "heightMm": 10000,
+      "wallThicknessMm": 250,
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          64000,
+          0
+        ],
+        [
+          64000,
+          36000
+        ],
+        [
+          0,
+          36000
+        ]
+      ],
+      "type": "building",
+      "id": "bld_fc"
+    },
+    {
+      "name": "Goods in",
+      "zoneType": "receiving",
+      "polygon": [
+        [
+          250,
+          250
+        ],
+        [
+          18000,
+          250
+        ],
+        [
+          18000,
+          10000
+        ],
+        [
+          250,
+          10000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_goods_in",
+      "code": "GIN"
+    },
+    {
+      "name": "Reserve",
+      "zoneType": "bulk",
+      "polygon": [
+        [
+          250,
+          10000
+        ],
+        [
+          18000,
+          10000
+        ],
+        [
+          18000,
+          35750
+        ],
+        [
+          250,
+          35750
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_reserve",
+      "code": "RES"
+    },
+    {
+      "name": "Sortation and dispatch",
+      "zoneType": "dispatch",
+      "polygon": [
+        [
+          18000,
+          250
+        ],
+        [
+          63750,
+          250
+        ],
+        [
+          63750,
+          12000
+        ],
+        [
+          18000,
+          12000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_dispatch",
+      "code": "DSP"
+    },
+    {
+      "name": "Packing",
+      "zoneType": "packing",
+      "polygon": [
+        [
+          18000,
+          12000
+        ],
+        [
+          63750,
+          12000
+        ],
+        [
+          63750,
+          18000
+        ],
+        [
+          18000,
+          18000
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_packing",
+      "code": "PAK"
+    },
+    {
+      "name": "Pick module",
+      "zoneType": "pick",
+      "polygon": [
+        [
+          18000,
+          18000
+        ],
+        [
+          63750,
+          18000
+        ],
+        [
+          63750,
+          35750
+        ],
+        [
+          18000,
+          35750
+        ]
+      ],
+      "type": "zone",
+      "id": "zon_pick",
+      "code": "PCK",
+      "temperatureZone": "ambient"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_1",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 4000,
+      "doorNumber": "D01",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_2",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 8500,
+      "doorNumber": "D02",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "inbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_3",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 13000,
+      "doorNumber": "D03",
+      "opensOntoZoneId": "zon_goods_in"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_4",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 21500,
+      "doorNumber": "D04",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_5",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 26500,
+      "doorNumber": "D05",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_6",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 31500,
+      "doorNumber": "D06",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_7",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 36500,
+      "doorNumber": "D07",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_8",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 41500,
+      "doorNumber": "D08",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_9",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 46500,
+      "doorNumber": "D09",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_10",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 51500,
+      "doorNumber": "D10",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_11",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 56500,
+      "doorNumber": "D11",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "dock",
+      "widthMm": 3000,
+      "heightMm": 3000,
+      "sillHeightMm": 1200,
+      "leveller": {
+        "levellerType": "hydraulic_swing_lip",
+        "lengthMm": 2500,
+        "widthMm": 2000,
+        "capacityKg": 6000
+      },
+      "shelter": true,
+      "direction": "outbound",
+      "dockShelter": {
+        "shelterType": "shelter",
+        "projectionMm": 600,
+        "widthMm": 3400,
+        "componentId": "shelter.fixed.eu"
+      },
+      "restraint": {
+        "restraintType": "wheel_restraint",
+        "componentId": "restraint.wheel.eu"
+      },
+      "type": "door",
+      "id": "dor_dock_12",
+      "componentId": "door.dock.eu",
+      "buildingId": "bld_fc",
+      "edge": 0,
+      "offsetMm": 61000,
+      "doorNumber": "D12",
+      "opensOntoZoneId": "zon_dispatch"
+    },
+    {
+      "doorType": "personnel",
+      "widthMm": 1000,
+      "heightMm": 2100,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_staff",
+      "componentId": "door.personnel.global",
+      "name": "Staff entrance",
+      "buildingId": "bld_fc",
+      "edge": 1,
+      "offsetMm": 30000
+    },
+    {
+      "doorType": "roller_shutter",
+      "widthMm": 4000,
+      "heightMm": 4500,
+      "sillHeightMm": 0,
+      "leveller": null,
+      "type": "door",
+      "id": "dor_shutter_w",
+      "componentId": "door.roller-shutter.global",
+      "name": "West roller shutter",
+      "buildingId": "bld_fc",
+      "edge": 3,
+      "offsetMm": 30000
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_r01",
+      "code": "R01",
+      "start": [
+        1500,
+        13100
+      ],
+      "end": [
+        16500,
+        13100
+      ]
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_r02",
+      "code": "R02",
+      "start": [
+        1500,
+        18800
+      ],
+      "end": [
+        16500,
+        18800
+      ]
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_r03",
+      "code": "R03",
+      "start": [
+        1500,
+        24500
+      ],
+      "end": [
+        16500,
+        24500
+      ]
+    },
+    {
+      "widthMm": 3200,
+      "truck": {
+        "id": "reach-1.6t",
+        "name": "Reach truck, 1.6 t",
+        "truckType": "reach",
+        "turningRadiusMm": 1650,
+        "loadDistanceMm": 380,
+        "truckWidthMm": 1270,
+        "maxLiftMm": 9000,
+        "safetyClearanceMm": 200
+      },
+      "type": "aisle",
+      "id": "ais_r04",
+      "code": "R04",
+      "start": [
+        1500,
+        30200
+      ],
+      "end": [
+        16500,
+        30200
+      ]
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 5,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_res_1",
+      "name": "Reserve run 1",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        2000,
+        14700
+      ],
+      "aisleId": "ais_r01",
+      "backAisleId": "ais_r02",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 5,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_res_2",
+      "name": "Reserve run 2",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        2000,
+        20400
+      ],
+      "aisleId": "ais_r02",
+      "backAisleId": "ais_r03",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "selective_pallet",
+      "rotationDeg": 0,
+      "bays": 5,
+      "bayWidthMm": 2800,
+      "depthMm": 1100,
+      "uprightHeightMm": 8000,
+      "levels": [
+        {
+          "heightMm": 0
+        },
+        {
+          "heightMm": 1800
+        },
+        {
+          "heightMm": 3600
+        },
+        {
+          "heightMm": 5400
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 3,
+      "palletsDeep": 1,
+      "loadWeightKg": 1000,
+      "flueGapMm": 300,
+      "palletOrientation": "short_side_to_aisle",
+      "loadHeightMm": 1500,
+      "pallet": {
+        "id": "eur1",
+        "name": "EUR 1 (1200 x 800)",
+        "lengthMm": 1200,
+        "widthMm": 800,
+        "deckHeightMm": 144
+      },
+      "type": "racking_run",
+      "id": "rk_res_3",
+      "name": "Reserve run 3",
+      "componentId": "racking.selective-pallet.eu",
+      "position": [
+        2000,
+        26100
+      ],
+      "aisleId": "ais_r03",
+      "backAisleId": "ais_r04",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_f1",
+      "code": "F1",
+      "start": [
+        21500,
+        19400
+      ],
+      "end": [
+        41700,
+        19400
+      ]
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_f2",
+      "code": "F2",
+      "start": [
+        21500,
+        26000
+      ],
+      "end": [
+        41700,
+        26000
+      ]
+    },
+    {
+      "rackingType": "carton_flow",
+      "rotationDeg": 0,
+      "bays": 8,
+      "bayWidthMm": 2400,
+      "depthMm": 2400,
+      "uprightHeightMm": 2100,
+      "levels": [
+        {
+          "heightMm": 300
+        },
+        {
+          "heightMm": 700
+        },
+        {
+          "heightMm": 1100
+        },
+        {
+          "heightMm": 1500
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 6,
+      "palletsDeep": 6,
+      "loadWeightKg": 15,
+      "flueGapMm": 0,
+      "loadHeightMm": 300,
+      "binRules": {
+        "singleLot": true,
+        "singleExpiry": true
+      },
+      "pickToLight": {
+        "lightType": "pick_to_light",
+        "display": "alphanumeric",
+        "componentId": "picking.pick-to-light.global"
+      },
+      "type": "racking_run",
+      "id": "rk_flow_1",
+      "name": "Carton flow 1",
+      "componentId": "racking.carton-flow.global",
+      "position": [
+        22000,
+        20000
+      ],
+      "aisleId": "ais_f1",
+      "bayNumbering": {
+        "start": 1,
+        "step": 1
+      }
+    },
+    {
+      "rackingType": "carton_flow",
+      "rotationDeg": 0,
+      "bays": 8,
+      "bayWidthMm": 2400,
+      "depthMm": 2400,
+      "uprightHeightMm": 2100,
+      "levels": [
+        {
+          "heightMm": 300
+        },
+        {
+          "heightMm": 700
+        },
+        {
+          "heightMm": 1100
+        },
+        {
+          "heightMm": 1500
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 6,
+      "palletsDeep": 6,
+      "loadWeightKg": 15,
+      "flueGapMm": 0,
+      "loadHeightMm": 300,
+      "binRules": {
+        "singleLot": true,
+        "singleExpiry": true
+      },
+      "pickToLight": {
+        "lightType": "pick_to_light",
+        "display": "alphanumeric",
+        "componentId": "picking.pick-to-light.global"
+      },
+      "type": "racking_run",
+      "id": "rk_flow_2",
+      "name": "Carton flow 2",
+      "componentId": "racking.carton-flow.global",
+      "position": [
+        22000,
+        26600
+      ],
+      "aisleId": "ais_f2",
+      "bayNumbering": {
+        "start": 1,
+        "step": 1
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_s1",
+      "code": "S1",
+      "start": [
+        43500,
+        19400
+      ],
+      "end": [
+        62500,
+        19400
+      ]
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_s2",
+      "code": "S2",
+      "start": [
+        43500,
+        21800
+      ],
+      "end": [
+        62500,
+        21800
+      ]
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_s3",
+      "code": "S3",
+      "start": [
+        43500,
+        24200
+      ],
+      "end": [
+        62500,
+        24200
+      ]
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_s4",
+      "code": "S4",
+      "start": [
+        43500,
+        26600
+      ],
+      "end": [
+        62500,
+        26600
+      ]
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 10,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "pickToLight": {
+        "lightType": "pick_to_light",
+        "display": "alphanumeric",
+        "componentId": "picking.pick-to-light.global",
+        "levels": [
+          2,
+          3,
+          4
+        ]
+      },
+      "type": "racking_run",
+      "id": "rk_shelf_1",
+      "name": "Pick shelving 1",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        44000,
+        20000
+      ],
+      "aisleId": "ais_s1",
+      "backAisleId": "ais_s2",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 10,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "pickToLight": {
+        "lightType": "pick_to_light",
+        "display": "alphanumeric",
+        "componentId": "picking.pick-to-light.global",
+        "levels": [
+          2,
+          3,
+          4
+        ]
+      },
+      "type": "racking_run",
+      "id": "rk_shelf_2",
+      "name": "Pick shelving 2",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        44000,
+        22400
+      ],
+      "aisleId": "ais_s2",
+      "backAisleId": "ais_s3",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 10,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "back_to_back",
+      "positionsPerLevel": 2,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "pickToLight": {
+        "lightType": "pick_to_light",
+        "display": "alphanumeric",
+        "componentId": "picking.pick-to-light.global",
+        "levels": [
+          2,
+          3,
+          4
+        ]
+      },
+      "type": "racking_run",
+      "id": "rk_shelf_3",
+      "name": "Pick shelving 3",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        44000,
+        24800
+      ],
+      "aisleId": "ais_s3",
+      "backAisleId": "ais_s4",
+      "bayNumbering": {
+        "start": 1,
+        "step": 2
+      },
+      "backBayNumbering": {
+        "start": 2,
+        "step": 2
+      }
+    },
+    {
+      "widthMm": 1200,
+      "type": "aisle",
+      "id": "ais_put",
+      "code": "PW",
+      "start": [
+        43500,
+        15900
+      ],
+      "end": [
+        62500,
+        15900
+      ]
+    },
+    {
+      "rackingType": "shelving",
+      "rotationDeg": 0,
+      "bays": 10,
+      "bayWidthMm": 1800,
+      "depthMm": 600,
+      "uprightHeightMm": 2400,
+      "levels": [
+        {
+          "heightMm": 100
+        },
+        {
+          "heightMm": 550
+        },
+        {
+          "heightMm": 1000
+        },
+        {
+          "heightMm": 1450
+        },
+        {
+          "heightMm": 1900
+        }
+      ],
+      "configuration": "single",
+      "positionsPerLevel": 4,
+      "palletsDeep": 1,
+      "loadWeightKg": 150,
+      "flueGapMm": 0,
+      "loadHeightMm": 350,
+      "pickToLight": {
+        "lightType": "put_to_light",
+        "display": "alphanumeric",
+        "componentId": "picking.put-to-light.global"
+      },
+      "type": "racking_run",
+      "id": "rk_put_wall",
+      "name": "Put wall",
+      "componentId": "racking.shelving-longspan.global",
+      "position": [
+        44000,
+        16500
+      ],
+      "aisleId": "ais_put",
+      "bayNumbering": {
+        "start": 1,
+        "step": 1
+      }
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_1",
+      "name": "Packing bench 1",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        22000,
+        15500
+      ],
+      "code": "PK1"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_2",
+      "name": "Packing bench 2",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        25000,
+        15500
+      ],
+      "code": "PK2"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_3",
+      "name": "Packing bench 3",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        28000,
+        15500
+      ],
+      "code": "PK3"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_4",
+      "name": "Packing bench 4",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        31000,
+        15500
+      ],
+      "code": "PK4"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_5",
+      "name": "Packing bench 5",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        34000,
+        15500
+      ],
+      "code": "PK5"
+    },
+    {
+      "equipmentType": "packing_bench",
+      "rotationDeg": 0,
+      "widthMm": 1800,
+      "depthMm": 800,
+      "heightMm": 900,
+      "type": "equipment",
+      "id": "eqp_pack_6",
+      "name": "Packing bench 6",
+      "componentId": "equipment.packing-bench.eu",
+      "position": [
+        37000,
+        15500
+      ],
+      "code": "PK6"
+    },
+    {
+      "conveyorType": "belt",
+      "points": [
+        [
+          40000,
+          14000
+        ],
+        [
+          19500,
+          14000
+        ],
+        [
+          19500,
+          9932
+        ]
+      ],
+      "widthMm": 600,
+      "heightMm": 800,
+      "type": "conveyor",
+      "id": "cnv_induct",
+      "name": "Packed parcels to the sorter"
+    },
+    {
+      "conveyorType": "belt",
+      "points": [
+        [
+          19500,
+          9500
+        ],
+        [
+          62500,
+          9500
+        ]
+      ],
+      "widthMm": 864,
+      "heightMm": 800,
+      "sorter": {
+        "sorterType": "sliding_shoe",
+        "destinations": 18,
+        "destinationSide": "right",
+        "destinationSpacingMm": 2300,
+        "chuteLengthMm": 3000,
+        "chuteWidthMm": 760,
+        "firstDestinationMm": 2500,
+        "ratePerHour": 12000,
+        "code": "SRT"
+      },
+      "type": "conveyor",
+      "id": "cnv_sorter",
+      "name": "Parcel sorter",
+      "componentId": "conveyor.sorter-sliding-shoe.global"
+    },
+    {
+      "widthMm": 7300,
+      "points": [
+        [
+          -25000,
+          -16000
+        ],
+        [
+          68000,
+          -16000
+        ],
+        [
+          68000,
+          40000
+        ]
+      ],
+      "oneWay": false,
+      "type": "road",
+      "id": "rd_main",
+      "name": "Yard road",
+      "componentId": "yard.road-two-way.global"
+    },
+    {
+      "rotationDeg": 90,
+      "widthMm": 8000,
+      "direction": "both",
+      "gatehouse": true,
+      "type": "gate",
+      "id": "gat_main",
+      "name": "Main gate",
+      "componentId": "yard.gate.global",
+      "code": "G1",
+      "position": [
+        -20000,
+        -19650
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 10,
+      "bayWidthMm": 3500,
+      "bayDepthMm": 18000,
+      "type": "trailer_bays",
+      "id": "trb_south",
+      "name": "Trailer park",
+      "code": "TP",
+      "componentId": "yard.trailer-bays.eu",
+      "position": [
+        2000,
+        -46000
+      ]
+    },
+    {
+      "rotationDeg": 0,
+      "count": 12,
+      "vehicle": "car",
+      "bayWidthMm": 2400,
+      "bayDepthMm": 4800,
+      "type": "parking",
+      "id": "prk_staff",
+      "name": "Staff car park",
+      "code": "C",
+      "componentId": "yard.parking-car.global",
+      "position": [
+        44000,
+        -32000
+      ]
+    }
+  ],
+  "meta": {
+    "createdWith": "FinnDraw sample script",
+    "notes": "A made-up parcel fulfilment centre for trying FinnDraw out. Sizes are planning figures, not a design.",
+    "updatedAt": "2026-12-11T14:58:55.284Z"
+  }
+}

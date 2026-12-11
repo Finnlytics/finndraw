@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, Check, Cross, FolderOpen, ImagePlus, LayoutGrid, Snowflake, SquarePen, Warehouse, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Cross, FolderOpen, ImagePlus, LayoutGrid, Snowflake, Split, SquarePen, Warehouse, X } from 'lucide-react';
 import { SAMPLES, type SampleId } from '@/editor/samples';
 import { heatGrid, heatPoints, heatScale } from '@/model/results';
 import { type ChangeKind, compareLayouts, comparisonMarks } from '@/model/compare';
@@ -984,7 +984,7 @@ function ScaleBar({ zoom }: { zoom: number }) {
   );
 }
 
-const SAMPLE_ICONS: Record<SampleId, typeof Warehouse> = { 'cold-chain': Snowflake, 'cross-dock': ArrowLeftRight, 'hospital-store': Cross, sawley: Warehouse };
+const SAMPLE_ICONS: Record<SampleId, typeof Warehouse> = { 'cold-chain': Snowflake, 'cross-dock': ArrowLeftRight, 'hospital-store': Cross, 'fulfilment-centre': Split, sawley: Warehouse };
 
 /** The viewer with nothing to show: open a layout file, or why the link's layout couldn't be read. */
 function ViewerEmpty() {

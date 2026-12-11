@@ -61,7 +61,7 @@ Hosting or any other static host as it is. Nothing else is needed to host it.
 
 ## Using the editor
 
-There are four samples on the File menu, under "Open a sample":
+There are five samples on the File menu, under "Open a sample":
 
 - **The cold chain sample**, a small made-up cold chain warehouse with dock doors (with shelters
   and wheel restraints), chilled and ambient stores behind cold room panels, a quarantine cage, an unknown goods area, selective
@@ -86,10 +86,17 @@ There are four samples on the File menu, under "Open a sample":
   controlled drugs cage of mesh walls with its own door, quarantine and returns, one dock door,
   packing benches and trolley bays for the wards, a van door for ward dispatch, and swept paths
   for its 3.5 t van backing onto the dock and up to the ward dispatch door.
+- **The fulfilment centre sample**, a small made-up parcel fulfilment centre: pallet racking for
+  reserve stock worked by reach trucks, a pick module of carton flow lit with pick-to-light on every
+  level and shelving lit on the three levels between knee and shoulder, a put wall with put-to-light
+  beside the packing benches, a conveyor from packing to a sliding shoe sorter, and the sorter's 18
+  spurs reaching towards nine dispatch doors. Each spur is a staging bin for FinnWMS (`SRT-01` to
+  `SRT-18`), and each lit position's bin says it has a pick or put light.
 
 Every sample passes its own checks. `npm run sample` rebuilds them from
 [`scripts/make-sample.ts`](scripts/make-sample.ts), [`scripts/sawley-rdc.ts`](scripts/sawley-rdc.ts),
-[`scripts/cross-dock.ts`](scripts/cross-dock.ts) and [`scripts/hospital-store.ts`](scripts/hospital-store.ts),
+[`scripts/cross-dock.ts`](scripts/cross-dock.ts), [`scripts/hospital-store.ts`](scripts/hospital-store.ts) and
+[`scripts/fulfilment-centre.ts`](scripts/fulfilment-centre.ts),
 and stops if a sample has a problem.
 
 - **Plan and 3D.** Draw in the plan; look at the result in 3D beside it, or switch to one view at
@@ -144,7 +151,7 @@ element to move it. A move in 3D snaps as it does in the plan
   opens.
 
 The keyboard button at the top, or ?, lists every key. With nothing drawn, the plan offers a blank
-site, a picture to trace over, a site from a brief and the four samples.
+site, a picture to trace over, a site from a brief and the five samples.
 
 ## Drawings for contractors and suppliers
 
@@ -348,7 +355,7 @@ colleague without the editor's tools. Nothing is uploaded anywhere:
 - **A small site goes in the link itself.** The layout, without its pictures, CAD drawings or
   logger readings, is deflated and written after `#view=` in the link. Browsers never send the
   part of a link after # to a server, so the layout only goes where you send the link, and the
-  page reads it in the colleague's browser. The four samples come to 3,000 to 10,000 characters.
+  page reads it in the colleague's browser. The five samples come to 3,000 to 10,000 characters.
 - **A big site goes as a file.** Links over 60,000 characters can be cut short by mail and chat
   apps, so for a bigger site the dialog gives the viewer's own link
   (<https://finnlytics-draw.web.app/#view>) and the layout file to send with it; the colleague

@@ -55,7 +55,7 @@ describe('the round trip with FinnWMS', () => {
     expect(finnWmsReadiness(l, wms).problems.join(' ')).toMatch(/over the 5 MB FinnWMS keeps/);
   });
 
-  it.each(['cold-chain-warehouse', 'sawley-rdc', 'cross-dock', 'hospital-store'])('the %s sample gives FinnWMS an export and layout it takes', (name) => {
+  it.each(['cold-chain-warehouse', 'sawley-rdc', 'cross-dock', 'hospital-store', 'fulfilment-centre'])('the %s sample gives FinnWMS an export and layout it takes', (name) => {
     const l = JSON.parse(readFileSync(new URL(`../../samples/${name}.finndraw.json`, import.meta.url), 'utf8')) as Layout;
     const wms = deriveWms(l);
     expect(finnWmsRefusals(wms, layoutWithoutExtras(l))).toEqual([]);
@@ -66,6 +66,26 @@ describe('the round trip with FinnWMS', () => {
     expect(wms.bins.every((b) => b.zoneId && b.label.length <= 50)).toBe(true);
     expect(wms.docks.length).toBe(l.elements.filter((e) => e.type === 'door' && e.doorType === 'dock').length);
     expect(wms.yardSlots.length).toBeGreaterThan(0);
+  });
+
+  it('the fulfilment centre sample gives FinnWMS its sorter\'s spurs and the bins with lights', () => {
+    const l = JSON.parse(readFileSync(new URL('../../samples/fulfilment-centre.finndraw.json', import.meta.url), 'utf8')) as Layout;
+    expect(validateSchema(l)).toEqual([]);
+    const wms = deriveWms(l);
+    // 18 spurs off the sliding shoe sorter, each a staging bin in dispatch, numbered along the sorter.
+    const spurs = wms.bins.filter((b) => b.sortDestination);
+    expect(spurs.map((b) => b.label)).toEqual(Array.from({ length: 18 }, (_, i) => `SRT-${String(i + 1).padStart(2, '0')}`));
+    expect(spurs.every((b) => b.binType === 'staging' && b.zoneId === 'zon_dispatch' && b.sortDestination!.sorterId === 'cnv_sorter'
+      && b.sortDestination!.side === 'right' && b.sortDestination!.sorterType === 'sliding_shoe')).toBe(true);
+    // Carton flow lit on all 4 levels (2 runs, 8 bays, 6 lanes), the shelving on levels 2 to 4 (3 runs back to back,
+    // 10 bays, 2 positions), and the put wall on all 5 (10 bays, 4 cubbies).
+    const lit = (id: string) => wms.bins.filter((b) => b.source.elementId === id && b.light);
+    expect(lit('rk_flow_1').length + lit('rk_flow_2').length).toBe(2 * 8 * 4 * 6);
+    expect(['rk_shelf_1', 'rk_shelf_2', 'rk_shelf_3'].map((id) => lit(id).length)).toEqual([120, 120, 120]);
+    expect(lit('rk_shelf_1').every((b) => b.light === 'pick_to_light' && (b.level ?? 0) >= 2 && (b.level ?? 0) <= 4)).toBe(true);
+    expect(lit('rk_put_wall').length).toBe(10 * 5 * 4);
+    expect(lit('rk_put_wall').every((b) => b.light === 'put_to_light')).toBe(true);
+    expect(wms.bins.filter((b) => b.source.elementId.startsWith('rk_res_') && b.light)).toEqual([]);
   });
 
   /** A small store: a zone over the racking, another over its aisle, unless they're the same. */

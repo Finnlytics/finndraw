@@ -1,7 +1,8 @@
 /**
  * Builds the samples: samples/cold-chain-warehouse.finndraw.json, below, samples/sawley-rdc.finndraw.json from
  * scripts/sawley-rdc.ts, samples/cross-dock.finndraw.json from scripts/cross-dock.ts (the site generator's cross dock)
- * and samples/hospital-store.finndraw.json from scripts/hospital-store.ts.
+ * samples/hospital-store.finndraw.json from scripts/hospital-store.ts and samples/fulfilment-centre.finndraw.json from
+ * scripts/fulfilment-centre.ts.
  *
  * The cold chain warehouse is a small one with dock doors,
  * chilled and ambient zones, a quarantine cage, an unknown goods area, selective racking, a pick
@@ -15,6 +16,7 @@ import { loadLibrary } from '../mcp/src/library';
 import { makeSawley } from './sawley-rdc';
 import { makeCrossDock } from './cross-dock';
 import { makeHospitalStore } from './hospital-store';
+import { makeFulfilmentCentre } from './fulfilment-centre';
 import { addAutoDimensions, addElement, checkLayout, createLayout, findElement, mappingStudyInput, SHEET_PRESETS } from '../src/model';
 import type { Point } from '../src/model';
 
@@ -164,4 +166,5 @@ write(layout, 'samples/cold-chain-warehouse.finndraw.json');
 write(makeSawley(lib), 'samples/sawley-rdc.finndraw.json');
 write(makeCrossDock(lib), 'samples/cross-dock.finndraw.json');
 write(makeHospitalStore(lib), 'samples/hospital-store.finndraw.json');
+write(makeFulfilmentCentre(lib), 'samples/fulfilment-centre.finndraw.json');
 writeDxfSamples();

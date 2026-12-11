@@ -19,6 +19,12 @@ export const SAMPLES = [
     load: () => import('../../samples/hospital-store.finndraw.json').then((m) => m.default as unknown),
   },
   {
+    id: 'fulfilment-centre', title: 'The fulfilment centre sample', file: 'fulfilment-centre.finndraw.json',
+    text: 'A parcel sorter with its spurs to the doors, pick-to-light shelving and carton flow, and a put wall.',
+    opened: 'Opened the fulfilment centre sample',
+    load: () => import('../../samples/fulfilment-centre.finndraw.json').then((m) => m.default as unknown),
+  },
+  {
     id: 'sawley', title: 'The Sawley RDC sample', file: 'sawley-rdc.finndraw.json',
     text: 'A large grocery distribution centre laid out from aerial imagery: 80 docks, about 39,600 bins.',
     opened: 'Opened the Sawley RDC sample (estimated from aerial imagery)',
