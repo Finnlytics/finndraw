@@ -576,8 +576,11 @@ interface Cam { cx: number; cy: number; z: number; w: number; h: number }
 const toScreen = (c: Cam, p: Point): Point => [(p[0] - c.cx) * c.z + c.w / 2, c.h / 2 - (p[1] - c.cy) * c.z];
 const toWorld = (c: Cam, x: number, y: number): Point => [(x - c.w / 2) / c.z + c.cx, (c.h / 2 - y) / c.z + c.cy];
 
-/** Names on the plan, in screen space so they stay upright and readable. */
-export function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; heatStudy?: string }) {
+/**
+ * Names on the plan, in screen space so they stay upright and readable. `keep`, given, says which places on the plan
+ * may have one: inside a circular detail.
+ */
+export function Labels({ layout, cam, heatStudy, keep }: { layout: Layout; cam: Cam; heatStudy?: string; keep?: (p: Point) => boolean }) {
   const out: { key: string; p: Point; text: string; cls: string; size: number }[] = [];
   const dots: { key: string; p: Point }[] = [];
   /** A name that fits across its shape on screen, or its code when only that fits, or nothing. */
@@ -625,6 +628,7 @@ export function Labels({ layout, cam, heatStudy }: { layout: Layout; cam: Cam; h
   // Drop labels that would sit on one already placed: zones first, as the list was built.
   const placed: [number, number, number, number][] = [];
   const shown = out.filter((l) => {
+    if (keep && !keep(l.p)) return false;
     const [x, y] = toScreen(cam, l.p);
     const w = l.text.length * l.size * 0.3 + 3, h = l.size * 0.6 + 1;
     const box: [number, number, number, number] = [x - w, y - h, x + w, y + h];

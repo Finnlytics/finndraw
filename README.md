@@ -234,7 +234,20 @@ settings beside it:
     racking and any deck up the left. The cut is marked on the plan with its letter (A-A, B-B) and arrows
     the way it looks.
   - A **detail** draws part of the plan at a larger scale (1:5 to 1:200, or the largest its width fits),
-    round the selection or the plan view, with its area marked on the plan and numbered.
+    round the selection or the plan view, with its area marked on the plan and numbered. It's drawn in a
+    circle or a rectangle ("Drawn in"); a new one is a circle, and one from a file saved before circles is a
+    rectangle, as it was:
+    - **In a circle**, the plan has a dashed circle round the area, and a short leader out from it at 45 degrees
+      to a tag with the detail's number. When the sheet has a drawing number the tag is split across, the
+      number above and the drawing number below. The leader goes up and to the right, unless that takes the
+      tag off the plan's area; then up and left, down and right or down and left, whichever first keeps it on.
+      On the sheet the view is a circle as wide as its space is wide or high, whichever is less, with the
+      title and scale centred under it. "Across on the plan" is the circle's diameter, and picks the scale
+      when it's set to fit.
+    - **What a circle cuts**: lines and shapes are cut at the circle. A label is drawn only when it sits at
+      least 3 mm of paper in from the edge, and a dimension only when its whole dimension line does (its
+      extension lines can reach outside and are cut), so no figure is cut in half and nothing is measured
+      that the detail doesn't show. A rectangle shows everything in its view, as before.
   - A **dock face or wall elevation** shows a building face or a wall with doors in it seen square on from
     outside (a wall from either side): the wall, each door's opening and its door, the dock shelters or
     seals round them, the leveller's lip at the sill, the bumpers either side of it and any vehicle restraint
@@ -798,10 +811,11 @@ The rules that matter:
   plan: `{ kind: "elevation", runId, face, title }` for a racking run's elevation from its `front` or
   `back`; `{ kind: "section", from, to, depthMm, label, title }` for a section along the line between two
   plan points, looking to its left, drawing what's beyond up to `depthMm` (default 6000); `{ kind:
-  "detail", center, widthMm, scale, label, title }` for the plan round a point at a larger scale (default
-  8000 wide, at the largest standard scale it fits); `{ kind: "face", buildingId, edge, title }` or `{
-  kind: "face", wallId, face, title }` for a building face or a wall seen square on (a wall's `front` is
-  its right side, looking from its start to its end); or `{ kind: "3d", yawDeg, pitchDeg, title }` for a
+  "detail", center, widthMm, scale, shape, label, title }` for the plan round a point at a larger scale (default
+  8000 wide, at the largest standard scale it fits), with `shape` `circle` to draw it in a circle (`widthMm` is
+  then its diameter) or `rectangle`, the default, so a file from before circles reads as it did; `{ kind:
+  "face", buildingId, edge, title }` or `{ kind: "face", wallId, face, title }` for a building face or a
+  wall seen square on (a wall's `front` is its right side, looking from its start to its end); or `{ kind: "3d", yawDeg, pitchDeg, title }` for a
   picture of the 3D view. A section's `label` is its letter and a detail's its number, by default in order
   on the sheet. Readers can ignore all of these.
 - **Title block.** `titleBlock` (top level, optional) is the company's own title block on every sheet:
@@ -1025,7 +1039,7 @@ The tools:
 | `bill_of_materials` | The racking and equipment take-off, counted from the layout, optionally as CSV |
 | `compare_layouts` | What changed between two layout files: added, removed, moved, resized and otherwise changed |
 | `add_revision` | A revision on the layout's revision list, which a printed sheet's title block shows |
-| `add_sheet`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, or the 3D view); the company's own title block |
+| `add_sheet`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, a section, a detail in a rectangle or a circle, a dock face or wall, or the 3D view); the company's own title block |
 
 Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
 file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any
@@ -1120,7 +1134,9 @@ Not built yet, in no particular order:
   aisles' sides.
 - Picking dimensions in the 3D view (they're drawn there, but selected on the plan), and automatic
   dimensions for a sorter's chute spacing.
-- Details drawn in a circle, more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
+- Detail tags pointing to another sheet (a detail's tag shows this sheet's drawing number; details always sit on
+  the sheet they're marked on), dragging a detail's circle on the plan (it's placed from the dialog), more than
+  three views on a sheet, and the browser's print dialog set up for you (FinnDraw
   can set the page size, but the person still chooses Save as PDF and 100%).
 - Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its
   boxes stay where they are).

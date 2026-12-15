@@ -6,6 +6,7 @@
  * dimensions use x and z for plan x and y, so the plan's dimension drawing draws them. No UI code.
  */
 import { ELEVATION_DIM_OFFSET_MM, type ElevationPartKind } from './elevation';
+import { dimensionGeometry } from './dimensions';
 import { buildingEdge, doorPlace, findElement, ofType, wallEdge } from './geometry';
 import { type Material, type Solid, bumperParts, sceneSolids } from './scene';
 import type { Dimension, Door, Layout, Point, Sheet, SheetPanel } from './types';
@@ -397,14 +398,76 @@ export const DETAIL_SCALES = [5, 10, 20, 25, 50, 100, 200];
 /** How wide a detail's area on the plan is by default. */
 export const DETAIL_WIDTH_MM = 8000;
 
+/** How a detail is drawn: in a rectangle the shape of its view, or in a circle. A panel without a shape is a rectangle. */
+export type DetailShape = NonNullable<SheetPanel['shape']>;
+
+/** Where a detail sits on the plan, at what scale, and the area it shows: the whole view, and for a circle its radius. */
+export interface DetailWindow {
+  center: Point;
+  scale: number;
+  /** The plan area the view covers, in plan millimetres. */
+  w: number;
+  h: number;
+  shape: DetailShape;
+  /** For a circle: its radius on the plan, in millimetres. */
+  r?: number;
+}
+
 /**
  * Where a detail sits on the plan and at what scale in a view `viewW` by `viewH` millimetres of paper: its own scale,
- * or the largest of DETAIL_SCALES at which its width fits, and the plan area it then shows.
+ * or the largest of DETAIL_SCALES at which its width fits, and the plan area it then shows. A rectangle's width is
+ * the view's width; a circle's is its diameter, as wide as the view is wide or high, whichever is less.
  */
-export function detailWindow(panel: Pick<SheetPanel, 'center' | 'widthMm' | 'scale'>, viewW: number, viewH: number): { center: Point; scale: number; w: number; h: number } {
+export function detailWindow(panel: Pick<SheetPanel, 'center' | 'widthMm' | 'scale' | 'shape'>, viewW: number, viewH: number): DetailWindow {
   const want = Math.max(100, panel.widthMm ?? DETAIL_WIDTH_MM);
-  const scale = panel.scale && panel.scale > 0 ? panel.scale : DETAIL_SCALES.find((s) => s * viewW >= want) ?? Math.ceil(want / viewW / 100) * 100;
-  return { center: panel.center ?? [0, 0], scale, w: viewW * scale, h: viewH * scale };
+  const shape: DetailShape = panel.shape === 'circle' ? 'circle' : 'rectangle';
+  const across = shape === 'circle' ? Math.min(viewW, viewH) : viewW;
+  const scale = panel.scale && panel.scale > 0 ? panel.scale : DETAIL_SCALES.find((s) => s * across >= want) ?? Math.ceil(want / across / 100) * 100;
+  return { center: panel.center ?? [0, 0], scale, w: viewW * scale, h: viewH * scale, shape, ...(shape === 'circle' && { r: (across * scale) / 2 }) };
+}
+
+/**
+ * Whether a point on the plan is inside a detail, at least `marginMm` of paper in from its edge: for a circle, a
+ * label or a dimension's figure is drawn only when it is, so the circle never cuts one in half. A rectangle shows
+ * everything its view covers, as before.
+ */
+export function insideDetail(w: DetailWindow, p: Point, marginMm = 0): boolean {
+  if (w.shape !== 'circle' || w.r === undefined) return true;
+  return dist(p, w.center) <= w.r - marginMm * w.scale;
+}
+
+/** How far in from a circle's edge a figure or label has to be, in millimetres of paper: about a line of text. */
+export const DETAIL_TEXT_MARGIN_MM = 3;
+
+/**
+ * The dimensions a detail draws. In a circle, only those whose whole dimension line, and so every figure on it, sits
+ * inside it: one that runs out of the circle would measure something the detail doesn't show. Extension lines reaching
+ * outside are cut at the circle with everything else. In a rectangle, all of them.
+ */
+export function detailDimensions(w: DetailWindow, dims: Dimension[]): Dimension[] {
+  if (w.shape !== 'circle') return dims;
+  return dims.filter((d) => {
+    const g = dimensionGeometry(d);
+    return !!g && g.line.every((p) => insideDetail(w, p, DETAIL_TEXT_MARGIN_MM));
+  });
+}
+
+/**
+ * Where a circular detail's number tag goes on the plan, in paper millimetres from the circle's centre on the paper
+ * (y down): out from the circle at 45 degrees, up and right unless that leaves the plan's area `room`, then up and
+ * left, down and right or down and left, whichever first stays inside. `rPaper` is the circle's radius on the paper,
+ * `tag` the tag's radius and `leader` the length of the line from the circle to the tag. `from` is where the leader
+ * leaves the circle and `at` the tag's centre.
+ */
+export function detailTagPlace(c: Point, rPaper: number, tag: number, leader: number, room: { x: number; y: number; w: number; h: number }): { from: Point; at: Point } {
+  const diagonals: Point[] = [[1, -1], [-1, -1], [1, 1], [-1, 1]].map(([x, y]) => [x * Math.SQRT1_2, y * Math.SQRT1_2]);
+  const place = (d: Point) => ({ from: add(c, scale(d, rPaper)), at: add(c, scale(d, rPaper + leader + tag)) });
+  const fits = (q: Point) => q[0] - tag >= room.x && q[0] + tag <= room.x + room.w && q[1] - tag >= room.y && q[1] + tag <= room.y + room.h;
+  for (const d of diagonals) {
+    const p = place(d);
+    if (fits(p.at)) return p;
+  }
+  return place(diagonals[0]);
 }
 
 // --- On the sheet -----------------------------------------------------------------

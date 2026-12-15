@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Dimension, type Door, type Layout, type Point, addElement, createLayout, detailWindow, dimensionValues, faceElevation, faceTargets, faceTitle, panelMarks,
+  type Dimension, type Door, type Layout, type Point, addElement, createLayout, DETAIL_TEXT_MARGIN_MM, detailDimensions, detailTagPlace, detailWindow, dimensionValues, insideDetail, faceElevation, faceTargets, faceTitle, panelMarks,
   panelTitle, sectionAcross, sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView, validateLayout, validateSchema,
 } from './index';
 
@@ -195,9 +195,55 @@ describe('building faces and walls seen square on', () => {
 
 describe('details and marks on the sheet', () => {
   it('draws a detail at the largest standard scale its width fits, or its own', () => {
-    expect(detailWindow({ center: [100, 200], widthMm: 8000 }, 150, 90)).toEqual({ center: [100, 200], scale: 100, w: 15000, h: 9000 });
+    expect(detailWindow({ center: [100, 200], widthMm: 8000 }, 150, 90)).toEqual({ center: [100, 200], scale: 100, w: 15000, h: 9000, shape: 'rectangle' });
     expect(detailWindow({ center: [0, 0], widthMm: 2500 }, 150, 90).scale).toBe(20);
     expect(detailWindow({ center: [0, 0], scale: 25 }, 150, 90).w).toBe(3750);
+  });
+
+  it('draws a circular detail with its diameter across the view\'s shorter side, and a file without a shape as a rectangle', () => {
+    // 150 by 90 of paper: the circle is 90 across, so 8 m fits at 1:100 (9 m across), 2.5 m at 1:50 (4.5 m) not 1:20 (1.8 m).
+    expect(detailWindow({ center: [100, 200], widthMm: 8000, shape: 'circle' }, 150, 90)).toEqual({ center: [100, 200], scale: 100, w: 15000, h: 9000, shape: 'circle', r: 4500 });
+    expect(detailWindow({ center: [0, 0], widthMm: 2500, shape: 'circle' }, 150, 90).scale).toBe(50);
+    expect(detailWindow({ center: [0, 0], scale: 20, shape: 'circle' }, 60, 120).r).toBe(600);
+    expect(detailWindow({ center: [0, 0], widthMm: 2500, shape: 'rectangle' }, 150, 90)).toEqual(detailWindow({ center: [0, 0], widthMm: 2500 }, 150, 90));
+  });
+
+  it('keeps labels and dimensions inside a circle a line of text in from its edge, and everything in a rectangle', () => {
+    const circle = detailWindow({ center: [0, 0], scale: 50, shape: 'circle' }, 100, 100);
+    expect(circle.r).toBe(2500);
+    // 3 mm of paper at 1:50 is 150 mm on the plan.
+    expect(insideDetail(circle, [2300, 0], DETAIL_TEXT_MARGIN_MM)).toBe(true);
+    expect(insideDetail(circle, [2400, 0], DETAIL_TEXT_MARGIN_MM)).toBe(false);
+    expect(insideDetail(circle, [1800, 1800])).toBe(false);
+    const rect = detailWindow({ center: [0, 0], scale: 50 }, 100, 100);
+    expect(insideDetail(rect, [1800, 1800], DETAIL_TEXT_MARGIN_MM)).toBe(true);
+    const dim = (id: string, points: Point[], offsetMm = 300): Dimension => ({ id, type: 'dimension', dimensionType: 'aligned', points, offsetMm });
+    const dims = [dim('in', [[-1000, 0], [1000, 0]]), dim('across', [[-4000, 0], [4000, 0]]), dim('chain', [[-1000, 0], [0, 0], [1500, 0]])];
+    // Across has its figure in the middle, but runs out of the circle, so it goes.
+    expect(detailDimensions(circle, dims).map((d) => d.id)).toEqual(['in', 'chain']);
+    // A chain is kept or dropped whole: its last point is past the edge.
+    expect(detailDimensions(circle, [dim('far', [[-1000, 0], [0, 0], [2400, 0]])])).toEqual([]);
+    // Measured points outside are fine when the dimension line itself is inside.
+    expect(detailDimensions(circle, [dim('offset', [[-1000, -2600], [1000, -2600]], 2600)])).toHaveLength(1);
+    expect(detailDimensions(rect, dims)).toHaveLength(3);
+  });
+
+  it('puts a circular detail\'s tag up and to the right, or the first corner that keeps it on the plan', () => {
+    const room = { x: 0, y: 0, w: 200, h: 200 };
+    const s = Math.SQRT1_2;
+    const up = detailTagPlace([100, 100], 20, 3, 3, room);
+    expect(up.from[0]).toBeCloseTo(100 + 20 * s);
+    expect(up.from[1]).toBeCloseTo(100 - 20 * s);
+    expect(up.at[0]).toBeCloseTo(100 + 26 * s);
+    expect(up.at[1]).toBeCloseTo(100 - 26 * s);
+    // Against the top right corner it goes down and to the left.
+    const corner = detailTagPlace([190, 10], 10, 3, 3, room);
+    expect(corner.at[0]).toBeLessThan(190);
+    expect(corner.at[1]).toBeGreaterThan(10);
+    // Against the right edge only, up and to the left.
+    const right = detailTagPlace([190, 100], 5, 3, 3, room);
+    expect(right.at[0]).toBeLessThan(190);
+    expect(right.at[1]).toBeLessThan(100);
   });
 
   it('marks sections A, B and details 1, 2 in the order on the sheet, and titles them', () => {
@@ -214,9 +260,10 @@ describe('details and marks on the sheet', () => {
     const { from, to } = sectionAcross(l, 'north', 9500);
     l.sheets = [{
       id: 'sh', title: 'Sections', paper: 'A1', orientation: 'landscape', scale: 0, colour: true,
-      panels: [{ kind: 'section', from, to, depthMm: 4000 }, { kind: 'detail', center: [6000, 1000], widthMm: 6000, scale: 50 }, { kind: 'face', buildingId: 'bld', edge: 7 }],
+      panels: [{ kind: 'section', from, to, depthMm: 4000 }, { kind: 'detail', center: [6000, 1000], widthMm: 6000, scale: 50, shape: 'circle' }, { kind: 'face', buildingId: 'bld', edge: 7 }],
     }];
     expect(validateSchema(l).map((e) => `${e.path} ${e.message}`)).toEqual([]);
+    expect(validateSchema({ ...l, sheets: [{ ...l.sheets[0], panels: [{ kind: 'detail', center: [0, 0], shape: 'oval' as 'circle' }] }] })).not.toEqual([]);
     expect(validateLayout(l).map((i) => i.message).join(' ')).toMatch(/face elevation is of a building face or wall that isn't in the layout/);
   });
 });

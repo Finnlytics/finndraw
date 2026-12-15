@@ -73,6 +73,11 @@ export interface SheetPanel {
   widthMm?: number;
   /** For a detail: its scale's denominator, 20 for 1:20. Default the largest standard scale its width fits at. */
   scale?: number;
+  /**
+   * For a detail: drawn in a circle on the plan and on the sheet, or in a rectangle the shape of its view. Default
+   * rectangle, so a file from before circles opens as it did. Added later in v1.
+   */
+  shape?: 'rectangle' | 'circle';
   /** For a face elevation: a building and the edge of its outline, or a wall element. */
   buildingId?: string;
   edge?: number;

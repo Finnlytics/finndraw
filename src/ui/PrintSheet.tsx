@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Crosshair, ImagePlus, Plus, Printer, Save, Spline, Trash, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { ofType, outlines } from '@/model/geometry';
 import { bounds } from '@/model/vec2';
 import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
 import {
-  DETAIL_SCALES, DETAIL_WIDTH_MM, type DrawnView, SECTION_DEPTH_MM, detailWindow, faceElevation, faceTargets, panelMarks, panelTitle, sectionAcross,
+  DETAIL_SCALES, DETAIL_TEXT_MARGIN_MM, DETAIL_WIDTH_MM, type DetailWindow, type DrawnView, SECTION_DEPTH_MM, detailDimensions, detailTagPlace, detailWindow, faceElevation, insideDetail, faceTargets, panelMarks, panelTitle, sectionAcross,
   sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView,
 } from '@/model/views';
 import type { Point } from '@/model/types';
@@ -250,10 +250,15 @@ function CompanyBlock({ tb, r }: { tb: TitleBlock; r: Rect }) {
   );
 }
 
-/** The plan's own drawing, under a camera in a quarter of a millimetre a unit: the sheet's plan and its details. */
-function PlanContent({ layout, sorted, labelled, cam, units, boundary }: {
+/**
+ * The plan's own drawing, under a camera in a quarter of a millimetre a unit: the sheet's plan and its details. In a
+ * circular detail (`detail`), only the labels and dimensions whose text sits inside the circle.
+ */
+function PlanContent({ layout, sorted, labelled, cam, units, boundary, detail }: {
   layout: Layout; sorted: Layout['elements']; labelled: Layout; cam: { cx: number; cy: number; z: number; w: number; h: number }; units: Units; boundary?: boolean;
+  detail?: DetailWindow;
 }) {
+  const dims = ofType(labelled, 'dimension');
   return (
     <>
       <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
@@ -262,8 +267,8 @@ function PlanContent({ layout, sorted, labelled, cam, units, boundary }: {
         )}
         {sorted.map((el) => <ElementShape key={el.id} layout={layout} el={el} state="normal" />)}
       </g>
-      <Labels layout={labelled} cam={cam} />
-      <DimensionMarks dims={ofType(labelled, 'dimension')} cam={cam} units={units} size={10} />
+      <Labels layout={labelled} cam={cam} keep={detail ? (p) => insideDetail(detail, p, DETAIL_TEXT_MARGIN_MM) : undefined} />
+      <DimensionMarks dims={detail ? detailDimensions(detail, dims) : dims} cam={cam} units={units} size={10} />
     </>
   );
 }
@@ -311,6 +316,7 @@ function SheetMarks({ sheet, cam, scale, views }: { sheet: Sheet; cam: { cx: num
         if (p.kind === 'detail' && p.center) {
           const w = detailWindow(p, views[i].w, views[i].h);
           const c = at(w.center);
+          if (w.shape === 'circle') return <CircleMark key={i} c={c} r={(w.r! / scale) * mm} mark={mark} sheetNumber={sheet.drawingNumber?.trim()} room={{ x: 0, y: 0, w: cam.w, h: cam.h }} />;
           const rw = (w.w / scale) * mm, rh = (w.h / scale) * mm;
           return (
             <g key={i}>
@@ -322,6 +328,38 @@ function SheetMarks({ sheet, cam, scale, views }: { sheet: Sheet; cam: { cx: num
         }
         return null;
       })}
+    </g>
+  );
+}
+
+/**
+ * A circular detail's mark on the plan, in the plan's own units (a quarter of a millimetre on the paper): a dashed
+ * circle round the area it enlarges, and a leader out from it at 45 degrees to a tag with the detail's number. When the
+ * sheet has a drawing number the tag is split across, the number above and the sheet below, as drawings do it.
+ */
+function CircleMark({ c, r, mark, sheetNumber, room }: { c: Point; r: number; mark: string; sheetNumber?: string; room: Rect }) {
+  const mm = 1 / UNIT;
+  const split = !!sheetNumber;
+  const tag = (split ? 3.6 : 2.6) * mm;
+  const { from, at } = detailTagPlace(c, r, tag, 3 * mm, room);
+  const lead = Math.hypot(at[0] - from[0], at[1] - from[1]) || 1;
+  const to: Point = [at[0] - ((at[0] - from[0]) / lead) * tag, at[1] - ((at[1] - from[1]) / lead) * tag];
+  // The sheet's number, smaller as it gets longer, to fit across the lower half of the tag.
+  const sheetSize = Math.min(1.8 * mm, (1.5 * tag) / Math.max(1, (sheetNumber ?? '').length * 0.6));
+  return (
+    <g>
+      <circle cx={c[0]} cy={c[1]} r={r} className="fill-none stroke-foreground" strokeWidth={0.3 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />
+      <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} className="stroke-foreground" strokeWidth={0.25 * mm} />
+      <circle cx={at[0]} cy={at[1]} r={tag} className="fill-background stroke-foreground" strokeWidth={0.3 * mm} />
+      {split ? (
+        <>
+          <line x1={at[0] - tag} y1={at[1]} x2={at[0] + tag} y2={at[1]} className="stroke-foreground" strokeWidth={0.25 * mm} />
+          <text x={at[0]} y={at[1] - 0.7 * mm} fontSize={2.6 * mm} textAnchor="middle" fontWeight={700} className="fill-foreground font-sans">{mark}</text>
+          <text x={at[0]} y={at[1] + 0.6 * mm + sheetSize * 0.75} fontSize={sheetSize} textAnchor="middle" className="fill-foreground font-sans">{sheetNumber}</text>
+        </>
+      ) : (
+        <text x={at[0]} y={at[1] + 1.1 * mm} fontSize={3 * mm} textAnchor="middle" fontWeight={700} className="fill-foreground font-sans">{mark}</text>
+      )}
     </g>
   );
 }
@@ -463,6 +501,7 @@ function SheetPanelView({ layout, sheet, panel, mark, area, units, picture }: {
   layout: Layout; sheet: Sheet; panel: SheetPanel; mark: string | null; area: { rect: Rect; view: Rect }; units: Units; picture: string | null;
 }) {
   const { rect: r, view: vr } = area;
+  const clipId = `detail${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const title = (t: string, sub: string) => (
     <g>
       <text x={r.x + 3} y={r.y + r.h - 2.6} fontSize={2.8} fontWeight={600} className="fill-foreground font-sans">{fit(t, r.w * 0.65, 2.8)}</text>
@@ -514,6 +553,28 @@ function SheetPanelView({ layout, sheet, panel, mark, area, units, picture }: {
       const shown = sheetElements(layout, sheet);
       const sorted = shown.filter((e) => e.type !== 'dimension').sort((a, b) => ORDER[a.type] - ORDER[b.type]);
       const cam = { cx: w.center[0], cy: w.center[1], z: 1 / w.scale / UNIT, w: vr.w / UNIT, h: vr.h / UNIT };
+      if (w.shape === 'circle') {
+        // The circle fills the view's height or width, whichever is less, with the plan cut at its edge and the title
+        // centred under it.
+        const rad = Math.min(vr.w, vr.h) / 2;
+        const cx = vr.x + vr.w / 2, cy = vr.y + vr.h / 2;
+        return (
+          <g>
+            {frame}
+            <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
+              <defs><clipPath id={clipId}><circle cx={cam.w / 2} cy={cam.h / 2} r={rad / UNIT} /></clipPath></defs>
+              <g clipPath={`url(#${clipId})`}>
+                <PlanContent layout={layout} sorted={sorted} labelled={{ ...layout, elements: shown }} cam={cam} units={units} detail={w} />
+              </g>
+            </svg>
+            <circle cx={cx} cy={cy} r={rad} className="fill-none stroke-foreground" strokeWidth={0.5} />
+            <text x={cx} y={r.y + r.h - 2.6} fontSize={2.8} textAnchor="middle" className="fill-foreground font-sans">
+              <tspan fontWeight={600}>{fit(name, r.w * 0.6, 2.8)}</tspan>
+              <tspan dx={2.5} fontSize={2.2} className="fill-muted-foreground">{scaleText(w.scale)}</tspan>
+            </text>
+          </g>
+        );
+      }
       return (
         <g>
           {frame}
@@ -878,7 +939,7 @@ function PanelsSection({ sheet, put, cutting, setCutting }: {
     const face = faces.find((f) => f.docks) ?? faces[0];
     const panel: SheetPanel = kind === 'elevation' ? { kind, ...(run ? { runId: run.id } : {}), face: 'front' }
       : kind === 'section' ? { kind, ...sectionAcross(ed.layout, 'north', at[1]) }
-      : kind === 'detail' ? { kind, center: at, widthMm: DETAIL_WIDTH_MM }
+      : kind === 'detail' ? { kind, center: at, widthMm: DETAIL_WIDTH_MM, shape: 'circle' }
       : kind === 'face' ? { kind, ...(face?.target ?? {}) }
       : { kind };
     put({ panels: [...panels, panel] });
@@ -934,11 +995,17 @@ function PanelsSection({ sheet, put, cutting, setCutting }: {
             )}
             {p.kind === 'detail' && (
               <>
-                <LengthField label="Width on the plan" value={p.widthMm ?? DETAIL_WIDTH_MM} min={100} onChange={(v) => set(i, { widthMm: v })} />
+                <SelectField
+                  label="Drawn in"
+                  value={p.shape ?? 'rectangle'}
+                  options={[{ value: 'circle', label: 'A circle' }, { value: 'rectangle', label: 'A rectangle' }]}
+                  onChange={(v) => set(i, { shape: v === 'circle' ? 'circle' : undefined })}
+                />
+                <LengthField label={p.shape === 'circle' ? 'Across on the plan' : 'Width on the plan'} value={p.widthMm ?? DETAIL_WIDTH_MM} min={100} onChange={(v) => set(i, { widthMm: v })} hint={p.shape === 'circle' ? "The circle's diameter. With the scale at Fit, it takes the largest that fits" : undefined} />
                 <SelectField
                   label="Scale"
                   value={String(p.scale ?? 0)}
-                  options={[{ value: '0', label: 'Fit the width' }, ...DETAIL_SCALES.map((d) => ({ value: String(d), label: scaleText(d) }))]}
+                  options={[{ value: '0', label: p.shape === 'circle' ? 'Fit the circle' : 'Fit the width' }, ...DETAIL_SCALES.map((d) => ({ value: String(d), label: scaleText(d) }))]}
                   onChange={(v) => set(i, { scale: Number(v) || undefined })}
                 />
                 <Button size="sm" variant="outline" onClick={() => set(i, { center: focus() })} title="Centre the detail on what's selected, or on the plan view"><Crosshair />Centre on the selection</Button>

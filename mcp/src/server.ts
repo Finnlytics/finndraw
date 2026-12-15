@@ -9,7 +9,7 @@ import {
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
   dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText, newSheet, runElevation, PAPER_SIZES,
-  type ElementType, type RackingRun, finnWmsReadiness, type Dimension, type SheetPanel, faceElevation, panelMarks, panelTitle, sectionAcross, sectionView,
+  type ElementType, type RackingRun, finnWmsReadiness, type Dimension, type SheetPanel, faceElevation, panelMarks, panelTitle, sectionAcross, sectionView, detailWindow, sheetView,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -180,8 +180,10 @@ Drawings for contractors and suppliers
   one plan point to the other, looking to its left, drawing what it cuts through heavier and what's beyond up to
   depthMm (default 6000; walls always) fainter, with the cut walls' faces and the heights of the walls, racking
   and decks dimensioned, and marked on the plan with its letter (A, B, C by default) and arrows; { kind detail,
-  center, widthMm, scale, label, title } for the plan round a point at a larger scale (1:5 to 1:200, default the
-  largest its width fits), marked on the plan with its number; { kind face, buildingId and edge, or wallId and
+  center, widthMm, scale, shape, label, title } for the plan round a point at a larger scale (1:5 to 1:200, default the
+  largest its width fits), marked on the plan with its number; shape circle draws it as drawings do, a circle
+  round the area with a leader to a tag with its number (over the drawing number, when the sheet has one) and the
+  view in a matching circle, widthMm being the diameter (default rectangle); { kind face, buildingId and edge, or wallId and
   face front|back, title } for a building face (a dock face) or wall seen square on from outside, with its door
   openings, doors, levellers' lips, shelters and restraints, the door centres, widths and length, and the
   heights of the sills (dock height), door heads, shelters and wall dimensioned; or { kind 3d, yawDeg, pitchDeg,
@@ -1062,7 +1064,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('add_sheet', {
-    description: 'Add a printable sheet to the layout, which the editor prints (Drawings, then Print or save as PDF): its title, paper, orientation, scale and what it leaves out, and up to three views beside the plan: a racking run\'s elevation from its front or back, a section through the building along a line (marked A-A on the plan), a detail of the plan at a larger scale (marked 1), a building face (a dock face) or a wall seen square on with its doors, levellers, shelters and their heights, or a picture of the 3D view. Returns the sheet, and for each elevation, section and face what it dimensions, as it will be drawn.',
+    description: 'Add a printable sheet to the layout, which the editor prints (Drawings, then Print or save as PDF): its title, paper, orientation, scale and what it leaves out, and up to three views beside the plan: a racking run\'s elevation from its front or back, a section through the building along a line (marked A-A on the plan), a detail of the plan at a larger scale in a rectangle or a circle (marked 1), a building face (a dock face) or a wall seen square on with its doors, levellers, shelters and their heights, or a picture of the 3D view. Returns the sheet, for each elevation, section and face what it dimensions, as it will be drawn, and for each detail its scale and how much of the plan it shows.',
     inputSchema: {
       path: pathArg,
       title: z.string().optional().describe('Default General arrangement'),
@@ -1088,6 +1090,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
         center: point.optional().describe('For a detail: the middle of the plan area it shows'),
         widthMm: z.number().positive().optional().describe('For a detail: the width of the plan area, default 8000'),
         scale: z.number().min(0).optional().describe('For a detail: 20 for 1:20; default the largest standard scale its width fits'),
+        shape: z.enum(['rectangle', 'circle']).optional().describe('For a detail: circle draws a circle round the area on the plan, with a leader to a tag holding its number (and the drawing number, if the sheet has one), and the view inside a matching circle; widthMm is then its diameter. Default rectangle'),
         buildingId: z.string().optional().describe('For a face elevation: the building, with edge (the outline edge from 0)'),
         edge: z.number().int().min(0).optional(),
         wallId: z.string().optional().describe('For a face elevation: a wall element instead of a building face'),
@@ -1111,6 +1114,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       l.sheets = [...(l.sheets ?? []), sheet];
       const figures = (dims: Dimension[]) => dims.map((d) => ({ name: d.name, valuesMm: dimensionValues(d).map((v) => Math.round(v)) }));
       const marks = panelMarks(sheet);
+      const areas = sheetView(l, sheet).layout.panels;
       const views = given.map((p, i) => {
         const title = panelTitle(l, p, marks[i]);
         if (p.kind === 'elevation') {
@@ -1119,6 +1123,11 @@ export function createServer(o: ServerOptions = {}): McpServer {
         }
         if (p.kind === 'section') return { title, from: p.from, to: p.to, dimensions: figures(sectionView(l, p.from!, p.to!, { depthMm: p.depthMm }).dimensions) };
         if (p.kind === 'face') return { title, dimensions: figures(faceElevation(l, p)!.dimensions) };
+        if (p.kind === 'detail' && areas[i]) {
+          // Its scale, and how much of the plan it shows: a circle's diameter, or the view's width and height.
+          const w = detailWindow(p, areas[i].view.w, areas[i].view.h);
+          return { title, shape: w.shape, scale: w.scale, ...(w.r !== undefined ? { diameterMm: Math.round(w.r * 2) } : { widthMm: Math.round(w.w), heightMm: Math.round(w.h) }) };
+        }
         return { title };
       });
       // elevations as before, for callers that read them; views for every view.

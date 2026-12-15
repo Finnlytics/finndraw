@@ -92,6 +92,17 @@ describe('MCP server', () => {
     expect(more.views[0].dimensions.find((x: { name: string }) => x.name === 'Heights').valuesMm).toContain(8000);
     expect(more.views[2].dimensions.find((x: { name: string }) => x.name === 'Length').valuesMm).toEqual([40000]);
     expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'section' }] })).toMatch(/from and to, or looking and at/);
+    // A detail in a circle, said to be so, with its scale and diameter; a rectangle with its width and height.
+    const circled = await call('add_sheet', { path: 'b.finndraw.json', title: 'Details', drawingNumber: 'FD-002', panels: [
+      { kind: 'detail', center: [6000, 10000], widthMm: 3000, shape: 'circle' }, { kind: 'detail', center: [20000, 10000], scale: 50 },
+    ] });
+    expect(circled.sheet.panels[0].shape).toBe('circle');
+    expect(circled.sheet.panels[1].shape).toBeUndefined();
+    expect(circled.views[0]).toMatchObject({ title: 'Detail 1', shape: 'circle' });
+    expect(circled.views[0].diameterMm).toBeGreaterThanOrEqual(3000);
+    expect(circled.views[1]).toMatchObject({ title: 'Detail 2', shape: 'rectangle', scale: 50 });
+    expect(circled.views[1].widthMm).toBeGreaterThan(0);
+    expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'detail', center: [0, 0], shape: 'oval' }] })).toBeTruthy();
     expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'face', buildingId: b.added.id, edge: 9 }] })).toMatch(/building and an edge/);
     const tb = await call('set_title_block', { path: 'b.finndraw.json', company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
     expect(tb.titleBlock).toEqual({ company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });

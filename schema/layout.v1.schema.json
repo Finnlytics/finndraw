@@ -245,6 +245,13 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "shape": {
+                  "description": "For a detail: drawn in a circle on the plan and on the sheet, or in a rectangle the shape of its view (the default). Added within version 1.",
+                  "enum": [
+                    "rectangle",
+                    "circle"
+                  ]
+                },
                 "buildingId": {
                   "$ref": "#/$defs/id"
                 },
