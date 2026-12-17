@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Dimension, type Door, type Layout, type Point, addElement, createLayout, DETAIL_TEXT_MARGIN_MM, detailDimensions, detailTagPlace, detailWindow, dimensionValues, insideDetail, faceElevation, faceTargets, faceTitle, panelMarks,
+  type Dimension, type Door, type Layout, type Point, addElement, createLayout, DETAIL_TEXT_MARGIN_MM, detailDimensions, detailDragged, detailTagPlace, detailWindow, dimensionValues, insideDetail, faceElevation, faceTargets, faceTitle, panelMarks,
   panelTitle, sectionAcross, sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView, validateLayout, validateSchema,
 } from './index';
 
@@ -226,6 +226,39 @@ describe('details and marks on the sheet', () => {
     // Measured points outside are fine when the dimension line itself is inside.
     expect(detailDimensions(circle, [dim('offset', [[-1000, -2600], [1000, -2600]], 2600)])).toHaveLength(1);
     expect(detailDimensions(rect, dims)).toHaveLength(3);
+  });
+
+  it('moves a detail dragged on the plan by the drag, to a whole millimetre, whatever its shape', () => {
+    const circle = { kind: 'detail' as const, center: [100, 200] as Point, widthMm: 8000, shape: 'circle' as const, label: '4' };
+    expect(detailDragged(circle, 150, 90, 'move', [100, 100], [350.4, -49.6])).toEqual({ ...circle, center: [350, 50] });
+    const rect = { kind: 'detail' as const, center: [0, 0] as Point, scale: 25 };
+    expect(detailDragged(rect, 150, 90, 'move', [0, 0], [-1000, 500])).toEqual({ ...rect, center: [-1000, 500] });
+  });
+
+  it('resizes a circle by its edge to the standard scale whose circle is nearest, and leaves the scale at Fit', () => {
+    // 90 mm across the view: at Fit, 8 m wants 1:100, a 9 m circle (radius 4500).
+    const circle = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000, shape: 'circle' as const };
+    // Taken on the edge and dragged in to a 4 m circle: 1:50 (4.5 m) is nearer than 1:25 (2.25 m).
+    const smaller = detailDragged(circle, 150, 90, 'edge', [4500, 0], [2000, 0]);
+    expect(smaller).toEqual({ ...circle, widthMm: 4500 });
+    expect(detailWindow(smaller, 150, 90)).toMatchObject({ scale: 50, r: 2250 });
+    // Taken 100 mm outside the edge, the edge still follows the drag, so the same drag gives the same circle.
+    expect(detailDragged(circle, 150, 90, 'edge', [0, 4600], [2100, 0])).toEqual(smaller);
+    // Dragged just past the edge it keeps its scale; well past it, the next one up.
+    expect(detailWindow(detailDragged(circle, 150, 90, 'edge', [4500, 0], [5000, 0]), 150, 90).scale).toBe(100);
+    expect(detailWindow(detailDragged(circle, 150, 90, 'edge', [4500, 0], [7000, 0]), 150, 90).scale).toBe(200);
+    // Past 1:200 in hundreds, as Fit does, and never under 1:5.
+    const big = detailDragged(circle, 150, 90, 'edge', [4500, 0], [20000, 0]);
+    expect(big.widthMm).toBe(45000);
+    expect(detailWindow(big, 150, 90).scale).toBe(500);
+    expect(detailWindow(detailDragged(circle, 150, 90, 'edge', [4500, 0], [1, 0]), 150, 90).scale).toBe(5);
+    // A scale of its own goes back to Fit, at the width that keeps the circle dragged.
+    const fixed = detailDragged({ ...circle, scale: 20 }, 150, 90, 'edge', [900, 0], [2000, 0]);
+    expect('scale' in fixed).toBe(false);
+    expect(detailWindow(fixed, 150, 90)).toMatchObject({ scale: 50, r: 2250 });
+    // A rectangle has no edge to drag.
+    const rect = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000 };
+    expect(detailDragged(rect, 150, 90, 'edge', [7500, 0], [9000, 0])).toBe(rect);
   });
 
   it('puts a circular detail\'s tag up and to the right, or the first corner that keeps it on the plan', () => {

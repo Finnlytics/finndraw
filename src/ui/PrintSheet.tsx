@@ -10,7 +10,7 @@ import { ofType, outlines } from '@/model/geometry';
 import { bounds } from '@/model/vec2';
 import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
 import {
-  DETAIL_SCALES, DETAIL_TEXT_MARGIN_MM, DETAIL_WIDTH_MM, type DetailWindow, type DrawnView, SECTION_DEPTH_MM, detailDimensions, detailTagPlace, detailWindow, faceElevation, insideDetail, faceTargets, panelMarks, panelTitle, sectionAcross,
+  DETAIL_SCALES, DETAIL_TEXT_MARGIN_MM, DETAIL_WIDTH_MM, type DetailWindow, type DrawnView, SECTION_DEPTH_MM, detailDimensions, detailDragged, detailTagPlace, detailWindow, faceElevation, insideDetail, faceTargets, panelMarks, panelTitle, sectionAcross,
   sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView,
 } from '@/model/views';
 import type { Point } from '@/model/types';
@@ -75,12 +75,14 @@ const longDate = (iso?: string) => {
  * A sheet of the plan as SVG in paper millimetres: the plan at its scale, then the legend, revisions and title block
  * along the bottom. Always drawn on white (light theme tokens), in colour or in greys.
  */
-export function SheetSvg({ layout, sheet, units, today, className, print, pictures, onCut }: {
+export function SheetSvg({ layout, sheet, units, today, className, print, pictures, onCut, onDetail }: {
   layout: Layout; sheet: Sheet; units: Units; today: string; className?: string; print?: boolean;
   /** Pictures of the 3D view for the sheet's 3D panels, by their index. */
   pictures?: (string | null)[];
   /** Given, a drag across the plan draws a section's cut, from where it starts to where it ends, in plan millimetres. */
   onCut?: (from: Point, to: Point) => void;
+  /** Given, and with no cut being dragged, a detail's mark on the plan can be dragged: the panel at `i` as dragged. */
+  onDetail?: (i: number, panel: SheetPanel) => void;
 }) {
   const v = sheetView(layout, sheet);
   const L = v.layout;
@@ -133,6 +135,7 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
         <PlanContent layout={layout} sorted={sorted} labelled={labelled} cam={cam} units={units} boundary={!(sheet.hiddenTypes ?? []).length} />
         <SheetMarks sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} />
         {onCut && <CutDrag cam={cam} onCut={onCut} />}
+        {onDetail && !onCut && <DetailDrag sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} onDetail={onDetail} />}
       </svg>
       <rect x={L.frame.x} y={L.frame.y} width={L.frame.w} height={L.frame.h} className="fill-none stroke-foreground" strokeWidth={0.5} />
       {line(L.frame.x, L.drawing.y + L.drawing.h, L.frame.x + L.frame.w, L.drawing.y + L.drawing.h, 0.5)}
@@ -414,6 +417,128 @@ function CutDrag({ cam, onCut }: { cam: { cx: number; cy: number; z: number; w: 
           <circle cx={mid[0] + look[0] * 6 * mm} cy={mid[1] + look[1] * 6 * mm} r={0.9 * mm} className="fill-select" />
         </g>
       )}
+    </g>
+  );
+}
+
+/**
+ * Dragging a detail's mark on the sheet's plan: inside it moves the detail, and a circle's edge resizes it, taking the
+ * standard scale nearest the size dragged (detailDragged). The marks themselves stay as they are during the drag, with
+ * the detail as it will be drawn over them in the selection colour and, for a resize, its scale beside it; the panel
+ * changes once, when the drag ends, so it's one undo step. Escape during a drag stops it and changes nothing.
+ */
+function DetailDrag({ sheet, cam, scale, views, onDetail }: {
+  sheet: Sheet; cam: { cx: number; cy: number; z: number; w: number; h: number }; scale: number; views: Rect[];
+  onDetail: (i: number, panel: SheetPanel) => void;
+}) {
+  const [drag, setDrag] = useState<{ i: number; grip: 'move' | 'edge'; a: Point; b: Point } | null>(null);
+  /** The grip under the pointer, for the cursor. */
+  const [hover, setHover] = useState<{ i: number; grip: 'move' | 'edge' } | null>(null);
+  const mm = 1 / UNIT;
+  const at = (p: Point): Point => [cam.w / 2 + (p[0] - cam.cx) * cam.z, cam.h / 2 - (p[1] - cam.cy) * cam.z];
+  const toPlan = (p: Point): Point => [cam.cx + (p[0] - cam.w / 2) / cam.z, cam.cy - (p[1] - cam.h / 2) / cam.z];
+  /** A pointer's place in the plan's drawing units, through the drawing's own transform. */
+  const local = (e: React.PointerEvent<SVGElement>): Point | null => {
+    const m = (e.currentTarget as SVGGraphicsElement).getScreenCTM();
+    if (!m) return null;
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [q.x, q.y];
+  };
+  /** Screen pixels to a unit of the drawing, as the preview is shown. */
+  const pxPerUnit = (e: React.PointerEvent<SVGElement>) => Math.abs((e.currentTarget as SVGGraphicsElement).getScreenCTM()?.a ?? 1);
+  /**
+   * Which grip of a circle a pointer is on: its edge within EDGE_PX on the screen either side, or anywhere inside to move
+   * it. A circle under three times that across on the screen keeps all its inside for moving, so a small one can still
+   * be picked up, and grows from just outside its edge.
+   */
+  const EDGE_PX = 7;
+  const circleGrip = (c: Point, r: number, p: Point, px: number): 'move' | 'edge' => {
+    const d = Math.hypot(p[0] - c[0], p[1] - c[1]);
+    return d > r || (r * px >= 3 * EDGE_PX && (r - d) * px <= EDGE_PX) ? 'edge' : 'move';
+  };
+  useEffect(() => {
+    if (!drag) return;
+    // Ahead of the dialog, which would close on Escape.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      e.preventDefault();
+      setDrag(null);
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [drag]);
+  const panels = (sheet.panels ?? []).slice(0, views.length);
+  const dragged = (d: NonNullable<typeof drag>) => detailDragged(panels[d.i], views[d.i].w, views[d.i].h, d.grip, toPlan(d.a), toPlan(d.b));
+  // Under 1 mm on the paper is a click, not a drag.
+  const moved = (d: NonNullable<typeof drag>) => Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) >= mm;
+  const handlers = (i: number, gripAt: (p: Point, px: number) => 'move' | 'edge') => ({
+    onPointerDown: (e: React.PointerEvent<SVGElement>) => {
+      const p = local(e);
+      if (!p || e.button !== 0 || drag) return;
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ i, grip: gripAt(p, pxPerUnit(e)), a: p, b: p });
+    },
+    onPointerMove: (e: React.PointerEvent<SVGElement>) => {
+      const p = local(e);
+      if (!p) return;
+      if (drag) {
+        if (drag.i === i) setDrag({ ...drag, b: p });
+        return;
+      }
+      const grip = gripAt(p, pxPerUnit(e));
+      if (hover?.i !== i || hover.grip !== grip) setHover({ i, grip });
+    },
+    onPointerLeave: () => setHover(null),
+    onPointerUp: (e: React.PointerEvent<SVGElement>) => {
+      const p = local(e);
+      if (drag && drag.i === i && p) {
+        const d = { ...drag, b: p };
+        if (moved(d)) onDetail(i, dragged(d));
+      }
+      setDrag(null);
+    },
+    onPointerCancel: () => setDrag(null),
+  });
+  const preview = drag && moved(drag) ? detailWindow(dragged(drag), views[drag.i].w, views[drag.i].h) : null;
+  return (
+    <g>
+      {panels.map((p, i) => {
+        if (p.kind !== 'detail' || !p.center) return null;
+        const w = detailWindow(p, views[i].w, views[i].h);
+        const c = at(w.center);
+        const name = `detail ${panelMarks(sheet)[i] ?? i + 1}`;
+        if (w.shape === 'circle') {
+          const r = (w.r! / scale) * mm;
+          return (
+            // The circle and a band round its edge, EDGE_PX either side on the screen whatever the sheet's size.
+            <circle
+              key={i} cx={c[0]} cy={c[1]} r={r} strokeWidth={2 * EDGE_PX} vectorEffect="non-scaling-stroke" pointerEvents="all"
+              className={cn('fill-transparent stroke-transparent touch-none', (drag?.i === i ? drag.grip : hover?.i === i ? hover.grip : 'move') === 'edge' ? 'cursor-nwse-resize' : 'cursor-move')}
+              aria-label={`Drag to move ${name}, or drag its edge to resize it`} {...handlers(i, (q, px) => circleGrip(c, r, q, px))}
+            />
+          );
+        }
+        const rw = (w.w / scale) * mm, rh = (w.h / scale) * mm;
+        return <rect key={i} x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="cursor-move fill-transparent touch-none" aria-label={`Drag to move ${name}`} {...handlers(i, () => 'move')} />;
+      })}
+      {drag && preview && (() => {
+        const c = at(preview.center);
+        if (preview.shape === 'circle') {
+          const r = (preview.r! / scale) * mm;
+          return (
+            <g className="pointer-events-none">
+              <circle cx={c[0]} cy={c[1]} r={r} className="fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />
+              {drag.grip === 'edge' && (
+                <text x={c[0]} y={c[1] - r - 1.5 * mm} fontSize={3 * mm} textAnchor="middle" fontWeight={600} className="fill-select font-sans">{scaleText(preview.scale)}</text>
+              )}
+            </g>
+          );
+        }
+        const rw = (preview.w / scale) * mm, rh = (preview.h / scale) * mm;
+        return <rect x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="pointer-events-none fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />;
+      })()}
     </g>
   );
 }
@@ -759,6 +884,7 @@ export function PrintDialog() {
             if (cut) put({ panels: (sheet.panels ?? []).map((p, j) => (j === cutting ? { ...p, ...cut } : p)) });
             setCutting(null);
           } : undefined}
+          onDetail={(i, p) => put({ panels: (sheet.panels ?? []).map((q, j) => (j === i ? p : q)) })}
         />
       </div>
       <aside className="flex max-h-[55vh] w-full shrink-0 flex-col overflow-y-auto border-t border-border bg-card md:max-h-none md:w-80 md:border-l md:border-t-0">

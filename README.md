@@ -248,6 +248,12 @@ settings beside it:
       least 3 mm of paper in from the edge, and a dimension only when its whole dimension line does (its
       extension lines can reach outside and are cut), so no figure is cut in half and nothing is measured
       that the detail doesn't show. A rectangle shows everything in its view, as before.
+    - **Dragging it on the plan**: in the print dialog's preview, drag inside a detail's mark to move it, and
+      drag a circle's edge to resize it. The edge follows the pointer, and the circle takes the standard scale
+      whose circle is nearest the size you dragged it to (its scale shows beside it as you drag), so it grows
+      and shrinks in the scales' steps. The scale is then left at Fit, with "Across on the plan" the circle's
+      diameter at that scale. Escape during a drag stops it, and the drag is one step to undo. While a
+      section's cut is being dragged, the details stay where they are.
   - A **dock face or wall elevation** shows a building face or a wall with doors in it seen square on from
     outside (a wall from either side): the wall, each door's opening and its door, the dock shelters or
     seals round them, the leveller's lip at the sill, the bumpers either side of it and any vehicle restraint
@@ -1135,8 +1141,8 @@ Not built yet, in no particular order:
 - Picking dimensions in the 3D view (they're drawn there, but selected on the plan), and automatic
   dimensions for a sorter's chute spacing.
 - Detail tags pointing to another sheet (a detail's tag shows this sheet's drawing number; details always sit on
-  the sheet they're marked on), dragging a detail's circle on the plan (it's placed from the dialog), more than
-  three views on a sheet, and the browser's print dialog set up for you (FinnDraw
+  the sheet they're marked on), resizing a rectangular detail on the plan (it moves there, and its width is set in
+  the dialog), more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
   can set the page size, but the person still chooses Save as PDF and 100%).
 - Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its
   boxes stay where they are).

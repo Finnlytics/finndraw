@@ -111,7 +111,8 @@ Run one heavy command (install, build, test run) at a time.
   `sheet.ts`; an elevation comes from `runElevation`, a section from `sectionView` (projecting `sceneSolids`, so what
   it shows is what 3D shows), a dock face or wall from `faceElevation` and a detail's window from
   `detailWindow` (all in `views.ts`; a circular detail keeps its labels and dimensions through `insideDetail` and
-  `detailDimensions`, and places its tag with `detailTagPlace`), drawn by `SheetPanelView` (`ViewDrawing` for the first three, the
+  `detailDimensions`, and places its tag with `detailTagPlace`; a detail dragged on the preview's plan, moved or a circle
+  resized by its edge, goes through `detailDragged` and is put once, when the drag ends), drawn by `SheetPanelView` (`ViewDrawing` for the first three, the
   plan's own drawing for a detail), with sections and details marked on the plan by `SheetMarks`; a 3D view is
   a picture made by `snapshot3d`, reading its colours from an element in the light theme so it matches
   the sheet whatever the app's theme. The layout's `titleBlock` widens the title block by `COMPANY_W`;

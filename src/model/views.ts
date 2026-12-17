@@ -427,6 +427,33 @@ export function detailWindow(panel: Pick<SheetPanel, 'center' | 'widthMm' | 'sca
 }
 
 /**
+ * A detail dragged on the sheet's plan, from `from` to `to` in plan millimetres, in a view `viewW` by `viewH`
+ * millimetres of paper. `move` moves its centre by the drag, to a whole millimetre, whatever its shape. `edge`, for a
+ * circle, resizes it: the circle's edge follows the drag (wherever on the edge it was taken), and the circle takes the
+ * standard scale whose circle is nearest that size, from 1:5 up, past 1:200 in hundreds as Fit does. The scale is then
+ * left at Fit with `widthMm` the circle's diameter at that scale, so the dialog's fields read what's drawn. A rectangle
+ * taken by its edge is left as it was.
+ */
+export function detailDragged(panel: SheetPanel, viewW: number, viewH: number, grip: 'move' | 'edge', from: Point, to: Point): SheetPanel {
+  const w = detailWindow(panel, viewW, viewH);
+  if (grip === 'move') {
+    const c = add(w.center, sub(to, from));
+    return { ...panel, center: [Math.round(c[0]), Math.round(c[1])] };
+  }
+  if (w.shape !== 'circle' || w.r === undefined) return panel;
+  const across = Math.min(viewW, viewH);
+  const want = Math.max(1, 2 * (dist(to, w.center) - (dist(from, w.center) - w.r)));
+  const largest = DETAIL_SCALES[DETAIL_SCALES.length - 1];
+  const scale = want > across * largest
+    ? Math.ceil(want / across / 100) * 100
+    : DETAIL_SCALES.reduce((best, s) => (Math.abs(Math.log((s * across) / want)) < Math.abs(Math.log((best * across) / want)) ? s : best));
+  // Rounded down, so Fit picks this scale again rather than the next one up.
+  const next: SheetPanel = { ...panel, widthMm: Math.max(100, Math.floor(across * scale)) };
+  delete next.scale;
+  return next;
+}
+
+/**
  * Whether a point on the plan is inside a detail, at least `marginMm` of paper in from its edge: for a circle, a
  * label or a dimension's figure is drawn only when it is, so the circle never cuts one in half. A rectangle shows
  * everything its view covers, as before.
