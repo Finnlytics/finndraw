@@ -1,6 +1,6 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Crosshair, ImagePlus, Plus, Printer, Save, Spline, Trash, X } from 'lucide-react';
+import { Circle, Crosshair, ImagePlus, Plus, Printer, Save, Spline, Trash, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -10,7 +10,7 @@ import { ofType, outlines } from '@/model/geometry';
 import { bounds } from '@/model/vec2';
 import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
 import {
-  DETAIL_SCALES, DETAIL_TEXT_MARGIN_MM, DETAIL_WIDTH_MM, type DetailWindow, type DrawnView, SECTION_DEPTH_MM, detailDimensions, detailDragged, detailTagPlace, detailWindow, faceElevation, insideDetail, faceTargets, panelMarks, panelTitle, sectionAcross,
+  DETAIL_SCALES, DETAIL_TEXT_MARGIN_MM, DETAIL_WIDTH_MM, type DetailWindow, type DrawnView, SECTION_DEPTH_MM, detailDimensions, detailDragged, detailDrawn, detailTagPlace, detailWindow, faceElevation, insideDetail, faceTargets, panelMarks, panelTitle, sectionAcross,
   sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView,
 } from '@/model/views';
 import type { Point } from '@/model/types';
@@ -75,7 +75,7 @@ const longDate = (iso?: string) => {
  * A sheet of the plan as SVG in paper millimetres: the plan at its scale, then the legend, revisions and title block
  * along the bottom. Always drawn on white (light theme tokens), in colour or in greys.
  */
-export function SheetSvg({ layout, sheet, units, today, className, print, pictures, onCut, onDetail }: {
+export function SheetSvg({ layout, sheet, units, today, className, print, pictures, onCut, onDetail, drawDetail, selected, onSelect }: {
   layout: Layout; sheet: Sheet; units: Units; today: string; className?: string; print?: boolean;
   /** Pictures of the 3D view for the sheet's 3D panels, by their index. */
   pictures?: (string | null)[];
@@ -83,6 +83,11 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
   onCut?: (from: Point, to: Point) => void;
   /** Given, and with no cut being dragged, a detail's mark on the plan can be dragged: the panel at `i` as dragged. */
   onDetail?: (i: number, panel: SheetPanel) => void;
+  /** With onDetail, the detail at this index is drawn again by a drag across the plan, instead of the details being dragged. */
+  drawDetail?: number;
+  /** The detail picked on the preview, drawn in the selection colour, and what's told when one is picked. */
+  selected?: number | null;
+  onSelect?: (i: number) => void;
 }) {
   const v = sheetView(layout, sheet);
   const L = v.layout;
@@ -135,7 +140,12 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
         <PlanContent layout={layout} sorted={sorted} labelled={labelled} cam={cam} units={units} boundary={!(sheet.hiddenTypes ?? []).length} />
         <SheetMarks sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} />
         {onCut && <CutDrag cam={cam} onCut={onCut} />}
-        {onDetail && !onCut && <DetailDrag sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} onDetail={onDetail} />}
+        {onDetail && !onCut && drawDetail === undefined && (
+          <DetailDrag sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} onDetail={onDetail} selected={selected} onSelect={onSelect} />
+        )}
+        {onDetail && !onCut && drawDetail !== undefined && sheet.panels?.[drawDetail]?.kind === 'detail' && L.panels[drawDetail] && (
+          <DetailDraw panel={sheet.panels[drawDetail]} view={L.panels[drawDetail].view} cam={cam} scale={v.scale} onDraw={(p) => onDetail(drawDetail, p)} />
+        )}
       </svg>
       <rect x={L.frame.x} y={L.frame.y} width={L.frame.w} height={L.frame.h} className="fill-none stroke-foreground" strokeWidth={0.5} />
       {line(L.frame.x, L.drawing.y + L.drawing.h, L.frame.x + L.frame.w, L.drawing.y + L.drawing.h, 0.5)}
@@ -427,9 +437,11 @@ function CutDrag({ cam, onCut }: { cam: { cx: number; cy: number; z: number; w: 
  * the detail as it will be drawn over them in the selection colour and, for a resize, its scale beside it; the panel
  * changes once, when the drag ends, so it's one undo step. Escape during a drag stops it and changes nothing.
  */
-function DetailDrag({ sheet, cam, scale, views, onDetail }: {
+function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: {
   sheet: Sheet; cam: { cx: number; cy: number; z: number; w: number; h: number }; scale: number; views: Rect[];
   onDetail: (i: number, panel: SheetPanel) => void;
+  selected?: number | null;
+  onSelect?: (i: number) => void;
 }) {
   const [drag, setDrag] = useState<{ i: number; grip: 'move' | 'edge'; a: Point; b: Point } | null>(null);
   /** The grip under the pointer, for the cursor. */
@@ -478,6 +490,7 @@ function DetailDrag({ sheet, cam, scale, views, onDetail }: {
       if (!p || e.button !== 0 || drag) return;
       e.stopPropagation();
       e.currentTarget.setPointerCapture(e.pointerId);
+      onSelect?.(i);
       setDrag({ i, grip: gripAt(p, pxPerUnit(e)), a: p, b: p });
     },
     onPointerMove: (e: React.PointerEvent<SVGElement>) => {
@@ -502,8 +515,17 @@ function DetailDrag({ sheet, cam, scale, views, onDetail }: {
     onPointerCancel: () => setDrag(null),
   });
   const preview = drag && moved(drag) ? detailWindow(dragged(drag), views[drag.i].w, views[drag.i].h) : null;
+  const picked = selected != null && panels[selected]?.kind === 'detail' && panels[selected].center
+    ? detailWindow(panels[selected], views[selected].w, views[selected].h) : null;
   return (
     <g>
+      {/* The detail picked, outlined in the selection colour over its mark. */}
+      {picked && (() => {
+        const c = at(picked.center);
+        if (picked.shape === 'circle') return <circle cx={c[0]} cy={c[1]} r={(picked.r! / scale) * mm} className="pointer-events-none fill-none stroke-select" strokeWidth={0.5 * mm} />;
+        const rw = (picked.w / scale) * mm, rh = (picked.h / scale) * mm;
+        return <rect x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="pointer-events-none fill-none stroke-select" strokeWidth={0.5 * mm} />;
+      })()}
       {panels.map((p, i) => {
         if (p.kind !== 'detail' || !p.center) return null;
         const w = detailWindow(p, views[i].w, views[i].h);
@@ -538,6 +560,70 @@ function DetailDrag({ sheet, cam, scale, views, onDetail }: {
         }
         const rw = (preview.w / scale) * mm, rh = (preview.h / scale) * mm;
         return <rect x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="pointer-events-none fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />;
+      })()}
+    </g>
+  );
+}
+
+/**
+ * Drawing a detail on the sheet's plan: a circle from its centre out, or a rectangle corner to corner, taking the
+ * standard scale nearest the size drawn (detailDrawn). The detail as it will be is drawn in the selection colour, with
+ * its scale, during the drag, and handed on once when it ends. A click only moves its centre there. Escape (in the
+ * dialog) stops it and leaves the detail as it was.
+ */
+function DetailDraw({ panel, view, cam, scale, onDraw }: {
+  panel: SheetPanel; view: Rect; cam: { cx: number; cy: number; z: number; w: number; h: number }; scale: number;
+  onDraw: (panel: SheetPanel) => void;
+}) {
+  const [drag, setDrag] = useState<{ a: Point; b: Point } | null>(null);
+  const mm = 1 / UNIT;
+  const local = (e: React.PointerEvent<SVGRectElement>): Point | null => {
+    const m = e.currentTarget.getScreenCTM();
+    if (!m) return null;
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    return [q.x, q.y];
+  };
+  const at = (p: Point): Point => [cam.w / 2 + (p[0] - cam.cx) * cam.z, cam.h / 2 - (p[1] - cam.cy) * cam.z];
+  const toPlan = (p: Point): Point => [cam.cx + (p[0] - cam.w / 2) / cam.z, cam.cy - (p[1] - cam.h / 2) / cam.z];
+  // Under 1 mm on the paper is a click: the plan millimetres a millimetre of paper covers.
+  const drawn = (d: { a: Point; b: Point }) => detailDrawn(panel, view.w, view.h, toPlan(d.a), toPlan(d.b), scale);
+  const preview = drag ? detailWindow(drawn(drag), view.w, view.h) : null;
+  const circle = panel.shape === 'circle';
+  return (
+    <g>
+      <rect
+        x={0} y={0} width={cam.w} height={cam.h}
+        className="cursor-crosshair fill-transparent touch-none"
+        aria-label={circle ? 'Drag from the middle of the detail out to its edge to draw its circle' : 'Drag from corner to corner to draw the detail'}
+        onPointerDown={(e) => {
+          const p = local(e);
+          if (!p || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDrag({ a: p, b: p });
+        }}
+        onPointerMove={(e) => {
+          const p = local(e);
+          if (drag && p) setDrag({ ...drag, b: p });
+        }}
+        onPointerUp={(e) => {
+          const p = local(e);
+          if (drag && p) onDraw(drawn({ ...drag, b: p }));
+          setDrag(null);
+        }}
+        onPointerCancel={() => setDrag(null)}
+      />
+      {drag && preview && (() => {
+        const c = at(preview.center);
+        const top = c[1] - (preview.shape === 'circle' ? preview.r! : preview.h / 2) / scale * mm;
+        return (
+          <g className="pointer-events-none">
+            {preview.shape === 'circle'
+              ? <circle cx={c[0]} cy={c[1]} r={(preview.r! / scale) * mm} className="fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />
+              : <rect x={c[0] - (preview.w / scale / 2) * mm} y={top} width={(preview.w / scale) * mm} height={(preview.h / scale) * mm} className="fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />}
+            {circle && <line x1={drag.a[0]} y1={drag.a[1]} x2={drag.b[0]} y2={drag.b[1]} className="stroke-select" strokeWidth={0.3 * mm} />}
+            <text x={c[0]} y={top - 1.5 * mm} fontSize={3 * mm} textAnchor="middle" fontWeight={600} className="fill-select font-sans">{scaleText(preview.scale)}</text>
+          </g>
+        );
       })()}
     </g>
   );
@@ -784,9 +870,16 @@ export function PrintDialog() {
   const [printing, setPrinting] = useState(false);
   /** The section panel whose cut a drag across the preview's plan places, if any. */
   const [cutting, setCutting] = useState<number | null>(null);
+  /** The detail panel a drag across the preview's plan draws, if any. */
+  const [drawing, setDrawing] = useState<number | null>(null);
+  /** The detail picked on the preview, whose view is shown picked in the list. */
+  const [chosen, setChosen] = useState<number | null>(null);
+  /** Another sheet: nothing picked or being drawn on it. */
+  const fresh = () => { setCutting(null); setDrawing(null); setChosen(null); };
 
   useEffect(() => {
     if (!open) return;
+    fresh();
     const first = saved[0];
     setSheetId(first?.id ?? null);
     setDraft(first ? null : newSheet({ drawnBy: saved.find((s) => s.drawnBy)?.drawnBy }));
@@ -819,10 +912,12 @@ export function PrintDialog() {
     ed.updateLayout((l) => { l.sheets = [...(l.sheets ?? []), s]; });
     setSheetId(s.id);
     setDraft(null);
+    fresh();
   };
   const removeSheet = () => {
     if (!sheet) return;
     ed.updateLayout((l) => { l.sheets = (l.sheets ?? []).filter((s) => s.id !== sheet.id); if (!l.sheets.length) delete l.sheets; });
+    fresh();
     const rest = saved.filter((s) => s.id !== sheet.id);
     setSheetId(rest[0]?.id ?? null);
     setDraft(rest.length ? null : newSheet({ drawnBy: sheet.drawnBy }));
@@ -872,6 +967,7 @@ export function PrintDialog() {
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return;
         if (cutting !== null) setCutting(null);
+        else if (drawing !== null) setDrawing(null);
         else close();
       }}
     >
@@ -884,7 +980,14 @@ export function PrintDialog() {
             if (cut) put({ panels: (sheet.panels ?? []).map((p, j) => (j === cutting ? { ...p, ...cut } : p)) });
             setCutting(null);
           } : undefined}
-          onDetail={(i, p) => put({ panels: (sheet.panels ?? []).map((q, j) => (j === i ? p : q)) })}
+          onDetail={(i, p) => {
+            put({ panels: (sheet.panels ?? []).map((q, j) => (j === i ? p : q)) });
+            setDrawing(null);
+            setChosen(i);
+          }}
+          drawDetail={drawing !== null && sheet.panels?.[drawing]?.kind === 'detail' ? drawing : undefined}
+          selected={chosen}
+          onSelect={setChosen}
         />
       </div>
       <aside className="flex max-h-[55vh] w-full shrink-0 flex-col overflow-y-auto border-t border-border bg-card md:max-h-none md:w-80 md:border-l md:border-t-0">
@@ -905,7 +1008,7 @@ export function PrintDialog() {
           {(saved.length > 1 || (saved.length > 0 && !ed.readOnly)) && (
             <div className="flex items-end gap-1.5">
               <div className="min-w-0 flex-1">
-                <SelectField label="Sheet" value={sheet.id} options={[...saved.map((s) => ({ value: s.id, label: s.title || 'Sheet' })), ...(draft && !saved.some((s) => s.id === draft.id) ? [{ value: draft.id, label: draft.title || 'Sheet' }] : [])]} onChange={(v) => { if (v !== draft?.id) { setSheetId(v); setDraft(null); } }} />
+                <SelectField label="Sheet" value={sheet.id} options={[...saved.map((s) => ({ value: s.id, label: s.title || 'Sheet' })), ...(draft && !saved.some((s) => s.id === draft.id) ? [{ value: draft.id, label: draft.title || 'Sheet' }] : [])]} onChange={(v) => { if (v !== draft?.id) { setSheetId(v); setDraft(null); fresh(); } }} />
               </div>
               {!ed.readOnly && <Button size="sm" variant="outline" onClick={addSheet} title="Add another sheet" aria-label="Add another sheet"><Plus /></Button>}
               {!ed.readOnly && saved.length > 0 && <Button size="sm" variant="outline" onClick={removeSheet} title="Remove this sheet" aria-label="Remove this sheet"><Trash /></Button>}
@@ -954,7 +1057,12 @@ export function PrintDialog() {
           })}
           <p className="text-xs text-muted-foreground">Pictures and CAD drawings to trace over are never printed.</p>
         </div>
-        <PanelsSection sheet={sheet} put={put} cutting={cutting} setCutting={setCutting} />
+        <PanelsSection
+          sheet={sheet} put={put}
+          cutting={cutting} setCutting={(i) => { setCutting(i); setDrawing(null); }}
+          drawing={drawing} setDrawing={(i) => { setDrawing(i); setCutting(null); if (i !== null) setChosen(i); }}
+          chosen={chosen} setChosen={setChosen}
+        />
         <TitleBlockSection />
         <RevisionsSection />
       </aside>
@@ -1028,9 +1136,13 @@ const LOOKING: { value: 'north' | 'south' | 'east' | 'west'; label: string }[] =
 const VIEW_KINDS: Record<SheetPanel['kind'], string> = { elevation: 'Elevation', '3d': '3D view', section: 'Section', detail: 'Detail', face: 'Face or wall elevation' };
 
 /** The views beside the plan: a run's elevation, a section, a detail, a building face or wall, or the 3D view, up to three. */
-function PanelsSection({ sheet, put, cutting, setCutting }: {
+function PanelsSection({ sheet, put, cutting, setCutting, drawing, setDrawing, chosen, setChosen }: {
   sheet: Sheet; put: (patch: Partial<Sheet>) => void; cutting: number | null; setCutting: (i: number | null) => void;
+  drawing: number | null; setDrawing: (i: number | null) => void; chosen: number | null; setChosen: (i: number | null) => void;
 }) {
+  // The view picked on the preview, scrolled into sight in the list.
+  const cards = useRef<(HTMLDivElement | null)[]>([]);
+  useEffect(() => { if (chosen !== null) cards.current[chosen]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [chosen]);
   const ed = useEditor();
   const panels = sheet.panels ?? [];
   const runs = ofType(ed.layout, 'racking_run');
@@ -1044,6 +1156,8 @@ function PanelsSection({ sheet, put, cutting, setCutting }: {
   };
   const remove = (i: number) => {
     setCutting(null);
+    setDrawing(null);
+    setChosen(null);
     const next = panels.filter((_, j) => j !== i);
     put({ panels: next.length ? next : undefined });
   };
@@ -1069,6 +1183,8 @@ function PanelsSection({ sheet, put, cutting, setCutting }: {
       : kind === 'face' ? { kind, ...(face?.target ?? {}) }
       : { kind };
     put({ panels: [...panels, panel] });
+    // A new detail is drawn by the next drag on the sheet; Escape leaves it round the selection.
+    if (kind === 'detail') setDrawing(panels.length);
   };
   return (
     <div className="space-y-2 border-t border-border px-4 py-3">
@@ -1078,7 +1194,11 @@ function PanelsSection({ sheet, put, cutting, setCutting }: {
         const facing = p.kind === 'section' && p.from && p.to ? sectionFacing(p.from, p.to) : null;
         const angle = p.kind === 'section' && p.from && p.to ? sectionAngle(ed.layout, p.from, p.to) : null;
         return (
-          <div key={i} className="space-y-1.5 rounded-md border border-border p-2">
+          <div
+            key={i} ref={(el) => { cards.current[i] = el; }}
+            className={cn('space-y-1.5 rounded-md border border-border p-2', chosen === i && p.kind === 'detail' && 'ring-2 ring-select')}
+            onFocus={() => { if (p.kind === 'detail') setChosen(i); }}
+          >
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium">{VIEW_KINDS[p.kind] ?? 'View'}{marks[i] ? ` ${marks[i]}` : ''}</span>
               <button type="button" aria-label="Remove this view" title="Remove this view" className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => remove(i)}><X className="h-3.5 w-3.5" /></button>
@@ -1135,6 +1255,13 @@ function PanelsSection({ sheet, put, cutting, setCutting }: {
                   onChange={(v) => set(i, { scale: Number(v) || undefined })}
                 />
                 <Button size="sm" variant="outline" onClick={() => set(i, { center: focus() })} title="Centre the detail on what's selected, or on the plan view"><Crosshair />Centre on the selection</Button>
+                <Button
+                  size="sm" variant={drawing === i ? 'default' : 'outline'} aria-pressed={drawing === i}
+                  onClick={() => setDrawing(drawing === i ? null : i)}
+                  title={p.shape === 'circle'
+                    ? 'Drag on the plan on the sheet from the middle of the detail out to its edge. It takes the standard scale nearest the size you draw'
+                    : 'Drag on the plan on the sheet from corner to corner. It takes the standard scale nearest the size you draw'}
+                ><Circle />{drawing === i ? 'Drag on the sheet, or Escape' : 'Draw it on the plan'}</Button>
               </>
             )}
             {p.kind === 'face' && (

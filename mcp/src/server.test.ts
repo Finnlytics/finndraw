@@ -46,7 +46,7 @@ describe('MCP server', () => {
       'add_aisle', 'add_area', 'add_building', 'add_columns', 'add_conveyor', 'add_dimension', 'add_door', 'add_element', 'add_equipment',
       'add_mezzanine', 'add_racking_run', 'add_revision', 'add_sheet', 'add_wall', 'add_yard_element', 'add_zone', 'auto_dimensions', 'bill_of_materials',
       'check_swept_path', 'compare_layouts', 'create_site', 'describe_checks',
-      'describe_format', 'export_wms', 'generate_site', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements',
+      'describe_format', 'export_wms', 'generate_site', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements', 'list_sheets',
       'mapping_results', 'plan_mapping_study', 'remove_element', 'set_title_block', 'update_element', 'validate', 'yard_report',
     ]);
   });
@@ -103,6 +103,16 @@ describe('MCP server', () => {
     expect(circled.views[1]).toMatchObject({ title: 'Detail 2', shape: 'rectangle', scale: 50 });
     expect(circled.views[1].widthMm).toBeGreaterThan(0);
     expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'detail', center: [0, 0], shape: 'oval' }] })).toBeTruthy();
+    // Read back: every sheet with its views as drawn, or one by id, the circle with its mark, centre, scale and diameter.
+    const all = await call('list_sheets', { path: 'b.finndraw.json' });
+    expect(all.sheets.map((x: { sheet: { title: string } }) => x.sheet.title)).toEqual(['Racking', 'Sections', 'Details']);
+    const one = await call('list_sheets', { path: 'b.finndraw.json', id: circled.sheet.id });
+    expect(one.sheets).toHaveLength(1);
+    expect(one.sheets[0].sheet.panels[0]).toEqual({ kind: 'detail', center: [6000, 10000], widthMm: 3000, shape: 'circle' });
+    expect(one.sheets[0].views[0]).toEqual({ ...circled.views[0], kind: 'detail', mark: '1', center: [6000, 10000] });
+    expect(one.sheets[0].views[1]).toMatchObject({ kind: 'detail', mark: '2', shape: 'rectangle', scale: 50, widthMm: circled.views[1].widthMm });
+    expect(all.sheets[1].views[0].dimensions).toEqual(more.views[0].dimensions);
+    expect(await callError('list_sheets', { path: 'b.finndraw.json', id: 'nope' })).toMatch(/No sheet nope/);
     expect(await callError('add_sheet', { path: 'b.finndraw.json', panels: [{ kind: 'face', buildingId: b.added.id, edge: 9 }] })).toMatch(/building and an edge/);
     const tb = await call('set_title_block', { path: 'b.finndraw.json', company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
     expect(tb.titleBlock).toEqual({ company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
