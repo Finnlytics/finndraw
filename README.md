@@ -276,6 +276,9 @@ settings beside it:
     (`DOCK_BUMPER` in `standards.ts`). The 3D view and sections draw the same bumpers on the wall's outside face.
   - A **3D view** is a picture of the site from a direction you choose (degrees round from east and down),
     marked not to scale.
+  - A temperature mapping study's **results** ("Study results", once a study has readings) put the study's report on
+    the sheet; "Printing the results" under "Temperature mapping studies" has the detail. It takes twice the room of
+    another view, and the plan half the sheet rather than 60%.
 - **Your company's title block**: a company name, logo, up to four address lines, up to four fields of
   your own (Checked by, Approved by, Project) and the note at the foot. It's kept in the layout and
   widens the title block on every sheet; "Keep for other sites" keeps it in this browser, and "Use the
@@ -730,6 +733,37 @@ about 2 MB. Nothing leaves the browser. Lists of numbers are written on one line
 take a line each. FinnWMS keeps the layout beside the export (up to 5 MB), so File, then "Layout for
 FinnWMS", downloads it without pictures or readings.
 
+### Printing the results
+
+A study's results go on a printed sheet as a view beside the plan: in the print dialog (Drawings, then "Print or save
+as PDF"), "Study results" adds one for the selected study, or the one whose heat map is showing, or the first with
+readings. The MCP server's `add_sheet` and `update_sheet` add and change them too. The sheet then carries:
+
+- **The heat map on the plan**, over the study's zone, with each position's figure above its dot and its label
+  below. It shows what the editor's heat map offers: the study's highest at each position (the default, the worst
+  case for a warm excursion), its mean or lowest, or the readings at a time you slide to, at every height or one
+  logger height, coloured across the zone's range or the readings. "As on the plan" takes the editor's heat map as
+  it's showing. A figure outside the range is bold, in the warning colour. Details on the sheet show it too.
+- **The summary**: the study and its zone, when the readings ran, from and to, in the study's time zone ("Times in")
+  with the offset at each time, how the files were read, the range they're judged against (the zone's own, or
+  FinnWMS's default for its type), how many loggers have readings and how often, the lowest and highest readings
+  with the logger, its height and when, the mean and the highest mean kinetic temperature, and the time above and
+  below the range, in all and the logger with the most. Under it, the heat map's colour scale and what it shows.
+- **Every logger**: its label, height and place on the plan (x and y, to a tenth of a metre or a whole inch), what
+  it's for, its lowest, mean, highest and mean kinetic temperature, its time outside the range, its file (with the
+  serial number) and the zone its file's times were read in, and whether the file gave it or it was chosen.
+  Figures outside the range are bold, in the warning colour.
+- **A chart** of every logger's readings, the warmest darker, the range dashed, the heat map's time marked, and the
+  first and last times in the study's zone, when there's room for it (it can be left off).
+
+The view is laid out to fit: the table loses its least needed columns when it's too wide (how the files were read when
+every one was read alike, what each logger is for, the mean kinetic temperature, then the mean), and the text gets
+smaller, from 2.2 mm down to 1.8 mm, until every logger fits, with the chart if it can. The summary sits above the
+table, or in a column of its own beside it when there's room, and the table runs on down more columns on a wide view.
+A study of 70 loggers fits A3, landscape or portrait, with its chart. When the loggers don't all fit (70 on A4, say),
+the sheet shows those that do and says how many more there are and the paper they'd all fit on, and so does the
+print dialog. A black and white sheet draws the heat map in greys, light for cold and dark for warm.
+
 ## The layout format
 
 The format is FinnDraw's contract with FinnWMS: our own JSON, version 1, described by the JSON
@@ -856,8 +890,12 @@ The rules that matter:
   8000 wide, at the largest standard scale it fits), with `shape` `circle` to draw it in a circle (`widthMm` is
   then its diameter) or `rectangle`, the default, so a file from before circles reads as it did; `{ kind:
   "face", buildingId, edge, title }` or `{ kind: "face", wallId, face, title }` for a building face or a
-  wall seen square on (a wall's `front` is its right side, looking from its start to its end); or `{ kind: "3d", yawDeg, pitchDeg, title }` for a
-  picture of the 3D view. A section's `label` is its letter and a detail's its number, by default in order
+  wall seen square on (a wall's `front` is its right side, looking from its start to its end); `{ kind: "3d", yawDeg, pitchDeg, title }` for a
+  picture of the 3D view; or `{ kind: "results", studyId, heatMap, heatAt, heatHeight, heatScale, chart, title }` for
+  a mapping study's results, `heatMap` being what the heat map on the plan shows (`max`, the default, `mean`, `min`,
+  `time` or `none`), `heatAt` its time for `time` (ISO 8601 with its offset or `Z`), `heatHeight` the nth logger
+  from the bottom (every height when it's left out), `heatScale` `range` (the default) or `readings`, and `chart`
+  false to leave the chart off. A section's `label` is its letter and a detail's its number, by default in order
   on the sheet. Readers can ignore all of these.
 - **Title block.** `titleBlock` (top level, optional) is the company's own title block on every sheet:
   `{ company, logo: { dataUrl, widthPx, heightPx }, lines, fields: [{ label, value }], note }`, with up
@@ -1080,7 +1118,7 @@ The tools:
 | `bill_of_materials` | The racking and equipment take-off, counted from the layout, optionally as CSV |
 | `compare_layouts` | What changed between two layout files: added, removed, moved, resized and otherwise changed |
 | `add_revision` | A revision on the layout's revision list, which a printed sheet's title block shows |
-| `add_sheet`, `list_sheets`, `update_sheet`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, a section, a detail in a rectangle or a circle, a dock face or wall, or the 3D view); the sheets read back, each view as it will be drawn (a detail's mark, shape, centre, scale and how much of the plan it shows); a sheet changed by its id, its own settings and its details by their marks (moved, resized, reshaped, added or removed; what `list_sheets` gives back, handed to it, changes nothing); the company's own title block |
+| `add_sheet`, `list_sheets`, `update_sheet`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, a section, a detail in a rectangle or a circle, a dock face or wall, the 3D view, or a mapping study's results with its heat map on the plan); the sheets read back, each view as it will be drawn (a detail's mark, shape, centre, scale and how much of the plan it shows; a study's summary, heat map, how many loggers fit and the paper they'd all fit on); a sheet changed by its id, its own settings, its details by their marks (moved, resized, reshaped, added or removed; what `list_sheets` gives back, handed to it, changes nothing) and its study results by the study (heat map, time, height, colours, chart; added or removed); the company's own title block |
 
 Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
 file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any
@@ -1191,8 +1229,12 @@ Not built yet, in no particular order:
 - Plan labels that don't fit across their shape now show the zone's code or nothing; placing them
   better, or showing them on hover, would still help on busy plans.
 - More logger formats (Testo, LogTag, ELPRO), and the zone each writes, once there are real exports to
-  test against. Printed sheets don't carry a study's results yet, so its times and zone only show in
-  the editor and over MCP.
+  test against.
+- A study's results carried over more than one sheet: a big study on A4 shows the loggers that fit and says which
+  paper takes them all, but its table can't yet run on to a second sheet. Also a heat map from more than one study's
+  results on the same sheet (each study draws its own; the plan hides only the first one's position labels), the
+  heat maps of several logger heights side by side, and figures outside the range marked by more than colour and
+  weight on a black and white sheet.
 - On FinnWMS's side: directing goods to a sorter's destinations and lighting a bin's pick-to-light
   module (it keeps both since open_tms #235, but nothing uses them yet), and a yard view of trailers in its
   yard locations (WMS-DCK-08).

@@ -419,6 +419,42 @@ describe('MCP server', () => {
     await expect(call('import_mapping_results', { path: 's.json', studyId: st.id, files: [{ path: 'L01-1.csv' }], timeZone: 'Nowhere' })).rejects.toThrow(/isn't a time zone/);
   });
 
+  it('puts a mapping study\'s results on a sheet, and changes them by the study', async () => {
+    await call('create_site', { path: 's.json', name: 'x', timeZone: 'Europe/London' });
+    await call('add_building', { path: 's.json', rect: { x: 0, y: 0, width: 20000, depth: 20000 }, heightMm: 3000 });
+    const { added: z } = await call('add_zone', { path: 's.json', name: 'Chilled', zoneType: 'chilled', rect: { x: 0, y: 0, width: 20000, depth: 20000 } });
+    const { added: st } = await call('plan_mapping_study', { path: 's.json', zoneId: z.id, doors: false });
+    const rows = (v: (k: number) => number) => ['Time,Temperature (°C)', ...Array.from({ length: 12 }, (_, k) => `2026-11-02 08:${String(k * 5).padStart(2, '0')}:00,${v(k)}`)].join('\n');
+    writeFileSync(join(root, 'L01-1.csv'), rows(() => 5));
+    writeFileSync(join(root, 'L01-2.csv'), rows((k) => (k === 3 ? 9.5 : 6)));
+    await call('import_mapping_results', { path: 's.json', studyId: st.id, files: [{ path: 'L01-1.csv' }, { path: 'L01-2.csv' }] });
+
+    const { sheet, views } = await call('add_sheet', { path: 's.json', title: 'Mapping report', panels: [{ kind: 'results', studyId: st.id }] });
+    expect(sheet.panels).toEqual([{ kind: 'results', studyId: st.id }]);
+    expect(views[0]).toMatchObject({
+      kind: 'results', title: 'Mapping results: Chilled mapping', readings: true, loggersShown: views[0].loggers, chart: true,
+      heatMap: { shows: 'Highest of the study, every height', coloursAcross: "the zone's range", lowC: 2, highC: 8 },
+    });
+    expect(views[0].summary).toContain('Highest: 9.5 °C, L01-2 at 1.2 m, 2026-11-02 08:15 +00:00');
+    expect(views[0].summary).toContain('Above 8 °C: 5 min in all, 1 logger');
+
+    // A time without an offset is in the study's zone, and kept with it.
+    const changed = await call('update_sheet', { path: 's.json', id: sheet.id, results: [{ studyId: st.id, heatMap: 'time', heatAt: '2026-11-02 08:15', heatHeight: 2, chart: false }] });
+    expect(changed.sheet.panels[0]).toEqual({ kind: 'results', studyId: st.id, heatMap: 'time', heatAt: '2026-11-02T08:15:00Z', heatHeight: 2, chart: false });
+    expect(changed.views[0].heatMap).toMatchObject({ shows: 'At 2026-11-02 08:15 +00:00, logger 2 from the bottom', at: '2026-11-02T08:15:00Z' });
+    expect(changed.views[0].chart).toBe(false);
+    // Back to the defaults, which are left out.
+    const back = await call('update_sheet', { path: 's.json', id: sheet.id, results: [{ studyId: st.id, heatMap: 'max', heatHeight: 0, chart: true }] });
+    expect(back.sheet.panels[0]).toEqual({ kind: 'results', studyId: st.id });
+    expect(await callError('update_sheet', { path: 's.json', id: sheet.id, results: [{ studyId: st.id, heatMap: 'time' }] })).toMatch(/needs heatAt/);
+    expect(await callError('update_sheet', { path: 's.json', id: sheet.id, results: [{ studyId: st.id, heatAt: 'Tuesday' }] })).toMatch(/isn't a date and time/);
+    expect(await callError('add_sheet', { path: 's.json', panels: [{ kind: 'results', studyId: z.id }] })).toMatch(/mapping study's id/);
+    const gone = await call('update_sheet', { path: 's.json', id: sheet.id, results: [{ studyId: st.id, remove: true }] });
+    expect(gone.sheet.panels).toBeUndefined();
+    const listed = await call('list_sheets', { path: 's.json' });
+    expect(listed.sheets[0].views).toEqual([]);
+  });
+
   it('leaves the picture out of a picture element it returns', async () => {
     await call('create_site', { path: 's.json', name: 'x' });
     const { added } = await call('add_element', { path: 's.json', element: { type: 'underlay', image: { mediaType: 'image/png', widthPx: 10, heightPx: 10, dataUrl: `data:image/png;base64,${'A'.repeat(4000)}` }, position: [0, 0], mmPerPx: 10 } });

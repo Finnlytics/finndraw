@@ -183,6 +183,10 @@ export function validateLayout(data: unknown, wms: () => WmsExport = () => deriv
         warn(`Sheet ${sh.title || sh.id}: its face elevation is of a building face or wall that isn't in the layout`);
       }
       if (p.kind === 'section' && !(p.from && p.to)) warn(`Sheet ${sh.title || sh.id}: a section needs a line to cut along`);
+      if (p.kind === 'results') {
+        const st = layout.elements.find((e) => e.id === p.studyId && e.type === 'mapping_study');
+        if (!st) warn(`Sheet ${sh.title || sh.id}: its results are of a mapping study that isn't in the layout${p.studyId ? ` (${p.studyId})` : ''}`);
+      }
     }
   }
 

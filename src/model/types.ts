@@ -49,11 +49,12 @@ export interface TitleBlock {
 
 /**
  * Another view on a sheet beside the plan: a racking run's elevation, seen from its front or back, a picture of the
- * 3D view from a direction, a section through the building, a detail of the plan at a larger scale, or a building
- * face (a dock face) or wall seen square on. Added within v1; section, detail and face were added later in v1.
+ * 3D view from a direction, a section through the building, a detail of the plan at a larger scale, a building
+ * face (a dock face) or wall seen square on, or a temperature mapping study's results. Added within v1; section,
+ * detail, face and results were added later in v1.
  */
 export interface SheetPanel {
-  kind: 'elevation' | '3d' | 'section' | 'detail' | 'face';
+  kind: 'elevation' | '3d' | 'section' | 'detail' | 'face' | 'results';
   /** For an elevation: the racking run. */
   runId?: string;
   /** For an elevation: the face it's seen from. For a wall's face elevation: its right (front) or left (back). Default front. */
@@ -84,6 +85,21 @@ export interface SheetPanel {
   wallId?: string;
   /** For a section or detail: its mark on the plan (A for section A-A, 1 for detail 1). Default by order on the sheet. */
   label?: string;
+  /** For a study's results: the mapping study. Added later in v1, as are the fields after it. */
+  studyId?: string;
+  /**
+   * For a study's results: what the heat map over its zone on the plan shows: the study's highest reading at each
+   * position (the default), its mean or lowest, the readings at `heatAt`, or no heat map.
+   */
+  heatMap?: 'max' | 'mean' | 'min' | 'time' | 'none';
+  /** For a heat map at a time: the time, ISO 8601 with its offset or Z. */
+  heatAt?: string;
+  /** For a study's results: the heat map at one logger height, the nth from the bottom (1 is the lowest). Default every height. */
+  heatHeight?: number;
+  /** For a study's results: the heat map's colours across the zone's temperature range (the default) or the readings' own. */
+  heatScale?: 'range' | 'readings';
+  /** For a study's results: a chart of every logger's readings, when there's room for it. Default true. */
+  chart?: boolean;
 }
 
 /** One revision of the drawing, as a revision list on a drawing has it. */

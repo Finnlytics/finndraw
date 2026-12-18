@@ -182,7 +182,7 @@
             "type": "boolean"
           },
           "panels": {
-            "description": "More views on the sheet beside the plan, up to three: a racking run's elevation from its front or back, a picture of the 3D view, a section through the building, a detail of the plan at a larger scale, or a building face or wall seen square on. Added within version 1.",
+            "description": "More views on the sheet beside the plan, up to three: a racking run's elevation from its front or back, a picture of the 3D view, a section through the building, a detail of the plan at a larger scale, a building face or wall seen square on, or a temperature mapping study's results. Added within version 1.",
             "type": "array",
             "maxItems": 3,
             "items": {
@@ -201,7 +201,8 @@
                     "3d",
                     "section",
                     "detail",
-                    "face"
+                    "face",
+                    "results"
                   ]
                 },
                 "runId": {
@@ -265,6 +266,40 @@
                 "label": {
                   "type": "string",
                   "maxLength": 4
+                },
+                "studyId": {
+                  "description": "For a study's results: the mapping study. Added within version 1, as are heatMap, heatAt, heatHeight, heatScale and chart.",
+                  "$ref": "#/$defs/id"
+                },
+                "heatMap": {
+                  "description": "For a study's results: what the heat map over the study's zone on the plan shows: the highest reading at each position (the default), the mean, the lowest, the readings at heatAt, or no heat map.",
+                  "enum": [
+                    "max",
+                    "mean",
+                    "min",
+                    "time",
+                    "none"
+                  ]
+                },
+                "heatAt": {
+                  "description": "For a heat map at a time: ISO 8601 date and time with its offset or Z.",
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+                },
+                "heatHeight": {
+                  "description": "For a study's results: the heat map at one logger height, the nth from the bottom. Default every height.",
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "heatScale": {
+                  "enum": [
+                    "range",
+                    "readings"
+                  ]
+                },
+                "chart": {
+                  "description": "For a study's results: a chart of every logger's readings when there's room. Default true.",
+                  "type": "boolean"
                 }
               }
             }

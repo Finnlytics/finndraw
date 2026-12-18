@@ -7,7 +7,7 @@ import type { Collector } from './checks';
 import { zoneSettings } from './defaults';
 import { findElement } from './geometry';
 import { loggerPositions } from './mapping';
-import { formatInZone, isoInZone, localTimes, normaliseZone, zoneLabel } from './timezones';
+import { formatInZone, isoInZone, localTimes, normaliseZone, wallToInstant, zoneLabel } from './timezones';
 import type { Layout, LoggerReadings, MappingLogger, MappingResults, MappingStudy, Point, TemperatureRange } from './types';
 import { bounds, dist, pointInPolygon } from './vec2';
 
@@ -93,6 +93,27 @@ export function studyIso(results: MappingResults | undefined, ms: number): strin
   return results?.timeZone ? isoInZone(ms, results.timeZone) : isoOf(ms);
 }
 
+/**
+ * A time given for a study, as a person or a sheet writes it: ISO 8601 with an offset or Z is that instant; without
+ * one it's a time in the study's zone (or as the loggers wrote it, for older results). Null when it isn't a time.
+ */
+export function parseStudyTime(results: MappingResults | undefined, text: string): number | null {
+  const m = text.trim().match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?$/i);
+  if (!m) return null;
+  const wall = Date.parse(`${m[1]}T${m[2]}Z`);
+  if (Number.isNaN(wall)) return null;
+  if (m[3]) {
+    const ms = Date.parse(`${m[1]}T${m[2]}${m[3].toUpperCase() === 'Z' ? 'Z' : m[3].replace(/^([+-]\d{2})(\d{2})$/, '$1:$2')}`);
+    return Number.isNaN(ms) ? null : ms;
+  }
+  return results?.timeZone ? wallToInstant(results.timeZone, wall).ms : wall;
+}
+
+/** A time on a study as a sheet keeps it: ISO 8601 with the offset in the study's zone, or with Z for older results kept as written. */
+export function studyInstant(results: MappingResults | undefined, ms: number): string {
+  return results?.timeZone ? isoInZone(ms, results.timeZone) : `${isoOf(ms)}Z`;
+}
+
 /** What a study's times are in, for a person to read. */
 export function studyZoneText(results: MappingResults | undefined): string {
   return results?.timeZone ? zoneLabel(results.timeZone) : 'As the loggers wrote them (no time zone)';
@@ -155,8 +176,10 @@ export interface LoggerStats {
   stepS: number;
   below: number;
   above: number;
-  /** Time spent outside the range, counting each reading until the next. */
+  /** Time spent outside the range, counting each reading until the next, and of that the time above and below it. */
   outsideS: number;
+  aboveS: number;
+  belowS: number;
   /** The longest unbroken run outside the range, in seconds. */
   longestOutsideS: number;
   /** When the first reading outside the range was, in ms, if any. */
@@ -175,7 +198,7 @@ export function loggerStats(results: MappingResults, s: LoggerReadings, range?: 
   const ms = seriesTimes(results, s);
   const steps = s.t.slice(1).map((t, i) => t - s.t[i]);
   const stepS = median(steps) || 0;
-  let minC = Infinity, maxC = -Infinity, minAt = 0, maxAt = 0, sum = 0, below = 0, above = 0, outsideS = 0, run = 0, longest = 0;
+  let minC = Infinity, maxC = -Infinity, minAt = 0, maxAt = 0, sum = 0, below = 0, above = 0, outsideS = 0, aboveS = 0, belowS = 0, run = 0, longest = 0;
   let firstOutside: number | undefined;
   for (let k = 0; k < n; k++) {
     const v = s.c[k];
@@ -185,8 +208,8 @@ export function loggerStats(results: MappingResults, s: LoggerReadings, range?: 
     const dt = k < n - 1 ? Math.min(steps[k], stepS * 3 || steps[k]) : stepS;
     const out = range ? (v < range.minC ? -1 : v > range.maxC ? 1 : 0) : 0;
     if (out) {
-      if (out < 0) below++;
-      else above++;
+      if (out < 0) { below++; belowS += dt; }
+      else { above++; aboveS += dt; }
       outsideS += dt;
       run += dt;
       longest = Math.max(longest, run);
@@ -195,7 +218,7 @@ export function loggerStats(results: MappingResults, s: LoggerReadings, range?: 
   }
   return {
     loggerId: s.loggerId, n, minC, maxC, meanC: sum / n, mktC: meanKinetic(s.c), minAt, maxAt, first: ms[0], last: ms[n - 1], stepS,
-    below, above, outsideS, longestOutsideS: longest, ...(firstOutside !== undefined ? { firstOutside } : {}),
+    below, above, outsideS, aboveS, belowS, longestOutsideS: longest, ...(firstOutside !== undefined ? { firstOutside } : {}),
   };
 }
 

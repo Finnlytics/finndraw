@@ -11,6 +11,7 @@ import {
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
   dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText, newSheet, runElevation, PAPER_SIZES,
   type ElementType, type RackingRun, finnWmsReadiness, type Dimension, type Sheet, type SheetPanel, faceElevation, panelMarks, panelTitle, sectionAcross, sectionView, detailWindow, sheetView,
+  panelHeat, resultsView, resultsFitOn, parseStudyTime, studyInstant,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -188,10 +189,16 @@ Drawings for contractors and suppliers
   view in a matching circle, widthMm being the diameter (default rectangle); { kind face, buildingId and edge, or wallId and
   face front|back, title } for a building face (a dock face) or wall seen square on from outside, with its door
   openings, doors, levellers' lips, shelters and restraints, the door centres, widths and length, and the
-  heights of the sills (dock height), door heads, shelters and wall dimensioned; or { kind 3d, yawDeg, pitchDeg,
-  title } for a picture of the 3D view. add_sheet adds one and list_sheets reads them back, with each detail's
-  mark, shape, scale and size as drawn; update_sheet changes one by its id, its own settings and its details by
-  their marks (move, resize, reshape, add, remove). Printing is in the editor (Drawings, then Print or save as PDF).
+  heights of the sills (dock height), door heads, shelters and wall dimensioned; { kind 3d, yawDeg, pitchDeg,
+  title } for a picture of the 3D view; or { kind results, studyId, heatMap max|mean|min|time|none, heatAt, heatHeight,
+  heatScale range|readings, chart, title } for a mapping study's results: a heat map over its zone on the plan (default
+  the highest at each position, every height, across the zone's range), a summary (range, time above and below, lowest
+  and highest with the logger and when, in the study's time zone with offsets), a row per logger (label, height, place,
+  what it's for, lowest, mean, highest, MKT, time outside, file and how its times were read) and a chart when there's
+  room. It takes twice the room of the other views, and the plan half the sheet; heatAt is ISO 8601 with its offset.
+  add_sheet adds one and list_sheets reads them back, with each detail's mark, shape, scale and size as drawn and how
+  many of a study's loggers fit; update_sheet changes one by its id, its own settings, its details by their marks
+  (move, resize, reshape, add, remove) and its study results by their studyId. Printing is in the editor (Drawings, then Print or save as PDF).
 - titleBlock (top level, optional): the company's own title block on every sheet: { company, logo { dataUrl,
   widthPx, heightPx }, lines (up to four), fields [{ label, value }] (up to four), note }. set_title_block sets
   all but the logo, which is added in the editor.
@@ -333,6 +340,19 @@ export function sheetViews(l: Layout, sheet: Sheet): Record<string, unknown>[] {
       const face = faceElevation(l, p);
       return { kind: p.kind, title, ...(face && { dimensions: figures(face.dimensions) }) };
     }
+    if (p.kind === 'results') {
+      // What the sheet prints of the study: its heat map, how many loggers fit, the chart, and the paper they'd all fit on.
+      const rv = resultsView(l, sheet, i, 'metric');
+      if (!rv) return { kind: p.kind, title, studyId: p.studyId ?? null, note: 'No such mapping study in the layout' };
+      const h = panelHeat(l, p);
+      return {
+        kind: p.kind, title, studyId: rv.study.id, readings: !!rv.study.results,
+        heatMap: h ? { shows: h.text, ...(h.timeMs !== undefined ? { at: studyInstant(rv.study.results, h.timeMs) } : {}), coloursAcross: h.across, lowC: Math.round(h.lo * 10) / 10, highC: Math.round(h.hi * 10) / 10 } : null,
+        summary: rv.report.summary.map((x) => `${x.label}: ${x.value}`),
+        loggers: rv.layout.total, loggersShown: rv.layout.shown, columns: rv.layout.columns.map((c) => c.head), chart: !!rv.layout.chart, textMm: rv.layout.font,
+        ...(rv.layout.shown < rv.layout.total ? { allFitOn: resultsFitOn(l, sheet, i, 'metric') ?? null } : {}),
+      };
+    }
     if (p.kind === 'detail' && p.center && areas[i]) {
       // Its scale, and how much of the plan it shows: a circle's diameter, or the view's width and height.
       const w = detailWindow(p, areas[i].view.w, areas[i].view.h);
@@ -355,6 +375,40 @@ function detailWith(panel: SheetPanel, fields: Partial<SheetPanel>): SheetPanel 
   if (next.scale === 0) delete next.scale;
   if (next.shape === 'rectangle') delete next.shape;
   if (next.label === '') delete next.label;
+  if (next.title === '') delete next.title;
+  return next;
+}
+
+/** A results view's settings as add_sheet and update_sheet take them. */
+const resultsFields = {
+  studyId: z.string().optional().describe('For study results: the mapping_study'),
+  heatMap: z.enum(['max', 'mean', 'min', 'time', 'none']).optional().describe('For study results: the heat map over the zone on the plan, the study\'s highest at each position (the default), mean or lowest, the readings at heatAt, or none'),
+  heatAt: z.string().optional().describe('For heatMap time: ISO 8601, with an offset or Z, or without one for a time in the study\'s zone'),
+  heatHeight: z.number().int().min(1).optional().describe('For study results: the heat map at the nth logger from the bottom (1 the lowest); default every height'),
+  heatScale: z.enum(['range', 'readings']).optional().describe('For study results: colours across the zone\'s range (the default) or the readings'),
+  chart: z.boolean().optional().describe('For study results: false leaves the chart of the readings off; it\'s drawn when there\'s room'),
+};
+
+/**
+ * A results view with changes made to it: the study checked, a time read in the study's zone when it has no offset and
+ * kept with the offset, and defaults (the highest, every height, the zone's range, the chart) kept by leaving them out.
+ */
+function resultsWith(l: Layout, panel: SheetPanel, fields: Partial<SheetPanel> & { heatAt?: string; heatHeight?: number }): SheetPanel {
+  const given = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Partial<SheetPanel>;
+  const next: SheetPanel = { ...panel, ...given, kind: 'results' };
+  const st = findElement(l, next.studyId, 'mapping_study');
+  if (!st) throw new Error(`Study results need a mapping study's id: ${next.studyId ?? 'none given'} isn't one`);
+  if (next.heatAt === '' || (given.heatMap && given.heatMap !== 'time' && given.heatAt === undefined)) delete next.heatAt;
+  if (next.heatAt !== undefined) {
+    const ms = parseStudyTime(st.results, next.heatAt);
+    if (ms === null) throw new Error(`heatAt ${next.heatAt} isn't a date and time: give it as 2026-10-25T01:30, with an offset or Z if it isn't in the study's zone`);
+    next.heatAt = studyInstant(st.results, ms);
+  }
+  if (next.heatMap === 'time' && !next.heatAt) throw new Error('A heat map at a time needs heatAt');
+  if (next.heatMap === 'max') delete next.heatMap;
+  if (next.heatHeight === 0) delete next.heatHeight;
+  if (next.heatScale === 'range') delete next.heatScale;
+  if (next.chart === true) delete next.chart;
   if (next.title === '') delete next.title;
   return next;
 }
@@ -1130,7 +1184,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('add_sheet', {
-    description: 'Add a printable sheet to the layout, which the editor prints (Drawings, then Print or save as PDF): its title, paper, orientation, scale and what it leaves out, and up to three views beside the plan: a racking run\'s elevation from its front or back, a section through the building along a line (marked A-A on the plan), a detail of the plan at a larger scale in a rectangle or a circle (marked 1), a building face (a dock face) or a wall seen square on with its doors, levellers, shelters and their heights, or a picture of the 3D view. Returns the sheet, for each elevation, section and face what it dimensions, as it will be drawn, and for each detail its scale and how much of the plan it shows.',
+    description: 'Add a printable sheet to the layout, which the editor prints (Drawings, then Print or save as PDF): its title, paper, orientation, scale and what it leaves out, and up to three views beside the plan: a racking run\'s elevation from its front or back, a section through the building along a line (marked A-A on the plan), a detail of the plan at a larger scale in a rectangle or a circle (marked 1), a building face (a dock face) or a wall seen square on with its doors, levellers, shelters and their heights, a picture of the 3D view, or a temperature mapping study\'s results (kind results, studyId): its heat map over the zone on the plan (the study\'s highest by default, its mean or lowest, or at a time), its summary (range, time above and below, lowest and highest with when, in the study\'s time zone), every logger\'s place, figures and how its file was read, and a chart when there\'s room. Returns the sheet, for each elevation, section and face what it dimensions, as it will be drawn, for each detail its scale and how much of the plan it shows, and for study results how many loggers fit and on which paper they all would.',
     inputSchema: {
       path: pathArg,
       title: z.string().optional().describe('Default General arrangement'),
@@ -1142,7 +1196,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
       drawnBy: z.string().optional(),
       hiddenTypes: z.array(z.string()).optional().describe('Element types left off the sheet'),
       panels: z.array(z.object({
-        kind: z.enum(['elevation', '3d', 'section', 'detail', 'face']),
+        kind: z.enum(['elevation', '3d', 'section', 'detail', 'face', 'results']),
         runId: z.string().optional().describe('For an elevation: the racking run'),
         face: z.enum(['front', 'back']).optional().describe('For an elevation: the run\'s face. For a wall\'s face elevation: front is its right side looking from start to end, back its left'),
         title: z.string().optional(),
@@ -1161,6 +1215,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
         edge: z.number().int().min(0).optional(),
         wallId: z.string().optional().describe('For a face elevation: a wall element instead of a building face'),
         label: z.string().max(4).optional().describe('For a section or detail: its mark, default A, B, C or 1, 2, 3 in order'),
+        ...resultsFields,
       })).max(3).optional(),
     },
   }, wrap(({ path, panels, hiddenTypes, ...rest }) => {
@@ -1174,6 +1229,10 @@ export function createServer(o: ServerOptions = {}): McpServer {
         }
         if (p.kind === 'detail' && !p.center) throw new Error('A detail needs its center');
         if (p.kind === 'face' && !faceElevation(l, p)) throw new Error('A face elevation needs a building and an edge of it, or a wall, that the layout has');
+        if (p.kind === 'results') {
+          const { heatHeight, heatAt, ...q } = p;
+          return resultsWith(l, { kind: 'results' }, { ...q, ...(heatHeight !== undefined ? { heatHeight } : {}), ...(heatAt !== undefined ? { heatAt } : {}) });
+        }
         return p;
       });
       const sheet = newSheet({ ...rest, ...(hiddenTypes?.length ? { hiddenTypes: hiddenTypes as ElementType[] } : {}), ...(given.length ? { panels: given } : {}) });
@@ -1203,7 +1262,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   }));
 
   server.registerTool('update_sheet', {
-    description: 'Change a printable sheet, by its id: its own settings as add_sheet takes them (title, paper, orientation, scale, colour, drawing number, drawn by, what it leaves out), and its details, each by its mark as list_sheets gives it (1, 2, 3, or its own label): move one (center), resize it (widthMm, or a scale of its own; scale 0 goes back to the largest standard scale its width fits), change its shape, label or title, or remove it; a detail without a mark is added, as add_sheet adds one. Marks are read as the sheet stands before the change, and a detail without a label of its own takes its number from its place, so removing one can renumber those after it. Returns the sheet and its views as list_sheets does.',
+    description: 'Change a printable sheet, by its id: its own settings as add_sheet takes them (title, paper, orientation, scale, colour, drawing number, drawn by, what it leaves out), and its details, each by its mark as list_sheets gives it (1, 2, 3, or its own label): move one (center), resize it (widthMm, or a scale of its own; scale 0 goes back to the largest standard scale its width fits), change its shape, label or title, or remove it; a detail without a mark is added, as add_sheet adds one. A mapping study\'s results view is changed by its studyId in results (its heat map, time, height, colours, chart or title), added when the sheet hasn\'t one for that study, or removed. Marks are read as the sheet stands before the change, and a detail without a label of its own takes its number from its place, so removing one can renumber those after it. Returns the sheet and its views as list_sheets does.',
     inputSchema: {
       path: pathArg,
       id: z.string().describe('The sheet\'s id, as add_sheet or list_sheets gives it'),
@@ -1225,8 +1284,16 @@ export function createServer(o: ServerOptions = {}): McpServer {
         label: z.string().max(4).optional().describe('Its mark; an empty string goes back to its number in order'),
         title: z.string().optional().describe('Its title on the sheet; an empty string goes back to Detail and its mark'),
       })).max(3).optional(),
+      results: z.array(z.object({
+        ...resultsFields,
+        studyId: z.string().describe('The mapping study: its results view on the sheet is changed, or added when there isn\'t one'),
+        remove: z.boolean().optional().describe('Remove the study\'s results view'),
+        heatHeight: z.number().int().min(0).optional().describe('The heat map at the nth logger from the bottom (1 the lowest), or 0 for every height'),
+        heatAt: z.string().optional().describe('For heatMap time: ISO 8601, with an offset or Z, or without one for a time in the study\'s zone; an empty string takes it off'),
+        title: z.string().optional().describe('Its title on the sheet; an empty string goes back to Mapping results and the study\'s name'),
+      })).max(3).optional(),
     },
-  }, wrap(({ path, id, details, hiddenTypes, drawingNumber, drawnBy, ...rest }) => {
+  }, wrap(({ path, id, details, results, hiddenTypes, drawingNumber, drawnBy, ...rest }) => {
     let out: unknown = null;
     change(path, (l) => {
       const sheet = (l.sheets ?? []).find((s) => s.id === id);
@@ -1263,6 +1330,14 @@ export function createServer(o: ServerOptions = {}): McpServer {
         }
         if (remove) removed.add(i);
         else panels[i] = detailWith(panels[i], fields);
+      }
+      for (const { studyId, remove, ...fields } of results ?? []) {
+        const i = panels.findIndex((p, k) => !removed.has(k) && p.kind === 'results' && p.studyId === studyId);
+        if (remove) {
+          if (i < 0) throw new Error(`Sheet ${id} has no results view of study ${studyId}`);
+          removed.add(i);
+        } else if (i < 0) added.push(resultsWith(l, { kind: 'results' }, { studyId, ...fields }));
+        else panels[i] = resultsWith(l, panels[i], fields);
       }
       const next = [...panels.filter((_, k) => !removed.has(k)), ...added];
       if (next.length > 3) throw new Error(`A sheet has up to three views beside the plan: this would give it ${next.length}`);
