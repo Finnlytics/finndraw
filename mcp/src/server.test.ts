@@ -47,7 +47,7 @@ describe('MCP server', () => {
       'add_mezzanine', 'add_racking_run', 'add_revision', 'add_sheet', 'add_wall', 'add_yard_element', 'add_zone', 'auto_dimensions', 'bill_of_materials',
       'check_swept_path', 'compare_layouts', 'create_site', 'describe_checks',
       'describe_format', 'export_wms', 'generate_site', 'get_element', 'import_dxf', 'import_mapping_results', 'list_components', 'list_elements', 'list_sheets',
-      'mapping_results', 'plan_mapping_study', 'remove_element', 'set_title_block', 'update_element', 'validate', 'yard_report',
+      'mapping_results', 'plan_mapping_study', 'remove_element', 'set_title_block', 'update_element', 'update_sheet', 'validate', 'yard_report',
     ]);
   });
 
@@ -117,6 +117,68 @@ describe('MCP server', () => {
     const tb = await call('set_title_block', { path: 'b.finndraw.json', company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
     expect(tb.titleBlock).toEqual({ company: 'Acme Storage', fields: [{ label: 'Checked by', value: 'JS' }] });
     expect((await call('set_title_block', { path: 'b.finndraw.json', note: 'Not for construction' })).titleBlock.company).toBe('Acme Storage');
+  });
+
+  it('changes a sheet and its details by id and mark, round-tripping with list_sheets', async () => {
+    const path = 'sheets.finndraw.json';
+    await call('create_site', { path, name: 'Sheets' });
+    await call('add_building', { path, rect: { x: 0, y: 0, width: 40000, depth: 30000 } });
+    const { sheet } = await call('add_sheet', { path, title: 'Details', drawingNumber: 'FD-010', panels: [
+      { kind: 'detail', center: [6000, 10000], widthMm: 3000, shape: 'circle' },
+      { kind: 'section', looking: 'north', at: 15000 },
+      { kind: 'detail', center: [20000, 10000], scale: 50 },
+    ] });
+    const read = async () => (await call('list_sheets', { path, id: sheet.id })).sheets[0];
+    const before = await read();
+    expect(before.views.filter((v: { kind: string }) => v.kind === 'detail').map((v: { mark: string }) => v.mark)).toEqual(['1', '2']);
+
+    // What list_sheets gives back, handed to update_sheet, changes nothing: the sheet as kept and each view as drawn.
+    const same = await call('update_sheet', { path, id: sheet.id, details: before.sheet.panels
+      .filter((p: { kind: string }) => p.kind === 'detail')
+      .map(({ kind: _, ...p }: { kind: string }, k: number) => ({ mark: String(k + 1), ...p })) });
+    expect(same.sheet).toEqual(before.sheet);
+    expect(same.views).toEqual(before.views);
+    // And a detail's view as drawn (centre, shape and scale), handed back, draws the same.
+    const view = before.views[2];
+    const asDrawn = await call('update_sheet', { path, id: sheet.id, details: [{ mark: view.mark, center: view.center, shape: view.shape, scale: view.scale }] });
+    expect(asDrawn.views).toEqual(before.views);
+    expect(await read()).toEqual(asDrawn);
+
+    // Move detail 1, resize detail 2 to its width at Fit, and change the sheet's own settings.
+    const moved = await call('update_sheet', { path, id: sheet.id, title: 'Dock details', paper: 'A2', scale: 200, drawingNumber: '', hiddenTypes: ['zone'], details: [
+      { mark: '1', center: [8000, 12000] }, { mark: '2', widthMm: 20000, scale: 0 },
+    ] });
+    expect(moved.sheet).toMatchObject({ title: 'Dock details', paper: 'A2', scale: 200, hiddenTypes: ['zone'] });
+    expect('drawingNumber' in moved.sheet).toBe(false);
+    // On A2 its view is bigger, so its 3 m takes a larger circle at the scale that fits.
+    expect(moved.views[0]).toMatchObject({ mark: '1', shape: 'circle', center: [8000, 12000] });
+    expect(moved.views[0].diameterMm).toBeGreaterThan(before.views[0].diameterMm);
+    expect(moved.sheet.panels[2]).toEqual({ kind: 'detail', center: [20000, 10000], widthMm: 20000 });
+    expect(moved.views[2].scale).toBeGreaterThan(50);
+    expect(moved.views[2].widthMm).toBeGreaterThanOrEqual(20000);
+    // A circle made a rectangle keeps no shape, as the editor keeps one, and draws as a rectangle.
+    const square = await call('update_sheet', { path, id: sheet.id, details: [{ mark: '1', shape: 'rectangle', label: '7', title: 'Door 3' }] });
+    expect(square.sheet.panels[0]).toEqual({ kind: 'detail', center: [8000, 12000], widthMm: 3000, label: '7', title: 'Door 3' });
+    expect(square.views[0]).toMatchObject({ mark: '7', title: 'Door 3', shape: 'rectangle' });
+    expect((await read()).views).toEqual(square.views);
+    // The other detail, with no label of its own, is now detail 1.
+    expect(square.views[2]).toMatchObject({ mark: '1', title: 'Detail 1' });
+
+    // Unknown ids and marks are refused, and the file is left as it was.
+    const kept = readFileSync(join(root, path), 'utf8');
+    expect(await callError('update_sheet', { path, id: 'nope', title: 'X' })).toMatch(/No sheet nope: the layout has /);
+    expect(await callError('update_sheet', { path, id: sheet.id, details: [{ mark: '2', center: [0, 0] }] })).toMatch(new RegExp(`Sheet ${sheet.id} has no detail 2: its details are 7, 1`));
+    expect(await callError('update_sheet', { path, id: sheet.id, details: [{ mark: 'A', remove: true }] })).toMatch(/has no detail A/);
+    expect(await callError('update_sheet', { path, id: sheet.id, details: [{ widthMm: 2000 }] })).toMatch(/new detail needs its center/);
+    expect(await callError('update_sheet', { path, id: sheet.id, details: [{ center: [0, 0] }] })).toMatch(/up to three views/);
+    expect(await callError('update_sheet', { path, id: sheet.id, details: [{ mark: '7', shape: 'oval' }] })).toBeTruthy();
+    expect(readFileSync(join(root, path), 'utf8')).toBe(kept);
+
+    // Remove one and add one in the same change: marks are read before it, and the new detail goes last.
+    const swapped = await call('update_sheet', { path, id: sheet.id, details: [{ mark: '7', remove: true }, { center: [30000, 20000], shape: 'circle', widthMm: 4000 }] });
+    expect(swapped.sheet.panels.map((p: { kind: string }) => p.kind)).toEqual(['section', 'detail', 'detail']);
+    expect(swapped.views.filter((v: { kind: string }) => v.kind === 'detail').map((v: { mark: string; shape: string }) => [v.mark, v.shape])).toEqual([['1', 'rectangle'], ['2', 'circle']]);
+    expect(validateLayout(JSON.parse(readFileSync(join(root, path), 'utf8'))).filter((i) => i.level === 'error')).toEqual([]);
   });
 
   it('imports a DXF drawing to trace over, with walls and columns from its layers', async () => {

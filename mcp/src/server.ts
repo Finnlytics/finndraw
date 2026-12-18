@@ -188,7 +188,8 @@ Drawings for contractors and suppliers
   openings, doors, levellers' lips, shelters and restraints, the door centres, widths and length, and the
   heights of the sills (dock height), door heads, shelters and wall dimensioned; or { kind 3d, yawDeg, pitchDeg,
   title } for a picture of the 3D view. add_sheet adds one and list_sheets reads them back, with each detail's
-  shape, scale and size as drawn. Printing is in the editor (Drawings, then Print or save as PDF).
+  mark, shape, scale and size as drawn; update_sheet changes one by its id, its own settings and its details by
+  their marks (move, resize, reshape, add, remove). Printing is in the editor (Drawings, then Print or save as PDF).
 - titleBlock (top level, optional): the company's own title block on every sheet: { company, logo { dataUrl,
   widthPx, heightPx }, lines (up to four), fields [{ label, value }] (up to four), note }. set_title_block sets
   all but the logo, which is added in the editor.
@@ -338,6 +339,20 @@ export function sheetViews(l: Layout, sheet: Sheet): Record<string, unknown>[] {
     }
     return { kind: p.kind, title };
   });
+}
+
+/**
+ * A detail with changes made to it as update_sheet takes them: a scale of 0 goes back to the largest standard scale its
+ * width fits, a rectangle is kept without a shape (as the editor keeps it), and an empty label or title goes back to
+ * the one from its place.
+ */
+function detailWith(panel: SheetPanel, fields: Partial<SheetPanel>): SheetPanel {
+  const next: SheetPanel = { ...panel, ...fields };
+  if (next.scale === 0) delete next.scale;
+  if (next.shape === 'rectangle') delete next.shape;
+  if (next.label === '') delete next.label;
+  if (next.title === '') delete next.title;
+  return next;
 }
 
 export function createServer(o: ServerOptions = {}): McpServer {
@@ -1167,6 +1182,78 @@ export function createServer(o: ServerOptions = {}): McpServer {
     const sheets = (l.sheets ?? []).filter((s) => !id || s.id === id);
     if (id && !sheets.length) throw new Error(`No sheet ${id}: the layout has ${(l.sheets ?? []).map((s) => s.id).join(', ') || 'none'}`);
     return text({ sheets: sheets.map((sheet) => ({ sheet, views: sheetViews(l, sheet) })) });
+  }));
+
+  server.registerTool('update_sheet', {
+    description: 'Change a printable sheet, by its id: its own settings as add_sheet takes them (title, paper, orientation, scale, colour, drawing number, drawn by, what it leaves out), and its details, each by its mark as list_sheets gives it (1, 2, 3, or its own label): move one (center), resize it (widthMm, or a scale of its own; scale 0 goes back to the largest standard scale its width fits), change its shape, label or title, or remove it; a detail without a mark is added, as add_sheet adds one. Marks are read as the sheet stands before the change, and a detail without a label of its own takes its number from its place, so removing one can renumber those after it. Returns the sheet and its views as list_sheets does.',
+    inputSchema: {
+      path: pathArg,
+      id: z.string().describe('The sheet\'s id, as add_sheet or list_sheets gives it'),
+      title: z.string().min(1).optional(),
+      paper: z.enum(PAPER_SIZES).optional(),
+      orientation: z.enum(['landscape', 'portrait']).optional(),
+      scale: z.number().min(0).optional().describe('The sheet\'s scale: 200 for 1:200, or 0 to fit at a standard scale'),
+      colour: z.boolean().optional().describe('False for black and white'),
+      drawingNumber: z.string().optional().describe('An empty string takes it off'),
+      drawnBy: z.string().optional().describe('An empty string takes it off'),
+      hiddenTypes: z.array(z.string()).optional().describe('Element types left off the sheet, in place of those now; an empty list shows everything'),
+      details: z.array(z.object({
+        mark: z.string().optional().describe('The detail to change or remove, by its mark as list_sheets gives it; left out adds a detail'),
+        remove: z.boolean().optional().describe('Remove the detail'),
+        center: point.optional().describe('The middle of the plan area it shows; a new detail needs one'),
+        widthMm: z.number().positive().optional().describe('The width of the plan area, a circle\'s diameter'),
+        scale: z.number().min(0).optional().describe('20 for 1:20, or 0 for the largest standard scale its width fits'),
+        shape: z.enum(['rectangle', 'circle']).optional(),
+        label: z.string().max(4).optional().describe('Its mark; an empty string goes back to its number in order'),
+        title: z.string().optional().describe('Its title on the sheet; an empty string goes back to Detail and its mark'),
+      })).max(3).optional(),
+    },
+  }, wrap(({ path, id, details, hiddenTypes, drawingNumber, drawnBy, ...rest }) => {
+    let out: unknown = null;
+    change(path, (l) => {
+      const sheet = (l.sheets ?? []).find((s) => s.id === id);
+      if (!sheet) throw new Error(`No sheet ${id}: the layout has ${(l.sheets ?? []).map((s) => s.id).join(', ') || 'none'}`);
+      Object.assign(sheet, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
+      const setOrDrop = (key: 'drawingNumber' | 'drawnBy', v: string | undefined) => {
+        if (v === undefined) return;
+        if (v) sheet[key] = v;
+        else delete sheet[key];
+      };
+      setOrDrop('drawingNumber', drawingNumber);
+      setOrDrop('drawnBy', drawnBy);
+      if (hiddenTypes) {
+        if (hiddenTypes.length) sheet.hiddenTypes = hiddenTypes as ElementType[];
+        else delete sheet.hiddenTypes;
+      }
+      const panels = [...(sheet.panels ?? [])];
+      // Marks as the sheet stands before any of this change, so several changes in one call find what they mean.
+      const marks = panelMarks(sheet);
+      const removed = new Set<number>();
+      const added: SheetPanel[] = [];
+      for (const { mark, remove, ...d } of details ?? []) {
+        const fields: Partial<SheetPanel> = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined));
+        if (mark === undefined) {
+          if (remove) throw new Error('Removing a detail needs its mark');
+          if (!fields.center) throw new Error('A new detail needs its center');
+          added.push(detailWith({ kind: 'detail' }, fields));
+          continue;
+        }
+        const i = panels.findIndex((p, k) => p.kind === 'detail' && marks[k] === mark);
+        if (i < 0) {
+          const has = panels.map((p, k) => (p.kind === 'detail' ? marks[k] : null)).filter((m) => m !== null);
+          throw new Error(`Sheet ${id} has no detail ${mark}: its details are ${has.join(', ') || 'none'}`);
+        }
+        if (remove) removed.add(i);
+        else panels[i] = detailWith(panels[i], fields);
+      }
+      const next = [...panels.filter((_, k) => !removed.has(k)), ...added];
+      if (next.length > 3) throw new Error(`A sheet has up to three views beside the plan: this would give it ${next.length}`);
+      if (next.length) sheet.panels = next;
+      else delete sheet.panels;
+      out = { sheet, views: sheetViews(l, sheet) };
+      return [];
+    });
+    return text(out);
   }));
 
   server.registerTool('set_title_block', {
