@@ -394,6 +394,31 @@ describe('MCP server', () => {
     expect(JSON.stringify(full)).not.toContain('"t"');
   });
 
+  it('reads logger files in the zone the loggers were set to, or the one the file gives, and reports times in the study\'s zone', async () => {
+    await call('create_site', { path: 's.json', name: 'x', timeZone: 'europe/london' });
+    expect(JSON.parse(readFileSync(join(root, 's.json'), 'utf8')).site.timeZone).toBe('Europe/London');
+    await expect(call('create_site', { path: 't.json', name: 'x', timeZone: 'Mars/Olympus' })).rejects.toThrow(/isn't a time zone/);
+    const { added: z } = await call('add_zone', { path: 's.json', name: 'Chilled', zoneType: 'chilled', rect: { x: 0, y: 0, width: 10000, depth: 10000 } });
+    const { added: st } = await call('plan_mapping_study', { path: 's.json', zoneId: z.id, doors: false });
+    // Local UK time through the night the clocks go back: 01:00 to 01:50 twice, the second time too warm.
+    const local = [30, 40, 50, 60, 70, 80, 90, 100, 110, 60, 70, 80, 90, 100, 110, 120];
+    const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    writeFileSync(join(root, 'L01-1.csv'), ['Time,Temperature (°C)', ...local.map((m, k) => `2026-10-25 ${hm(m)}:00,${k === 9 ? 9.5 : 5}`)].join('\n'));
+    // A logger on UTC that says so in its heading.
+    writeFileSync(join(root, 'L01-2.csv'), ['"Date Time, GMT+00:00",Temp °C', '10/25/26 00:00:00,5', '10/25/26 00:10:00,5'].join('\n'));
+    const r = await call('import_mapping_results', { path: 's.json', studyId: st.id, files: [{ path: 'L01-1.csv' }, { path: 'L01-2.csv' }] });
+    expect(r.timesIn).toBe('Europe/London');
+    expect(r.imported[0]).toMatchObject({ timeZone: 'Europe/London', from: '2026-10-25T00:30:00+01:00', to: '2026-10-25T02:00:00Z' });
+    expect(r.imported[0].repeatedHour).toMatch(/^12 readings/);
+    expect(r.imported[1]).toMatchObject({ timeZone: 'UTC', zoneFrom: 'the file, in the time heading', from: '2026-10-25T01:00:00+01:00' });
+    const sum = await call('mapping_results', { path: 's.json', studyId: st.id });
+    expect(sum.timesIn).toBe('Europe/London');
+    expect(sum.readIn).toEqual([{ timeZone: 'Europe/London', fromFile: false, loggers: 1 }, { timeZone: 'UTC', fromFile: true, loggers: 1 }]);
+    expect(sum.from).toBe('2026-10-25T00:30:00+01:00');
+    expect(sum.perLogger[0]).toMatchObject({ readings: 16, everySeconds: 600, above: 1, minutesOutside: 10, highestAt: '2026-10-25T01:00:00Z' });
+    await expect(call('import_mapping_results', { path: 's.json', studyId: st.id, files: [{ path: 'L01-1.csv' }], timeZone: 'Nowhere' })).rejects.toThrow(/isn't a time zone/);
+  });
+
   it('leaves the picture out of a picture element it returns', async () => {
     await call('create_site', { path: 's.json', name: 'x' });
     const { added } = await call('add_element', { path: 's.json', element: { type: 'underlay', image: { mediaType: 'image/png', widthPx: 10, heightPx: 10, dataUrl: `data:image/png;base64,${'A'.repeat(4000)}` }, position: [0, 0], mmPerPx: 10 } });

@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Check, Cross, FolderOpen, ImagePlus, LayoutGrid, Snowflake, Split, SquarePen, Warehouse, X } from 'lucide-react';
 import { SAMPLES, type SampleId } from '@/editor/samples';
-import { heatGrid, heatPoints, heatScale } from '@/model/results';
+import { heatGrid, heatPoints, heatScale, studyTime } from '@/model/results';
 import { type ChangeKind, compareLayouts, comparisonMarks } from '@/model/compare';
 import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, sorterDestinations, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
@@ -468,7 +468,7 @@ function HeatLegend() {
   const heat = useHeat(ed);
   if (!heat) return null;
   const f = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString('en-GB')} °C`;
-  const title = heat.h.mode === 'time' && heat.h.timeMs !== undefined ? `At ${new Date(heat.h.timeMs).toISOString().slice(0, 16).replace('T', ' ')}` : `${HEAT_TITLE[heat.h.mode]} of the study`;
+  const title = heat.h.mode === 'time' && heat.h.timeMs !== undefined ? `At ${studyTime(heat.study.results, heat.h.timeMs)}` : `${HEAT_TITLE[heat.h.mode]} of the study`;
   return (
     <div className="pointer-events-auto absolute bottom-3 right-3 w-56 rounded-md border border-border bg-card/95 p-2 text-[11px] text-card-foreground shadow-md">
       <div className="mb-1 flex items-center justify-between gap-2">

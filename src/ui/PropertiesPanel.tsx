@@ -25,6 +25,7 @@ import { DEFAULT_LEVELLER } from '@/model/ops';
 import { AUTO_DIMENSION_TYPES, dimensionText, dimensionValues, dimensionsFor } from '@/model/dimensions';
 import { rackAccessories } from '@/model/bom';
 import { CheckField, LengthField, NumberField, PointField, Row, Section, SelectField, Stat, TextField } from './Fields';
+import { zoneChoices } from '@/model/timezones';
 import { StudyResults } from './StudyResults';
 import { useEditor } from './useEditor';
 
@@ -135,6 +136,15 @@ function SitePanel() {
           onChange={(v) => ed.updateLayout((x) => {
             if (v === '_none') delete x.site.region;
             else x.site.region = v as typeof SITE_REGIONS[number];
+          })}
+        />
+        <SelectField
+          label="Time zone"
+          value={l.site.timeZone ?? '_none'}
+          options={[{ value: '_none', label: 'Not set' }, ...zoneChoices()]}
+          onChange={(v) => ed.updateLayout((x) => {
+            if (v === '_none') delete x.site.timeZone;
+            else x.site.timeZone = v;
           })}
         />
         <DesignVehicleField />

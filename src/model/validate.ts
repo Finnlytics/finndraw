@@ -9,6 +9,7 @@ import { levelClearHeights } from './racking';
 import { type CheckSummary, standardsChecks } from './checks';
 import type { ComponentLibrary } from './components';
 import type { CheckRef } from './standards';
+import { isTimeZone } from './timezones';
 import type { Layout } from './types';
 import { area } from './vec2';
 import { faceElevation } from './views';
@@ -89,6 +90,7 @@ export function validateLayout(data: unknown, wms: () => WmsExport = () => deriv
     seen.add(el.id);
   }
   for (const p of checkPattern(layout.addressing.pattern)) err(p);
+  if (layout.site.timeZone && !isTimeZone(layout.site.timeZone)) warn(`The site's time zone ${layout.site.timeZone} isn't one FinnDraw knows (use an IANA name such as Europe/London)`);
 
   const label = (el: { id: string; name?: string }) => el.name ?? el.id;
   const linked = (id: string | undefined, type: Parameters<typeof findElement>[2], what: string, owner: { id: string; name?: string }) => {
@@ -159,6 +161,7 @@ export function validateLayout(data: unknown, wms: () => WmsExport = () => deriv
         const labels = el.loggers.map((lg) => lg.label);
         const dupes = labels.filter((x, i) => labels.indexOf(x) !== i);
         if (dupes.length) warn(`${label(el)}: logger labels used more than once (${[...new Set(dupes)].slice(0, 5).join(', ')})`, el.id);
+        if (el.results?.timeZone && !isTimeZone(el.results.timeZone)) err(`${label(el)}: its times are in ${el.results.timeZone}, which isn't a time zone FinnDraw knows`, el.id);
         for (const s of el.results?.series ?? []) {
           if (!ids.has(s.loggerId)) err(`${label(el)}: it has readings for the logger ${s.loggerId}, which isn't in the study`, el.id);
           if (s.t.length !== s.c.length) err(`${label(el)}: the readings for ${s.loggerId} have ${s.t.length} times and ${s.c.length} temperatures`, el.id);

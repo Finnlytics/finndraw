@@ -3,7 +3,8 @@ import { Flame, Trash, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { loggerPositions } from '@/model/mapping';
-import { formatDuration, studySummary } from '@/model/results';
+import { formatDuration, readIn, readInText, studySummary, studyTime, studyZoneText } from '@/model/results';
+import { zoneChoices } from '@/model/timezones';
 import type { MappingStudy } from '@/model/types';
 import type { HeatView } from '@/editor/editor';
 import { Row, SelectField, Stat } from './Fields';
@@ -12,12 +13,15 @@ import { LoggerChart } from './LoggerChart';
 
 const deg = (v: number | undefined) => (v === undefined ? '' : `${(Math.round(v * 10) / 10).toLocaleString('en-GB')} °C`);
 const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('en-GB');
-export const when = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
 
 /** The readings on a mapping study: import them, the figures per logger, and the heat map. */
 export function StudyResults({ el }: { el: MappingStudy }) {
   const ed = useEditor();
   const sum = studySummary(ed.layout, el);
+  const when = (ms: number) => studyTime(el.results, ms);
+  // Say how the files were read when it isn't simply the zone the times are shown in.
+  const read = readIn(el.results);
+  const readNote = read.length > 1 || read.some((x) => x.fromFile || x.timeZone !== el.results?.timeZone) ? readInText(el.results) : null;
   const r = sum.range;
   const heat = ed.heat?.studyId === el.id ? ed.heat : null;
   const setHeat = (patch: Partial<HeatView>) => ed.setHeat({ studyId: el.id, mode: 'max', height: 'all', scale: 'range', ...heat, ...patch });
@@ -38,6 +42,13 @@ export function StudyResults({ el }: { el: MappingStudy }) {
       {el.results && sum.first !== undefined && (
         <>
           <Stat label="Loggers with readings" value={`${sum.withReadings} of ${sum.rows.length}`} />
+          <SelectField
+            label="Times in"
+            value={el.results.timeZone ?? '_none'}
+            options={[...(el.results.timeZone ? [] : [{ value: '_none', label: studyZoneText(el.results) }]), ...zoneChoices()]}
+            onChange={(v) => v !== '_none' && ed.setStudyZone(el.id, v)}
+          />
+          {readNote && <p className="text-[11px] text-muted-foreground">Read in {readNote}.</p>}
           <Stat label="From" value={when(sum.first)} />
           <Stat label="To" value={`${when(sum.last!)} (${formatDuration((sum.last! - sum.first) / 1000)})`} />
           <Stat label="Lowest, mean, highest" value={`${deg(sum.minC)}, ${deg(sum.meanC)}, ${deg(sum.maxC)}`} />
@@ -114,7 +125,7 @@ export function StudyResults({ el }: { el: MappingStudy }) {
               ))}
             </tbody>
           </table>
-          <p className="text-[11px] text-muted-foreground">°C. Click a logger to show it on the chart. Hover it for its reading interval, mean kinetic temperature (ΔH 83.144 kJ/mol) and time outside the range. Times are as the loggers wrote them.</p>
+          <p className="text-[11px] text-muted-foreground">°C. Click a logger to show it on the chart. Hover it for its reading interval, mean kinetic temperature (ΔH 83.144 kJ/mol) and time outside the range.{el.results.timeZone ? '' : " Times are as the loggers wrote them, with no zone: choose the zone the loggers were set to under Times in, and FinnDraw reads them in it."}</p>
         </>
       )}
     </div>

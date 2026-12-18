@@ -13,17 +13,22 @@
  * - Exports in the same shape as Lascar EasyLog's (`Time`, `Celsius(°C)` and `Serial Number`
  *   columns) read as a plain CSV, with the serial number taken from its column.
  *
- * Temperatures in °F are turned into °C. Times are read as written: a time zone in the file is
- * not applied, so loggers in one study should be exported in the same zone. Day-first and
- * month-first dates are told apart from the dates themselves where a day is over 12; otherwise
- * the caller says which (HOBOware writes month first by default, so that's its default).
+ * Temperatures in °F are turned into °C. Times come out as instants. Where the file says its zone
+ * (an offset or Z on each time, `GMT+01:00` or `UTC` in the time column's heading, an IANA name
+ * there, or a "Time zone" line above the headings) that's used; otherwise the times are read in the
+ * zone the caller gives, the one the logger was set to, with the hour that comes twice and the hour
+ * that's skipped at a clock change handled in file order (`localTimes`). Day-first and month-first
+ * dates are told apart from the dates themselves where a day is over 12; otherwise the caller says
+ * which (HOBOware writes month first by default, so that's its default).
  */
+
+import { fixedOffset, localTimes, normaliseZone, offsetText } from './timezones';
 
 export interface ParsedColumn {
   /** The column heading, or the file's title for a file with one temperature column. */
   label: string;
   serial?: string;
-  /** Times as written, in milliseconds (read as if UTC), one per reading. */
+  /** Instants, in milliseconds since 1970 UTC, one per reading. */
   times: number[];
   /** Temperatures in °C. */
   c: number[];
@@ -40,6 +45,17 @@ export interface ParsedReadings {
   fahrenheit: boolean;
   /** Rows that had no time or no temperature and were left out. */
   skipped: number;
+  /**
+   * The zone the times were read in: an IANA name, UTC or an offset such as +01:00. When the times
+   * carry their own offsets, the offsets found, comma separated.
+   */
+  timeZone: string;
+  /** Where the zone came from: the times themselves, the time column's heading (or a line above it), or the caller, as the file gives none. */
+  zoneFrom: 'times' | 'heading' | 'chosen';
+  /** Readings in the hour that comes twice when the clocks go back, placed in the order the file has them. */
+  repeatedHour: number;
+  /** Readings at times the zone skips when the clocks go forward: a sign the logger wasn't set to it. */
+  missingHour: number;
 }
 
 const TIME_RE = /date|time|timestamp|zeit|heure/i;
@@ -110,6 +126,27 @@ function valid(y: number, mo: number, d: number, h: number, mi: number, s: numbe
   return Date.UTC(y, mo - 1, d, h, mi, s);
 }
 
+// An offset or zone written after a time: Z, +01:00, +0100, UTC, GMT-5, UTC+01:00.
+const STAMP_ZONE_RE = /\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:[AaPp]\.?[Mm]\.?)?\s*(Z|(?:UTC|GMT)?\s*[+-]\d{1,2}(?::?\d{2})?|UTC|GMT)\s*$/i;
+// A zone in a heading: GMT+01:00, UTC, (UTC-5), or an IANA name such as Europe/London.
+const HEADING_OFFSET_RE = /\b(?:UTC|GMT)\s*(?:[+-]\s*\d{1,2}(?::?\d{2})?)?(?![A-Za-z])/i;
+const HEADING_NAME_RE = /\b([A-Z][A-Za-z]+(?:\/[A-Za-z_+-]+){1,2})\b/;
+const ZONE_LINE_RE = /^"?\s*(?:time\s*zone|timezone|tz)\s*[:=,;\t]\s*"?([^"]+?)"?\s*$/i;
+
+/** The offset in minutes written at the end of a date and time (Z, +01:00, GMT-5), or null when there's none. */
+export function stampOffset(text: string): number | null {
+  const m = text.trim().match(STAMP_ZONE_RE);
+  return m ? fixedOffset(m[1].replace(/\s+/g, '')) : null;
+}
+
+/** A zone named in a heading or a line of text, normalised, or null. */
+export function zoneInText(text: string): string | null {
+  const off = text.match(HEADING_OFFSET_RE);
+  if (off) return normaliseZone(off[0].replace(/\s+/g, ''));
+  const name = text.match(HEADING_NAME_RE);
+  return name ? normaliseZone(name[1]) : null;
+}
+
 /** Milliseconds into the day from a time on its own ("10:38:31 AM"), or null. */
 function parseClock(text: string): number | null {
   const m = text.trim().match(TIME_ONLY_RE);
@@ -138,8 +175,11 @@ function dateOrder(samples: string[]): boolean | null {
   return dayFirst;
 }
 
-/** Read a logger file. `dayFirst` is used only when the dates don't show their order. */
-export function parseReadings(text: string, fileName: string, o: { dayFirst?: boolean } = {}): ParsedReadings {
+/**
+ * Read a logger file. `dayFirst` is used only when the dates don't show their order, and `timeZone`
+ * (the zone the logger was set to; UTC when not given) only when the file doesn't say its zone.
+ */
+export function parseReadings(text: string, fileName: string, o: { dayFirst?: boolean; timeZone?: string } = {}): ParsedReadings {
   const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).filter((l) => l.trim());
   const delim = guessDelimiter(lines);
   const rows = lines.map((l) => splitLine(l, delim));
@@ -196,16 +236,32 @@ export function parseReadings(text: string, fileName: string, o: { dayFirst?: bo
   const fallback = o.dayFirst ?? !hobo;
   const dayFirst = order ?? fallback;
 
-  let skipped = 0;
-  const times: (number | null)[] = body.map((r) => {
+  // Times as written, and any offset written with each.
+  const offsets: (number | null)[] = [];
+  const walls: (number | null)[] = body.map((r) => {
     const d = r[dateCol] ?? '';
     let t = parseTime(d, dayFirst);
+    let off = stampOffset(d);
     if (t !== null && timeCol >= 0) {
-      const clock = parseClock(r[timeCol] ?? '');
+      const clock = parseClock((r[timeCol] ?? '').replace(STAMP_ZONE_RE, (all, z: string) => all.slice(0, all.length - z.length)).trim());
       if (clock !== null) t += clock;
+      off ??= stampOffset(r[timeCol] ?? '');
     }
+    offsets.push(off);
     return t;
   });
+
+  // The zone: offsets on the times, then a zone in the time headings or a line above them, then the caller's.
+  const zoneLine = lines.slice(0, Math.max(0, head)).map((l) => l.match(ZONE_LINE_RE)?.[1]).find(Boolean);
+  const headingZone = [heading(dateCol), timeCol >= 0 ? heading(timeCol) : ''].map(zoneInText).find(Boolean) ?? (zoneLine ? normaliseZone(zoneLine) ?? zoneInText(zoneLine) : null);
+  const stamped = offsets.filter((x): x is number => x !== null);
+  const zoneFrom: ParsedReadings['zoneFrom'] = stamped.length ? 'times' : headingZone ? 'heading' : 'chosen';
+  const zone = headingZone ?? normaliseZone(o.timeZone) ?? 'UTC';
+  const local = localTimes(zone, walls.map((w, k) => (w !== null && offsets[k] === null ? w : null)));
+  const times = walls.map((w, k) => (w === null ? null : offsets[k] !== null ? w - offsets[k]! * 60_000 : local.times[k]));
+  const timeZone = zoneFrom === 'times' ? [...new Set(stamped)].map(offsetText).join(', ') : zone;
+
+  let skipped = 0;
 
   let fahrenheit = false;
   const columns: ParsedColumn[] = temps.map((i) => {
@@ -234,6 +290,10 @@ export function parseReadings(text: string, fileName: string, o: { dayFirst?: bo
     datesAmbiguous: anyDmy && order === null,
     fahrenheit,
     skipped: temps.length ? Math.round(skipped / temps.length) : body.length,
+    timeZone,
+    zoneFrom,
+    repeatedHour: local.repeated,
+    missingHour: local.missing,
   };
 }
 
