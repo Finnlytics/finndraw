@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CircleExclamationPoint } from 'lucide-react';
+import { CircleExclamationPoint, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { findElement } from '@/model/geometry';
 import { type ParsedReadings, matchLogger, parseReadings } from '@/model/readings';
 import { type ReadingsInput, maxOf, minOf } from '@/model/results';
+import { formatInZone, localZone, zoneChoices, zoneLabel } from '@/model/timezones';
 import { useEditor } from './useEditor';
 
 const SKIP = '_skip';
@@ -13,13 +14,15 @@ const SKIP = '_skip';
 interface FileState {
   file: File;
   text: string;
+  /** How to read dates that could be either way round, when it's been settled for this file. */
+  dayFirst?: boolean;
   /** Dates whose order was taken from another file. */
   settled?: boolean;
   parsed: ParsedReadings | null;
   error?: string;
 }
 
-const when = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+const ZONES = zoneChoices();
 const deg = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString('en-GB')} °C`;
 
 /** Match logger files (or their columns) to a study's loggers, then put the readings on the study. */
@@ -27,11 +30,15 @@ export function ReadingsDialog() {
   const ed = useEditor();
   const job = ed.readingsImport;
   const study = findElement(ed.layout, job?.studyId, 'mapping_study');
-  const [files, setFiles] = useState<FileState[]>([]);
+  const [loaded, setLoaded] = useState<FileState[]>([]);
   const [choice, setChoice] = useState<Record<string, string>>({});
+  // The zone the loggers were set to, for files that don't say theirs: the site's, the study's, or this browser's.
+  const [zone, setZone] = useState(() => localZone());
+  const files = useMemo(() => loaded.map((f) => (f.parsed ? { ...f, parsed: parseReadings(f.text, f.file.name, { dayFirst: f.dayFirst, timeZone: zone }) } : f)), [loaded, zone]);
 
   useEffect(() => {
     if (!job) return;
+    setZone(ed.layout.site.timeZone ?? findElement(ed.layout, job.studyId, 'mapping_study')?.results?.timeZone ?? localZone());
     let gone = false;
     Promise.all(job.files.map(async (file) => {
       try {
@@ -45,10 +52,11 @@ export function ReadingsDialog() {
       // Files for one study come from the same software: a file whose dates show their order
       // settles it for the ones that don't.
       const known = list.find((f) => f.parsed && f.parsed.dayFirst !== null && !f.parsed.datesAmbiguous)?.parsed?.dayFirst;
-      setFiles(known === undefined || known === null ? list : list.map((f) => (f.parsed?.datesAmbiguous ? { ...f, parsed: parseReadings(f.text, f.file.name, { dayFirst: known }), settled: true } : f)));
+      setLoaded(known === undefined || known === null ? list : list.map((f) => (f.parsed?.datesAmbiguous ? { ...f, dayFirst: known, settled: true } : f)));
       setChoice({});
     });
     return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job]);
 
   const loggers = useMemo(() => study?.loggers ?? [], [study]);
@@ -62,12 +70,20 @@ export function ReadingsDialog() {
   const unread = files.filter((f) => !f.parsed?.columns.length);
 
   const ambiguous = files.filter((f) => f.parsed?.datesAmbiguous && !f.settled);
-  const setDayFirst = (dayFirst: boolean) => setFiles((list) => list.map((f) => (f.parsed?.datesAmbiguous && !f.settled ? { ...f, parsed: parseReadings(f.text, f.file.name, { dayFirst }) } : f)));
+  const setDayFirst = (dayFirst: boolean) => setLoaded((list) => list.map((f) => (f.parsed?.datesAmbiguous && !f.settled ? { ...f, dayFirst } : f)));
+  const when = (ms: number) => formatInZone(ms, zone);
+  // Whether any file needs the zone chosen (until the files are read, assume so).
+  const chosenZone = !files.some((f) => f.parsed?.columns.length) || files.some((f) => f.parsed?.columns.length && f.parsed.zoneFrom === 'chosen');
+  const missing = files.filter((f) => f.parsed?.missingHour);
+  const repeated = files.filter((f) => f.parsed?.repeatedHour);
 
   const commit = () => {
     if (!study) return;
-    const items: ReadingsInput[] = chosen.map((r) => ({ loggerId: r.logger, source: r.f.file.name + (r.f.parsed!.columns.length > 1 ? ` (${r.col.label})` : ''), serial: r.col.serial, times: r.col.times, c: r.col.c }));
-    ed.importReadings(study.id, items);
+    const items: ReadingsInput[] = chosen.map((r) => ({
+      loggerId: r.logger, source: r.f.file.name + (r.f.parsed!.columns.length > 1 ? ` (${r.col.label})` : ''), serial: r.col.serial,
+      timeZone: r.f.parsed!.timeZone, zoneFromFile: r.f.parsed!.zoneFrom !== 'chosen', times: r.col.times, c: r.col.c,
+    }));
+    ed.importReadings(study.id, items, zone);
   };
 
   return (
@@ -79,6 +95,31 @@ export function ReadingsDialog() {
             Check which logger each file (or column) is for. FinnDraw matches them by the logger's label in the file name or column heading, such as L03-2. The readings are read here in your browser and kept in your layout file; nothing is sent anywhere.
           </DialogDescription>
         </DialogHeader>
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2 text-xs">
+          <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1">
+            {chosenZone
+              ? 'The loggers\' clocks were set to this zone (the files don\'t say). Times are shown in it, and a file written in local time across a clock change is read in order.'
+              : 'Every file says its zone. Times are shown in this zone.'}
+          </span>
+          <Select value={zone} onValueChange={setZone}>
+            <SelectTrigger className="h-7 w-60 px-2 text-xs" aria-label="Time zone"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {ZONES.map((z) => <SelectItem key={z.value} value={z.value}>{z.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        {missing.map((f) => (
+          <p key={`m${f.file.name}`} className="flex items-start gap-1.5 rounded-md border border-warning/50 bg-warning/10 p-2 text-xs">
+            <CircleExclamationPoint className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {f.parsed!.missingHour} {f.parsed!.missingHour === 1 ? 'time' : 'times'} in {f.file.name} fall in the hour {zoneLabel(f.parsed!.timeZone)} skips when the clocks go forward, so its logger was probably set to a zone without clock changes. Choose that zone (UTC+00:00 is UTC) if so.
+          </p>
+        ))}
+        {repeated.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {repeated.length === 1 ? repeated[0].file.name : `${repeated.length} files`} {repeated.length === 1 ? 'runs' : 'run'} through the hour that comes twice when the clocks go back; those readings are placed in the order the file has them.
+          </p>
+        )}
         {ambiguous.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-warning/50 bg-warning/10 p-2 text-xs">
             <span className="min-w-0 flex-1">
@@ -113,6 +154,9 @@ export function ReadingsDialog() {
                     <div className="truncate text-muted-foreground">
                       {r.f.parsed!.columns.length > 1 ? `Column ${r.col.label}` : r.f.parsed!.format === 'hobo' ? 'HOBOware export' : 'CSV'}
                       {r.col.serial ? `, serial ${r.col.serial}` : ''}{r.f.parsed!.fahrenheit ? ', °F turned into °C' : ''}
+                    </div>
+                    <div className="truncate text-muted-foreground">
+                      {r.f.parsed!.zoneFrom === 'chosen' ? `Read in ${zoneLabel(r.f.parsed!.timeZone)}` : `${r.f.parsed!.zoneFrom === 'times' ? 'Times carry' : 'Heading gives'} ${r.f.parsed!.timeZone.split(', ').map(zoneLabel).join(', ')}`}
                     </div>
                   </td>
                   <td className="py-1.5 pr-2 tabular-nums">{r.col.c.length.toLocaleString('en-GB')}</td>

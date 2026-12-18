@@ -158,6 +158,11 @@ export interface Site {
    * tractor-trailer in North America.
    */
   designVehicle?: VehicleProfile;
+  /**
+   * The site's time zone, an IANA name such as Europe/London: the zone offered first for logger
+   * files that don't say theirs, and the one a mapping study's times are shown in.
+   */
+  timeZone?: string;
 }
 
 export const SITE_REGIONS = ['na', 'eu', 'uk', 'apac', 'latam', 'mena'] as const;
@@ -711,12 +716,16 @@ export interface MappingStudy extends Base {
 }
 
 /**
- * Logger readings for a mapping study. Times are as the loggers wrote them (no time zone applied),
- * each reading in seconds after `start`, so a week of readings every few minutes stays compact.
+ * Logger readings for a mapping study, each reading in seconds after `start`, so a week of readings
+ * every few minutes stays compact. With `timeZone`, the readings are instants: `start` is in UTC and
+ * the study shows its times in that zone. Without it (results kept before FinnDraw read time zones),
+ * times are as the loggers wrote them, with no zone.
  */
 export interface MappingResults {
-  /** The time of the first reading of any logger, as written: ISO 8601 date and time without a zone. */
+  /** The time of the first reading of any logger: ISO 8601 date and time without a zone, in UTC when `timeZone` is set. */
   start: string;
+  /** The zone the study's times are shown in: an IANA name such as Europe/London, UTC, or an offset such as +01:00. */
+  timeZone?: string;
   series: LoggerReadings[];
 }
 
@@ -727,6 +736,13 @@ export interface LoggerReadings {
   source?: string;
   /** The logger's serial number, when the file gave it. */
   serial?: string;
+  /**
+   * The zone the file's times were read in: an IANA name, UTC or an offset such as +01:00 (the
+   * offsets found, comma separated, when each time carried its own).
+   */
+  timeZone?: string;
+  /** True when the file said its zone; false when the person chose the zone the logger was set to. */
+  zoneFromFile?: boolean;
   /** Seconds after the results' start, one per reading, in order. */
   t: number[];
   /** Temperature in °C, one per reading. */

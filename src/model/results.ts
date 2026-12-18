@@ -7,14 +7,20 @@ import type { Collector } from './checks';
 import { zoneSettings } from './defaults';
 import { findElement } from './geometry';
 import { loggerPositions } from './mapping';
+import { formatInZone, isoInZone, localTimes, normaliseZone, zoneLabel } from './timezones';
 import type { Layout, LoggerReadings, MappingLogger, MappingResults, MappingStudy, Point, TemperatureRange } from './types';
 import { bounds, dist, pointInPolygon } from './vec2';
 
-/** Readings for one logger as read from a file, with times in milliseconds as written. */
+/**
+ * Readings for one logger as read from a file: times as instants in milliseconds (or as written,
+ * read as if UTC, when no zone is given to `setReadings`), with the zone they were read in.
+ */
 export interface ReadingsInput {
   loggerId: string;
   source?: string;
   serial?: string;
+  timeZone?: string;
+  zoneFromFile?: boolean;
   times: number[];
   c: number[];
 }
@@ -35,12 +41,23 @@ export function seriesTimes(results: MappingResults, s: LoggerReadings): number[
 
 /**
  * Put readings on a study, replacing any it already had for the same loggers. Readings are sorted
- * by time, times rounded to the second and temperatures to 0.01 °C.
+ * by time, times rounded to the second and temperatures to 0.01 °C. `timeZone` is the zone the
+ * study shows its times in; with it the items' times are instants. Readings already on the study
+ * from before FinnDraw read time zones (kept as written) are read in that zone too, so every
+ * logger is on the same clock. Without it, the study keeps the zone it had, if any.
  */
-export function setReadings(study: MappingStudy, items: ReadingsInput[]): void {
+export function setReadings(study: MappingStudy, items: ReadingsInput[], o: { timeZone?: string } = {}): void {
   const old = study.results;
+  const zone = normaliseZone(o.timeZone) ?? old?.timeZone;
+  const asWritten = !!old && !old.timeZone && !!zone;
   const keep: ReadingsInput[] = old
-    ? old.series.filter((s) => !items.some((i) => i.loggerId === s.loggerId)).map((s) => ({ loggerId: s.loggerId, source: s.source, serial: s.serial, times: seriesTimes(old, s), c: s.c }))
+    ? old.series.filter((s) => !items.some((i) => i.loggerId === s.loggerId)).map((s) => {
+      const t = seriesTimes(old, s);
+      return {
+        loggerId: s.loggerId, source: s.source, serial: s.serial, c: s.c,
+        ...(asWritten ? { times: localTimes(zone!, t).times as number[], timeZone: zone } : { times: t, timeZone: s.timeZone, zoneFromFile: s.zoneFromFile }),
+      };
+    })
     : [];
   const all = [...keep, ...items].filter((i) => i.times.length && study.loggers.some((l) => l.id === i.loggerId));
   if (!all.length) {
@@ -51,17 +68,52 @@ export function setReadings(study: MappingStudy, items: ReadingsInput[]): void {
   const order = (id: string) => study.loggers.findIndex((l) => l.id === id);
   study.results = {
     start: isoOf(start),
+    ...(zone ? { timeZone: zone } : {}),
     series: all.sort((a, b) => order(a.loggerId) - order(b.loggerId)).map((i) => {
       const idx = i.times.map((_, k) => k).sort((a, b) => i.times[a] - i.times[b]);
       return {
         loggerId: i.loggerId,
         ...(i.source ? { source: i.source } : {}),
         ...(i.serial ? { serial: i.serial } : {}),
+        ...(zone && i.timeZone ? { timeZone: i.timeZone, zoneFromFile: !!i.zoneFromFile } : {}),
         t: idx.map((k) => Math.round((i.times[k] - start) / 1000)),
         c: idx.map((k) => round2(i.c[k])),
       };
     }),
   };
+}
+
+/** A time on a study, in the zone its times are shown in (with the offset at the time), or as written for older results. */
+export function studyTime(results: MappingResults | undefined, ms: number, o: { seconds?: boolean } = {}): string {
+  return formatInZone(ms, results?.timeZone, o);
+}
+
+/** A time on a study as ISO 8601: with its offset when the study has a zone, without one when it's kept as written. */
+export function studyIso(results: MappingResults | undefined, ms: number): string {
+  return results?.timeZone ? isoInZone(ms, results.timeZone) : isoOf(ms);
+}
+
+/** What a study's times are in, for a person to read. */
+export function studyZoneText(results: MappingResults | undefined): string {
+  return results?.timeZone ? zoneLabel(results.timeZone) : 'As the loggers wrote them (no time zone)';
+}
+
+/** How the loggers' files were read: each zone, whether the file said it or it was chosen, and how many loggers. */
+export function readIn(results: MappingResults | undefined): { timeZone: string; fromFile: boolean; loggers: number }[] {
+  const out: { timeZone: string; fromFile: boolean; loggers: number }[] = [];
+  if (!results?.timeZone) return out;
+  for (const s of results.series) {
+    const z = s.timeZone ?? results.timeZone, f = !!s.zoneFromFile;
+    const hit = out.find((x) => x.timeZone === z && x.fromFile === f);
+    if (hit) hit.loggers++;
+    else out.push({ timeZone: z, fromFile: f, loggers: 1 });
+  }
+  return out;
+}
+
+/** `readIn` as a line: "Europe/London, chosen, for 12 loggers; UTC+01:00 from the file for 3". */
+export function readInText(results: MappingResults | undefined): string {
+  return readIn(results).map((x) => `${zoneLabel(x.timeZone)}${x.fromFile ? ' from the file' : ', chosen,'} for ${x.loggers} ${x.loggers === 1 ? 'logger' : 'loggers'}`).join('; ');
 }
 
 /** Take a logger's readings off a study. */
@@ -149,6 +201,8 @@ export function loggerStats(results: MappingResults, s: LoggerReadings, range?: 
 
 export interface StudySummary {
   range?: TemperatureRange;
+  /** The zone the study's times are shown in; none for readings kept as the loggers wrote them. */
+  timeZone?: string;
   rows: { logger: MappingLogger; prefix: string; stats: LoggerStats | null; source?: string }[];
   withReadings: number;
   first?: number;
@@ -174,6 +228,7 @@ export function studySummary(layout: Layout, study: MappingStudy): StudySummary 
   const total = have.reduce((s, x) => s + x.n, 0);
   return {
     range,
+    ...(r?.timeZone ? { timeZone: r.timeZone } : {}),
     rows,
     withReadings: have.length,
     first: have.length ? Math.min(...have.map((x) => x.first)) : undefined,

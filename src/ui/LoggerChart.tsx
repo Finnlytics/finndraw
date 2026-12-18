@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { thinReadings, valueAt } from '@/model/results';
+import { studyTime, thinReadings, valueAt } from '@/model/results';
 import type { MappingStudy, TemperatureRange } from '@/model/types';
 
 const W = 288, H = 156, PAD = { l: 30, r: 8, t: 10, b: 20 };
 const deg = (v: number) => `${(Math.round(v * 10) / 10).toLocaleString('en-GB')} °C`;
-const stamp = (ms: number) => new Date(ms).toISOString().slice(5, 16).replace('T', ' ');
 
 /**
  * Every logger's readings over time: one logger picked out in the primary colour, the rest in a
@@ -23,6 +22,8 @@ export function LoggerChart({ study, focus, range, timeMs, onTime }: {
   const svg = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const r = study.results;
+  // Month, day and time, in the study's zone (with its offset, so the hour the clocks go back reads both ways).
+  const stamp = (ms: number) => studyTime(r, ms).slice(5);
 
   const data = useMemo(() => {
     if (!r) return null;

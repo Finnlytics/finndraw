@@ -445,6 +445,11 @@
         "designVehicle": {
           "$ref": "#/$defs/vehicle",
           "description": "The largest vehicle the yard is designed for, for the apron and trailer bay checks. When missing, the region's usual one."
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The site's time zone, an IANA name such as Europe/London: offered first for logger files that don't say theirs, and the zone mapping study times are shown in."
         }
       }
     },
@@ -2076,7 +2081,7 @@
         },
         "results": {
           "type": "object",
-          "description": "Logger readings. Times are as the loggers wrote them; each reading is t seconds after start.",
+          "description": "Logger readings; each reading is t seconds after start. With timeZone, start is in UTC and the readings are instants shown in that zone; without it, times are as the loggers wrote them.",
           "required": [
             "start",
             "series"
@@ -2089,6 +2094,11 @@
             "start": {
               "type": "string",
               "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"
+            },
+            "timeZone": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The zone the study's times are shown in: an IANA name such as Europe/London, UTC, or an offset such as +01:00."
             },
             "series": {
               "type": "array",
@@ -2112,6 +2122,14 @@
                   },
                   "serial": {
                     "type": "string"
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "description": "The zone the file's times were read in: an IANA name, UTC or an offset such as +01:00 (the offsets found, comma separated, when each time carried its own)."
+                  },
+                  "zoneFromFile": {
+                    "type": "boolean",
+                    "description": "True when the file said its zone; false when the person chose the zone the logger was set to."
                   },
                   "t": {
                     "type": "array",

@@ -48,15 +48,18 @@ describe('reading logger files', () => {
     expect(p.columns).toHaveLength(1);
     expect(p.columns[0].serial).toBe('10234567');
     expect(p.columns[0].label).toBe('10234567');
-    expect(p.columns[0].times[0]).toBe(T0);
-    expect(p.columns[0].times[2]).toBe(Date.UTC(2026, 10, 2, 12, 5));
+    // GMT+01:00 in the heading: 08:00 there is 07:00 UTC.
+    expect(p.columns[0].times[0]).toBe(T0 - 60 * MIN);
+    expect(p.columns[0].times[2]).toBe(Date.UTC(2026, 10, 2, 11, 5));
+    expect(p).toMatchObject({ timeZone: '+01:00', zoneFrom: 'heading' });
     expect(p.datesAmbiguous).toBe(true);
     expect(p.dayFirst).toBe(false);
   });
 
   it('reads separate date and time columns', () => {
     const p = parseReadings('"#","Date","Time, GMT-08:00","Temp, °F (LGR S/N: 920980)"\n1,11/02/2026,08:00:00,41\n2,11/02/2026,08:05:00,42.8\n', 'x.csv');
-    expect(p.columns[0].times[1]).toBe(T0 + 5 * MIN);
+    expect(p.columns[0].times[1]).toBe(T0 + 8 * 60 * MIN + 5 * MIN);
+    expect(p.timeZone).toBe('-08:00');
     expect(p.fahrenheit).toBe(true);
     expect(p.columns[0].c[0]).toBeCloseTo(5, 6);
     expect(p.columns[0].c[1]).toBeCloseTo(6, 6);

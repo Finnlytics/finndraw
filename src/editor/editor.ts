@@ -859,14 +859,27 @@ export class Editor {
     this.emit();
   }
 
-  /** Put readings on a study as one undo step, and show them as a heat map. */
-  importReadings(studyId: string, items: ReadingsInput[]) {
+  /**
+   * Put readings on a study as one undo step, and show them as a heat map. `timeZone` is the zone
+   * the loggers were set to, chosen in the dialog; the study shows its times in it.
+   */
+  importReadings(studyId: string, items: ReadingsInput[], timeZone?: string) {
     const s = findElement(this.layout, studyId, 'mapping_study');
     if (!s || !items.length) return;
-    this.commit(() => setReadings(s, items));
+    this.commit(() => setReadings(s, items, { timeZone }));
     this.readingsImport = null;
     this.heat = { studyId, mode: 'max', height: 'all', scale: 'range' };
     this.flash(`Imported readings for ${items.length} ${items.length === 1 ? 'logger' : 'loggers'}`);
+  }
+
+  /**
+   * Show a study's times in another zone. Readings kept as the loggers wrote them (from before
+   * FinnDraw read time zones) are read in this zone, as the one the loggers were set to.
+   */
+  setStudyZone(studyId: string, timeZone: string) {
+    const s = findElement(this.layout, studyId, 'mapping_study');
+    if (!s?.results || s.results.timeZone === timeZone) return;
+    this.commit(() => setReadings(s, [], { timeZone }));
   }
 
   clearReadings(studyId: string) {

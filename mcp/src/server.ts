@@ -6,6 +6,7 @@ import {
   CHECKS, COMPONENT_FAMILIES, readLayoutFile, type ComponentLibrary, type Element, type ElementInput, type Issue, type Layout, type Point, RACKING_TYPES, SORTER_TYPES, rackingPreset,
   type ReadingsInput, ZONE_TYPES, addElement, checkLayout, createLayout, followDimensions, validateLayout, deriveWms, findComponent, findElement, mappingStudyInput,
   layoutText, matchLogger, maxOf, minOf, parseReadings, removeElement, setReadings, studySummary, updateElement, validateSchema,
+  isoInZone, normaliseZone, readIn, studyIso,
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
   dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText, newSheet, runElevation, PAPER_SIZES,
@@ -43,6 +44,7 @@ Starting a site
 
 The site
 - site.region (na, eu, uk, apac, latam, mena) picks the regional figures for the dock and door checks.
+- site.timeZone (an IANA name such as Europe/London) is the zone logger files are read in when they don't say theirs.
 - addressing.pattern makes bin addresses: {aisle} {bay} {level} {levelLetter} {position} {positionLetter} {run};
   {bay:3} pads to three digits. Default {aisle}-{bay:2}-{levelLetter}{position}.
 
@@ -202,9 +204,11 @@ Drawings for contractors and suppliers
 Temperature mapping
 - mapping_study: loggers for a zone (zoneId), each { id, label like L03-2, position, heightMm, purpose }, with
   gridSpacingMm, ceilingHeightMm and durationHours. plan_mapping_study makes one from the WHO guidance. Once run,
-  results hold the readings: { start (ISO date and time as the loggers wrote it), series [{ loggerId, source, serial,
-  t (seconds after start), c (°C) }] }. import_mapping_results reads logger CSV files into it; mapping_results
-  summarises them.
+  results hold the readings: { start (ISO date and time in UTC), timeZone (the zone its times are shown in),
+  series [{ loggerId, source, serial, timeZone (the zone the file was read in), zoneFromFile, t (seconds after start),
+  c (°C) }] }. Results without timeZone are older ones, kept as the loggers wrote them. import_mapping_results reads
+  logger CSV files into it, taking the zone from the file where it gives one and timeZone (the zone the loggers were
+  set to, default site.timeZone) where it doesn't; mapping_results summarises them with times in the study's zone.
 
 Pictures
 - underlay: a picture to trace over in the editor (image with an optional base64 dataUrl, position, mmPerPx,
@@ -276,7 +280,7 @@ export function forReply(el: Element): unknown {
     return { ...rest, paths: `(${paths.length} lines left out)`, circles: circles?.length ?? 0, texts: (texts ?? []).slice(0, 50).map((t) => ({ text: t.text, at: t.at, layer: el.layers[t.layer]?.name })) };
   }
   if (el.type === 'mapping_study' && el.results) {
-    return { ...el, results: { start: el.results.start, series: el.results.series.map((s) => ({ loggerId: s.loggerId, source: s.source, serial: s.serial, readings: s.c.length, note: 'use mapping_results for the figures' })) } };
+    return { ...el, results: { start: el.results.start, timeZone: el.results.timeZone, series: el.results.series.map((s) => ({ loggerId: s.loggerId, source: s.source, serial: s.serial, timeZone: s.timeZone, zoneFromFile: s.zoneFromFile, readings: s.c.length, note: 'use mapping_results for the figures' })) } };
   }
   return el;
 }
@@ -406,12 +410,16 @@ export function createServer(o: ServerOptions = {}): McpServer {
       name: z.string().describe('Name of the layout, e.g. "Leeds DC ground floor"'),
       siteName: z.string().optional(),
       facilityCode: z.string().optional().describe('FinnWMS facility code, if the site has one'),
+      timeZone: z.string().optional().describe('The site\'s time zone, an IANA name such as Europe/London: logger files that don\'t say their zone are read in it'),
       addressPattern: z.string().optional().describe('Bin address pattern, default {aisle}-{bay:2}-{levelLetter}{position}'),
       overwrite: z.boolean().optional().describe('Replace a file that already exists'),
     },
-  }, wrap(({ path, overwrite, ...o }) => {
+  }, wrap(({ path, overwrite, timeZone, ...o }) => {
     if (existsSync(files.resolve(path)) && !overwrite) throw new Error(`${files.resolve(path)} already exists. Pass overwrite: true to replace it.`);
+    const zone = timeZone === undefined ? undefined : normaliseZone(timeZone);
+    if (zone === null) throw new Error(`${timeZone} isn't a time zone. Use an IANA name such as Europe/London, UTC, or an offset such as +01:00`);
     const layout = createLayout(o);
+    if (zone) layout.site.timeZone = zone;
     files.write(path, layout);
     return text({ created: files.resolve(path), id: layout.id, siteId: layout.site.id });
   }));
@@ -828,7 +836,7 @@ export function createServer(o: ServerOptions = {}): McpServer {
   })));
 
   server.registerTool('import_mapping_results', {
-    description: 'Read temperature logger files into a mapping study: CSV files with a time (or date and time) column and a temperature column, one logger per file or one column per logger headed with its label, and HOBOware CSV exports. Each file or column is matched to a logger by its label (L03-2) in the file name or heading, or by the loggerLabel you give. Readings already on those loggers are replaced.',
+    description: 'Read temperature logger files into a mapping study: CSV files with a time (or date and time) column and a temperature column, one logger per file or one column per logger headed with its label, and HOBOware CSV exports. Each file or column is matched to a logger by its label (L03-2) in the file name or heading, or by the loggerLabel you give. Times are read in the zone the file gives, or the timeZone the loggers were set to, so loggers in different zones and files written in local time across a clock change line up. Readings already on those loggers are replaced.',
     inputSchema: {
       path: pathArg,
       studyId: z.string(),
@@ -837,16 +845,21 @@ export function createServer(o: ServerOptions = {}): McpServer {
         loggerLabel: z.string().optional().describe('The logger this file is for, when its name does not say (one temperature column only)'),
       })).min(1),
       dayFirst: z.boolean().optional().describe('For dates like 03/04/2026 when no day in the file is over 12: true reads 3 April. Default day first, month first for HOBOware'),
+      timeZone: z.string().optional().describe('The zone the loggers were set to, for files that don\'t say theirs (an offset on each time, GMT+01:00 or UTC in the time heading): an IANA name such as Europe/London, whose clock changes are followed, or an offset such as +01:00 for a logger whose clock never changes. The study shows its times in it. Default the site\'s time zone, then the study\'s, then UTC'),
     },
-  }, wrap(({ path, studyId, files: list, dayFirst }) => {
+  }, wrap(({ path, studyId, files: list, dayFirst, timeZone }) => {
     const report: Record<string, unknown>[] = [];
+    let zone = '';
     const { result, issues } = change(path, (l) => {
       const st = findElement(l, studyId, 'mapping_study');
       if (!st) throw new Error(`No mapping study with id ${studyId}`);
+      const given = timeZone === undefined ? undefined : normaliseZone(timeZone);
+      if (given === null) throw new Error(`${timeZone} isn't a time zone. Use an IANA name such as Europe/London, UTC, or an offset such as +01:00`);
+      zone = given ?? normaliseZone(l.site.timeZone) ?? st.results?.timeZone ?? 'UTC';
       const items: ReadingsInput[] = [];
       for (const f of list) {
         const file = files.resolve(f.path);
-        const parsed = parseReadings(readFileSync(file, 'utf8'), basename(file), { dayFirst });
+        const parsed = parseReadings(readFileSync(file, 'utf8'), basename(file), { dayFirst, timeZone: zone });
         if (!parsed.columns.length) { report.push({ file: f.path, error: 'No times and temperatures found' }); continue; }
         for (const col of parsed.columns) {
           const given = f.loggerLabel && parsed.columns.length === 1 ? st.loggers.find((x) => x.label === f.loggerLabel)?.id : undefined;
@@ -854,21 +867,24 @@ export function createServer(o: ServerOptions = {}): McpServer {
           const logger = st.loggers.find((x) => x.id === id);
           report.push({
             file: f.path, column: parsed.columns.length > 1 ? col.label : undefined, logger: logger?.label ?? null, readings: col.c.length,
-            from: new Date(col.times[0]).toISOString().slice(0, 19), to: new Date(col.times[col.times.length - 1]).toISOString().slice(0, 19),
+            from: isoInZone(col.times[0], zone), to: isoInZone(col.times[col.times.length - 1], zone),
             lowestC: minOf(col.c), highestC: maxOf(col.c), format: parsed.format, dayFirst: parsed.dayFirst, datesAmbiguous: parsed.datesAmbiguous || undefined,
+            timeZone: parsed.timeZone, zoneFrom: parsed.zoneFrom === 'chosen' ? 'given (the file says none)' : parsed.zoneFrom === 'times' ? 'the file, on each time' : 'the file, in the time heading',
+            ...(parsed.repeatedHour ? { repeatedHour: `${parsed.repeatedHour} readings in the hour that comes twice when the clocks go back, placed in file order` } : {}),
+            ...(parsed.missingHour ? { missingHour: `${parsed.missingHour} times fall in the hour ${parsed.timeZone} skips when the clocks go forward: the logger was probably set to a zone without clock changes` } : {}),
           });
-          if (logger) items.push({ loggerId: logger.id, source: basename(file) + (parsed.columns.length > 1 ? ` (${col.label})` : ''), serial: col.serial, times: col.times, c: col.c });
+          if (logger) items.push({ loggerId: logger.id, source: basename(file) + (parsed.columns.length > 1 ? ` (${col.label})` : ''), serial: col.serial, timeZone: parsed.timeZone, zoneFromFile: parsed.zoneFrom !== 'chosen', times: col.times, c: col.c });
         }
       }
       if (!items.length) throw new Error(`No file matched a logger in ${st.name}:\n${JSON.stringify(report, null, 2)}`);
-      setReadings(st, items);
+      setReadings(st, items, { timeZone: zone });
       return st;
     });
-    return text({ imported: report, study: (result as Element).id, issues: issues.filter((i) => i.check === 'mapping.results') });
+    return text({ imported: report, study: (result as Element).id, timesIn: zone, issues: issues.filter((i) => i.check === 'mapping.results') });
   }));
 
   server.registerTool('mapping_results', {
-    description: 'Summarise a mapping study\'s readings: per logger the number of readings, lowest, mean and highest, mean kinetic temperature, readings and time outside the zone\'s range; and for the whole study.',
+    description: 'Summarise a mapping study\'s readings: per logger the number of readings, lowest, mean and highest, mean kinetic temperature, readings and time outside the zone\'s range, when the lowest, highest and first reading outside it were (ISO 8601 with the offset in the study\'s time zone), and how each file\'s times were read; and for the whole study.',
     inputSchema: { path: pathArg, studyId: z.string() },
   }, wrap(({ path, studyId }) => {
     const l = files.read(path);
@@ -876,19 +892,21 @@ export function createServer(o: ServerOptions = {}): McpServer {
     if (!st) throw new Error(`No mapping study with id ${studyId}`);
     const sum = studySummary(l, st);
     const r1 = (v: number | undefined) => (v === undefined ? null : Math.round(v * 100) / 100);
-    const iso = (v: number | undefined) => (v === undefined ? null : new Date(v).toISOString().slice(0, 19));
+    const iso = (v: number | undefined) => (v === undefined ? null : studyIso(st.results, v));
     return text({
       study: st.name,
+      timesIn: st.results?.timeZone ?? 'as the loggers wrote them (no time zone)',
+      readIn: readIn(st.results),
       rangeC: sum.range ?? null,
       from: iso(sum.first), to: iso(sum.last),
       lowestC: r1(sum.minC), meanC: r1(sum.meanC), highestC: r1(sum.maxC), readingsOutside: sum.outside,
       loggersWithReadings: sum.withReadings, loggers: sum.rows.length,
       perLogger: sum.rows.map(({ logger, stats: x, source }) => ({
         label: logger.label, heightMm: logger.heightMm, position: logger.position, source,
-        ...(x ? { readings: x.n, everySeconds: x.stepS, lowestC: r1(x.minC), meanC: r1(x.meanC), highestC: r1(x.maxC), meanKineticC: r1(x.mktC), below: x.below, above: x.above, minutesOutside: Math.round(x.outsideS / 60), longestMinutesOutside: Math.round(x.longestOutsideS / 60) } : { readings: 0 }),
+        ...(x ? { readings: x.n, everySeconds: x.stepS, lowestC: r1(x.minC), lowestAt: iso(x.minAt), meanC: r1(x.meanC), highestC: r1(x.maxC), highestAt: iso(x.maxAt), meanKineticC: r1(x.mktC), below: x.below, above: x.above, minutesOutside: Math.round(x.outsideS / 60), longestMinutesOutside: Math.round(x.longestOutsideS / 60), ...(x.firstOutside !== undefined ? { firstOutsideAt: iso(x.firstOutside) } : {}) } : { readings: 0 }),
       })),
       issues: checkLayout(l, library).issues.filter((i) => i.elementId === st.id && i.check === 'mapping.results'),
-      note: 'Times are as the loggers wrote them. The range is the zone\'s own, or FinnWMS\'s default for its type.',
+      note: `${st.results?.timeZone ? `Times are ISO 8601 with the offset in ${st.results.timeZone} at the time.` : 'Times are as the loggers wrote them, with no zone: import the readings again with timeZone to read them in one.'} The range is the zone's own, or FinnWMS's default for its type.`,
     });
   }));
 

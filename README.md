@@ -689,8 +689,25 @@ the study selected). FinnDraw reads:
 Temperatures in °F are turned into °C. Each file or column is matched to a logger by its label in
 the file name or heading (`L03-2.csv`, `l3_2`, a column headed `L03-2`), and the import dialog lets
 you change any match. Dates like 03/04/2026 are read day first or month first from the dates
-themselves where a day is over 12; otherwise you choose. Times are read as the loggers wrote them,
-with no time zone applied, so export every logger in the same zone.
+themselves where a day is over 12; otherwise you choose.
+
+Each reading is kept as an instant, so loggers set to different zones line up. Where the file says
+its zone, FinnDraw uses it: an offset or `Z` on each time (`2026-10-25T01:30:00+01:00`), HOBOware's
+`GMT+01:00` in the time heading, `UTC` or an IANA name such as `Europe/London` in the heading, or a
+"Time zone" line above the headings. Where it doesn't, you choose the zone the loggers were set to
+in the import dialog: the site's time zone (Site panel) if it has one, otherwise your browser's. Pick
+a named zone such as Europe/London for a logger whose clock follows the clock changes, or an offset
+such as UTC+01:00 for one whose clock never changes. A file written in local time across a clock
+change is read in order: in autumn the hour that comes twice is read as two hours, one after the
+other, and in spring the skipped hour leaves no gap. Times that fall in the skipped hour are flagged,
+as the logger was probably set to a zone without clock changes. The dialog shows, for each file, the
+zone its times were read in and whether the file gave it.
+
+The study shows its times in the zone chosen at import ("Times in", which you can change), with the
+offset at the time beside each (`01:30 +01:00`, then `01:30 +00:00`), so the two 01:30s on the night the clocks go
+back read differently, and says how each logger's file was read when that differs. Readings imported
+before FinnDraw read time zones were kept as written: choose the zone the loggers were set to under
+"Times in" and they're read in it.
 
 The study then shows, per logger, the lowest, mean and highest reading and how many were outside
 the zone's temperature range (the zone's own, or FinnWMS's default for its type), with the reading
@@ -706,8 +723,9 @@ logger is picked out, a click on a logger in the table picks out that one instea
 its reading at a time, and clicking the chart shows the heat map at that time. Long studies are
 thinned for the chart to each stretch's lowest and highest reading, so short spikes still show.
 
-The readings are kept on the study in the layout file (`results`: a start time, then each logger's
-readings as seconds after it and °C), so a week of readings every five minutes from 70 loggers adds
+The readings are kept on the study in the layout file (`results`: a start time in UTC and the zone the
+study's times are shown in, then each logger's readings as seconds after it and °C, with the zone its
+file was read in), so a week of readings every five minutes from 70 loggers adds
 about 2 MB. Nothing leaves the browser. Lists of numbers are written on one line, so readings don't
 take a line each. FinnWMS keeps the layout beside the export (up to 5 MB), so File, then "Layout for
 FinnWMS", downloads it without pictures or readings.
@@ -771,6 +789,12 @@ The rules that matter:
   `fifthWheelLeadMm`, `trailerLengthMm`, `trailerWidthMm`, `kingpinToFrontMm`, `kingpinToAxleMm`
   and `minTurningRadiusMm`. `site.designVehicle` is the yard's largest vehicle, and a
   `trailer_bays` row with `withTractor` takes whole vehicles.
+- **Time zone.** `site.timeZone` (an IANA name such as `Europe/London`) is the zone logger files are
+  read in when they don't say theirs, and a study's results carry `timeZone`, the zone their times are
+  shown in: with it, `results.start` is in UTC and every reading is an instant. Each logger's readings
+  carry the zone its file was read in (`timeZone`) and whether the file gave it (`zoneFromFile`).
+  Results without `timeZone`, from before FinnDraw read time zones, are times as the loggers wrote
+  them. All three fields are optional, so earlier files read as before.
 - **For the checks**, `site.region` (`na`, `eu`, `uk`, `apac`, `latam`, `mena`) picks regional
   figures, a building's `sprinklers` (with `deflectorHeightMm` and `inRack`) turns on the sprinkler
   checks, and an aisle's `truck` (a truck profile: type, `turningRadiusMm`, `loadDistanceMm`,
@@ -1048,7 +1072,7 @@ The tools:
 | `add_element`, `update_element`, `remove_element` | Anything else as raw JSON, changes and removals |
 | `list_elements`, `get_element` | What's in a layout (a picture's data and long readings are left out of replies) |
 | `validate`, `describe_checks` | The problems found, what each check looked at, and each figure's source and whether it's confirmed |
-| `plan_mapping_study`, `import_mapping_results`, `mapping_results` | Plan a temperature mapping study from the WHO guidance, read logger CSV files into it, and summarise the readings |
+| `plan_mapping_study`, `import_mapping_results`, `mapping_results` | Plan a temperature mapping study from the WHO guidance, read logger CSV files into it (in the zone each file gives, or the `timeZone` the loggers were set to, defaulting to the site's), and summarise the readings with times in the study's zone |
 | `import_dxf` | Read a DXF drawing into the layout as lines to trace over, and walls and columns from the layers named; `dryRun` reports its units, scale check and layers first |
 | `list_components` | The component library, with defaults for each part |
 | `export_wms` | What FinnWMS would import: zones, aisles, bins, docks and yard slots |
@@ -1166,8 +1190,9 @@ Not built yet, in no particular order:
   heat map controls in the viewer (greyed out with the properties).
 - Plan labels that don't fit across their shape now show the zone's code or nothing; placing them
   better, or showing them on hover, would still help on busy plans.
-- Time zones for logger readings (they're read as written), and more logger formats (Testo,
-  LogTag, ELPRO) once there are real exports to test against.
+- More logger formats (Testo, LogTag, ELPRO), and the zone each writes, once there are real exports to
+  test against. Printed sheets don't carry a study's results yet, so its times and zone only show in
+  the editor and over MCP.
 - On FinnWMS's side: directing goods to a sorter's destinations and lighting a bin's pick-to-light
   module (it keeps both since open_tms #235, but nothing uses them yet), and a yard view of trailers in its
   yard locations (WMS-DCK-08).
