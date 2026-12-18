@@ -254,6 +254,15 @@ settings beside it:
       and shrinks in the scales' steps. The scale is then left at Fit, with "Across on the plan" the circle's
       diameter at that scale. Escape during a drag stops it, and the drag is one step to undo. While a
       section's cut is being dragged, the details stay where they are.
+    - **Drawing it on the plan**: "Draw it on the plan", in the detail's place in the dialog, draws it again
+      by dragging on the preview's plan. A circle is drawn from its middle out to its edge, and a rectangle
+      from corner to corner, centred between them and wide enough for the drag both ways. Either takes the
+      standard scale whose size is nearest what you drew (its scale shows above it as you drag), with the scale
+      left at Fit, as resizing does. A click instead of a drag moves its middle there and keeps its size. A
+      new detail starts out this way: it sits round the selection until the next drag draws it, and Escape
+      leaves it there.
+    - **Picking it**: clicking a detail's mark on the preview, or a field in its place in the dialog, outlines
+      it in the selection colour on the preview and rings its place in the dialog, scrolled into sight.
   - A **dock face or wall elevation** shows a building face or a wall with doors in it seen square on from
     outside (a wall from either side): the wall, each door's opening and its door, the dock shelters or
     seals round them, the leveller's lip at the sill, the bumpers either side of it and any vehicle restraint
@@ -1045,7 +1054,7 @@ The tools:
 | `bill_of_materials` | The racking and equipment take-off, counted from the layout, optionally as CSV |
 | `compare_layouts` | What changed between two layout files: added, removed, moved, resized and otherwise changed |
 | `add_revision` | A revision on the layout's revision list, which a printed sheet's title block shows |
-| `add_sheet`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, a section, a detail in a rectangle or a circle, a dock face or wall, or the 3D view); the company's own title block |
+| `add_sheet`, `list_sheets`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, a section, a detail in a rectangle or a circle, a dock face or wall, or the 3D view); the sheets read back, each view as it will be drawn (a detail's mark, shape, centre, scale and how much of the plan it shows); the company's own title block |
 
 Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
 file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any

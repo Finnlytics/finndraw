@@ -441,14 +441,38 @@ export function detailDragged(panel: SheetPanel, viewW: number, viewH: number, g
     return { ...panel, center: [Math.round(c[0]), Math.round(c[1])] };
   }
   if (w.shape !== 'circle' || w.r === undefined) return panel;
-  const across = Math.min(viewW, viewH);
-  const want = Math.max(1, 2 * (dist(to, w.center) - (dist(from, w.center) - w.r)));
+  return atNearestScale(panel, Math.min(viewW, viewH), 2 * (dist(to, w.center) - (dist(from, w.center) - w.r)));
+}
+
+/**
+ * A detail drawn on the sheet's plan by a drag from `from` to `to`, in plan millimetres, in a view `viewW` by `viewH`
+ * millimetres of paper. A circle is drawn from its centre out: the drag's start is its centre and its end on the edge.
+ * A rectangle is drawn corner to corner, centred between them and wide enough to take both the drag's width and its
+ * height (the view's own shape sets the other side). Either takes the standard scale whose size is nearest the one
+ * drawn, as resizing by the edge does, with the scale left at Fit. Under `clickMm` of plan it was a click, and the
+ * detail only moves its centre there, keeping its size.
+ */
+export function detailDrawn(panel: SheetPanel, viewW: number, viewH: number, from: Point, to: Point, clickMm = 0): SheetPanel {
+  const circle = panel.shape === 'circle';
+  if (dist(from, to) <= clickMm) return { ...panel, center: [Math.round(to[0]), Math.round(to[1])] };
+  const c = circle ? from : scale(add(from, to), 0.5);
+  const placed: SheetPanel = { ...panel, center: [Math.round(c[0]), Math.round(c[1])] };
+  if (circle) return atNearestScale(placed, Math.min(viewW, viewH), 2 * dist(from, to));
+  return atNearestScale(placed, viewW, Math.max(Math.abs(to[0] - from[0]), (Math.abs(to[1] - from[1]) * viewW) / viewH));
+}
+
+/**
+ * A detail at the standard scale whose width `across` millimetres of paper is nearest `want` millimetres of plan, from
+ * 1:5 up, past 1:200 in hundreds as Fit does, with the scale left at Fit and `widthMm` what that scale shows across.
+ */
+function atNearestScale(panel: SheetPanel, across: number, want: number): SheetPanel {
+  want = Math.max(1, want);
   const largest = DETAIL_SCALES[DETAIL_SCALES.length - 1];
-  const scale = want > across * largest
+  const s = want > across * largest
     ? Math.ceil(want / across / 100) * 100
-    : DETAIL_SCALES.reduce((best, s) => (Math.abs(Math.log((s * across) / want)) < Math.abs(Math.log((best * across) / want)) ? s : best));
+    : DETAIL_SCALES.reduce((best, d) => (Math.abs(Math.log((d * across) / want)) < Math.abs(Math.log((best * across) / want)) ? d : best));
   // Rounded down, so Fit picks this scale again rather than the next one up.
-  const next: SheetPanel = { ...panel, widthMm: Math.max(100, Math.floor(across * scale)) };
+  const next: SheetPanel = { ...panel, widthMm: Math.max(100, Math.floor(across * s)) };
   delete next.scale;
   return next;
 }

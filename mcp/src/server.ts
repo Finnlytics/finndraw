@@ -9,7 +9,7 @@ import {
   type LayerUse, CAD_UNITS, cadImport, checkScale, drawingUnits, readDxf, suggestLayerUse,
   BRIEF_RACKING, BRIEF_TEMPERATURES, BRIEF_TRUCKS, BUILDING_FACES, SITE_KINDS, SITE_PRESETS, SITE_REGIONS, type SiteBrief, YARD_SIZES, describeGenerated, generateSite,
   dimensionValues, addAutoDimensions, AUTO_DIMENSION_TYPES, billOfMaterials, bomCsv, compareLayouts, comparisonText, newSheet, runElevation, PAPER_SIZES,
-  type ElementType, type RackingRun, finnWmsReadiness, type Dimension, type SheetPanel, faceElevation, panelMarks, panelTitle, sectionAcross, sectionView, detailWindow, sheetView,
+  type ElementType, type RackingRun, finnWmsReadiness, type Dimension, type Sheet, type SheetPanel, faceElevation, panelMarks, panelTitle, sectionAcross, sectionView, detailWindow, sheetView,
   type SweptPath, buildElement, pathLength, sweptHits, sweptPath, designVehicle, apronDepth, ofType, dockArrival, reverseSide, driverSeat, bayArrival, endsReversing, steeringLockDeg,
 } from '../../src/model';
 import { loadLibrary } from './library';
@@ -187,8 +187,8 @@ Drawings for contractors and suppliers
   face front|back, title } for a building face (a dock face) or wall seen square on from outside, with its door
   openings, doors, levellers' lips, shelters and restraints, the door centres, widths and length, and the
   heights of the sills (dock height), door heads, shelters and wall dimensioned; or { kind 3d, yawDeg, pitchDeg,
-  title } for a picture of the 3D view. add_sheet adds one. Printing is in the editor (Drawings, then Print or
-  save as PDF).
+  title } for a picture of the 3D view. add_sheet adds one and list_sheets reads them back, with each detail's
+  shape, scale and size as drawn. Printing is in the editor (Drawings, then Print or save as PDF).
 - titleBlock (top level, optional): the company's own title block on every sheet: { company, logo { dataUrl,
   widthPx, heightPx }, lines (up to four), fields [{ label, value }] (up to four), note }. set_title_block sets
   all but the logo, which is added in the editor.
@@ -305,6 +305,39 @@ export function summarise(el: Element): Record<string, unknown> {
     case 'dimension': return { ...base, dimensionType: el.dimensionType, points: el.points, offsetMm: el.offsetMm, valuesMm: dimensionValues(el).map((v) => Math.round(v)), ...(el.forId ? { forId: el.forId } : {}) };
     default: return { ...base, position: el.position, rotationDeg: el.rotationDeg };
   }
+}
+
+/** A drawing's dimensions as the replies give them: each one's name and figures to a whole millimetre. */
+const figures = (dims: Dimension[]) => dims.map((d) => ({ name: d.name, valuesMm: dimensionValues(d).map((v) => Math.round(v)) }));
+
+/**
+ * A sheet's views as they will be drawn, as add_sheet and list_sheets return them: each one's title, what an
+ * elevation, section or face dimensions, and a detail's mark, shape, centre, scale and how much of the plan it shows.
+ */
+export function sheetViews(l: Layout, sheet: Sheet): Record<string, unknown>[] {
+  const marks = panelMarks(sheet);
+  const areas = sheetView(l, sheet).layout.panels;
+  return (sheet.panels ?? []).map((p, i) => {
+    const title = panelTitle(l, p, marks[i]);
+    if (p.kind === 'elevation') {
+      const run = l.elements.find((e) => e.id === p.runId && e.type === 'racking_run') as RackingRun | undefined;
+      return { kind: p.kind, title, ...(run && { dimensions: figures(runElevation(run, p.face ?? 'front', { loads: false }).dimensions) }) };
+    }
+    if (p.kind === 'section' && p.from && p.to) return { kind: p.kind, title, from: p.from, to: p.to, dimensions: figures(sectionView(l, p.from, p.to, { depthMm: p.depthMm }).dimensions) };
+    if (p.kind === 'face') {
+      const face = faceElevation(l, p);
+      return { kind: p.kind, title, ...(face && { dimensions: figures(face.dimensions) }) };
+    }
+    if (p.kind === 'detail' && p.center && areas[i]) {
+      // Its scale, and how much of the plan it shows: a circle's diameter, or the view's width and height.
+      const w = detailWindow(p, areas[i].view.w, areas[i].view.h);
+      return {
+        kind: p.kind, title, mark: marks[i], shape: w.shape, center: w.center, scale: w.scale,
+        ...(w.r !== undefined ? { diameterMm: Math.round(w.r * 2) } : { widthMm: Math.round(w.w), heightMm: Math.round(w.h) }),
+      };
+    }
+    return { kind: p.kind, title };
+  });
 }
 
 export function createServer(o: ServerOptions = {}): McpServer {
@@ -1112,33 +1145,28 @@ export function createServer(o: ServerOptions = {}): McpServer {
       });
       const sheet = newSheet({ ...rest, ...(hiddenTypes?.length ? { hiddenTypes: hiddenTypes as ElementType[] } : {}), ...(given.length ? { panels: given } : {}) });
       l.sheets = [...(l.sheets ?? []), sheet];
-      const figures = (dims: Dimension[]) => dims.map((d) => ({ name: d.name, valuesMm: dimensionValues(d).map((v) => Math.round(v)) }));
-      const marks = panelMarks(sheet);
-      const areas = sheetView(l, sheet).layout.panels;
-      const views = given.map((p, i) => {
-        const title = panelTitle(l, p, marks[i]);
-        if (p.kind === 'elevation') {
-          const run = l.elements.find((e) => e.id === p.runId) as RackingRun;
-          return { title, dimensions: figures(runElevation(run, p.face ?? 'front', { loads: false }).dimensions) };
-        }
-        if (p.kind === 'section') return { title, from: p.from, to: p.to, dimensions: figures(sectionView(l, p.from!, p.to!, { depthMm: p.depthMm }).dimensions) };
-        if (p.kind === 'face') return { title, dimensions: figures(faceElevation(l, p)!.dimensions) };
-        if (p.kind === 'detail' && areas[i]) {
-          // Its scale, and how much of the plan it shows: a circle's diameter, or the view's width and height.
-          const w = detailWindow(p, areas[i].view.w, areas[i].view.h);
-          return { title, shape: w.shape, scale: w.scale, ...(w.r !== undefined ? { diameterMm: Math.round(w.r * 2) } : { widthMm: Math.round(w.w), heightMm: Math.round(w.h) }) };
-        }
-        return { title };
-      });
       // elevations as before, for callers that read them; views for every view.
       const elevations = given.filter((p) => p.kind === 'elevation').map((p) => {
         const run = l.elements.find((e) => e.id === p.runId) as RackingRun;
         return { runId: run.id, face: p.face ?? 'front', dimensions: figures(runElevation(run, p.face ?? 'front', { loads: false }).dimensions) };
       });
-      out = { sheet, elevations, views };
+      out = { sheet, elevations, views: sheetViews(l, sheet) };
       return [];
     });
     return text(out);
+  }));
+
+  server.registerTool('list_sheets', {
+    description: 'Read the layout\'s printable sheets back: each sheet as kept, and for each of its views what add_sheet returns, as it will be drawn: for an elevation, section and face what it dimensions, and for a detail its mark, shape (rectangle or circle), centre, scale and how much of the plan it shows (a circle\'s diameter, or a rectangle\'s width and height). Give id for one sheet.',
+    inputSchema: {
+      path: pathArg,
+      id: z.string().optional().describe('One sheet\'s id; default every sheet'),
+    },
+  }, wrap(({ path, id }) => {
+    const l = files.read(path);
+    const sheets = (l.sheets ?? []).filter((s) => !id || s.id === id);
+    if (id && !sheets.length) throw new Error(`No sheet ${id}: the layout has ${(l.sheets ?? []).map((s) => s.id).join(', ') || 'none'}`);
+    return text({ sheets: sheets.map((sheet) => ({ sheet, views: sheetViews(l, sheet) })) });
   }));
 
   server.registerTool('set_title_block', {

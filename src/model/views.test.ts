@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type Dimension, type Door, type Layout, type Point, addElement, createLayout, DETAIL_TEXT_MARGIN_MM, detailDimensions, detailDragged, detailTagPlace, detailWindow, dimensionValues, insideDetail, faceElevation, faceTargets, faceTitle, panelMarks,
+  type Dimension, type Door, type Layout, type Point, addElement, createLayout, DETAIL_TEXT_MARGIN_MM, detailDimensions, detailDragged, detailDrawn, detailTagPlace, detailWindow, dimensionValues, insideDetail, faceElevation, faceTargets, faceTitle, panelMarks,
   panelTitle, sectionAcross, sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView, validateLayout, validateSchema,
 } from './index';
 
@@ -259,6 +259,34 @@ describe('details and marks on the sheet', () => {
     // A rectangle has no edge to drag.
     const rect = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000 };
     expect(detailDragged(rect, 150, 90, 'edge', [7500, 0], [9000, 0])).toBe(rect);
+  });
+
+  it('draws a circle from its centre out, at the standard scale whose circle is nearest, with the scale at Fit', () => {
+    // A view 150 by 90 mm: a circle 90 mm across on the paper.
+    const circle = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000, scale: 20, shape: 'circle' as const, label: '2' };
+    // Pressed at (10000, 5000.4) and dragged out 2 m: a 4 m circle, nearest 1:50 (4.5 m across).
+    const drawn = detailDrawn(circle, 150, 90, [10000, 5000.4], [10000, 7000]);
+    expect(drawn).toEqual({ kind: 'detail', center: [10000, 5000], widthMm: 4500, shape: 'circle', label: '2' });
+    expect(detailWindow(drawn, 150, 90)).toMatchObject({ scale: 50, r: 2250 });
+    // Dragged the other way, the same circle.
+    expect(detailDrawn(circle, 150, 90, [10000, 5000], [8000, 5000])).toEqual({ ...drawn, center: [10000, 5000] });
+    // A small one comes out at 1:5, a large one past 1:200 in hundreds.
+    expect(detailWindow(detailDrawn(circle, 150, 90, [0, 0], [50, 0]), 150, 90).scale).toBe(5);
+    expect(detailWindow(detailDrawn(circle, 150, 90, [0, 0], [30000, 0]), 150, 90).scale).toBe(700);
+  });
+
+  it('draws a rectangle corner to corner, centred between them, wide enough for both sides of the drag', () => {
+    const rect = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000 };
+    // 6 m wide and 1 m high: the width decides, 6 m across 150 mm nearest 1:50 (7.5 m) rather than 1:25 (3.75 m).
+    const wide = detailDrawn(rect, 150, 90, [1000, 1000], [7000, 2000]);
+    expect(wide).toEqual({ kind: 'detail', center: [4000, 1500], widthMm: 7500 });
+    // 1 m wide and 4.5 m high: the height decides, 4.5 m over 90 mm is 1:50, so 7.5 m across.
+    expect(detailDrawn(rect, 150, 90, [0, 0], [-1000, -4500])).toEqual({ kind: 'detail', center: [-500, -2250], widthMm: 7500 });
+  });
+
+  it('only moves a detail\'s centre when the drag was a click, keeping its size and scale', () => {
+    const circle = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000, scale: 20, shape: 'circle' as const };
+    expect(detailDrawn(circle, 150, 90, [500, 500], [520.2, 500], 40)).toEqual({ ...circle, center: [520, 500] });
   });
 
   it('puts a circular detail\'s tag up and to the right, or the first corner that keeps it on the plan', () => {
