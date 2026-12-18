@@ -248,6 +248,10 @@
     --fd-zone-receiving: 0 0% 33%;
     --fd-zone-packing: 0 0% 52%;
     --fd-zone-dispatch: 0 0% 28%;
+    /* A heat map runs from light (cold) to dark (hot), with its scale beside it on the sheet. */
+    --fd-heat-cold: 0 0% 92%;
+    --fd-heat-mid: 0 0% 66%;
+    --fd-heat-hot: 0 0% 30%;
   }
 }
 

@@ -556,6 +556,10 @@ export function panelTitle(layout: Layout, panel: SheetPanel, mark: string | nul
     case 'detail': return `Detail ${mark ?? '1'}`;
     case 'face': return faceTitle(layout, panel);
     case '3d': return '3D view';
+    case 'results': {
+      const st = layout.elements.find((e) => e.id === panel.studyId && e.type === 'mapping_study');
+      return st?.type === 'mapping_study' ? `Mapping results: ${st.name}` : 'Mapping results';
+    }
     default: return 'Elevation';
   }
 }

@@ -33,3 +33,4 @@ export * from './compare';
 export * from './sheet';
 export * from './elevation';
 export * from './views';
+export * from './report';

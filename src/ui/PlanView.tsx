@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Check, Cross, FolderOpen, ImagePlus, LayoutGrid, Snowflake, Split, SquarePen, Warehouse, X } from 'lucide-react';
 import { SAMPLES, type SampleId } from '@/editor/samples';
-import { heatGrid, heatPoints, heatScale, studyTime } from '@/model/results';
+import { type HeatGrid, heatGrid, heatPoints, heatScale, studyTime } from '@/model/results';
 import { type ChangeKind, compareLayouts, comparisonMarks } from '@/model/compare';
 import { STAIR_GOING_MM, buildingEdge, columnFootprints, doorPlace, findElement, mezzanineStairs, ofType, outlines, rowCells, sorterDestinations, stripQuads } from '@/model/geometry';
 import { underlayCorners } from '@/model/underlay';
@@ -345,7 +345,6 @@ function useHeat(ed: Editor) {
   return { h, study, zone, points, lo, hi };
 }
 
-/** The heat map over the study's zone, in plan millimetres. Cells of one colour in a row are drawn as one. */
 /** The colour of each kind of change when a comparison is on the plan. */
 export const DIFF_CLASS: Record<ChangeKind, { stroke: string; fill: string; swatch: string }> = {
   added: { stroke: 'stroke-diff-added', fill: 'fill-diff-added/15', swatch: 'bg-diff-added' },
@@ -414,17 +413,26 @@ function CompareLegend() {
   );
 }
 
+/** The heat map over the study's zone on the plan. */
 function HeatLayer({ ed }: { ed: Editor }) {
   const heat = useHeat(ed);
   if (!heat?.zone || !heat.points.length) return null;
   const g = heatGrid(heat.zone.polygon, heat.points);
   if (!g) return null;
+  return <HeatCells polygon={heat.zone.polygon} grid={g} lo={heat.lo} hi={heat.hi} clip={`heat-${heat.study.id}`} />;
+}
+
+/**
+ * A heat map's cells over a zone, in plan millimetres, clipped to the zone: the plan's and a printed sheet's. Cells of
+ * one colour in a row are drawn as one.
+ */
+export function HeatCells({ polygon, grid: g, lo, hi, clip }: { polygon: Point[]; grid: HeatGrid; lo: number; hi: number; clip: string }) {
   const rects: { x: number; y: number; w: number; fill: string }[] = [];
   for (let j = 0; j < g.ny; j++) {
     let run: { i0: number; fill: string } | null = null;
     for (let i = 0; i <= g.nx; i++) {
       const v = i < g.nx ? g.values[j * g.nx + i] : NaN;
-      const fill = Number.isNaN(v) ? '' : heatFill((v - heat.lo) / (heat.hi - heat.lo));
+      const fill = Number.isNaN(v) ? '' : heatFill((v - lo) / (hi - lo));
       if (run && fill !== run.fill) {
         rects.push({ x: g.x0 + run.i0 * g.cellMm, y: g.y0 + j * g.cellMm, w: (i - run.i0) * g.cellMm, fill: run.fill });
         run = null;
@@ -432,10 +440,9 @@ function HeatLayer({ ed }: { ed: Editor }) {
       if (!run && fill) run = { i0: i, fill };
     }
   }
-  const clip = `heat-${heat.study.id}`;
   return (
     <g className="pointer-events-none" opacity={0.6}>
-      <clipPath id={clip}><polygon points={pts(heat.zone.polygon)} /></clipPath>
+      <clipPath id={clip}><polygon points={pts(polygon)} /></clipPath>
       <g clipPath={`url(#${clip})`}>
         {rects.map((r, k) => <rect key={k} x={r.x} y={r.y} width={r.w + 1} height={g.cellMm + 1} style={{ fill: r.fill }} />)}
       </g>

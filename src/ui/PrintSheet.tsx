@@ -20,10 +20,14 @@ import {
 } from '@/model/sheet';
 import { PAPER_SIZES, type ElementType, type Layout, type Revision, type Sheet, type SheetPanel, type TitleBlock, type ZoneType } from '@/model/types';
 import { readPicture } from '@/editor/picture';
+import { HEAT_MAP_LABELS, type PanelHeat, panelHeat, resultsFitOn, resultsView } from '@/model/report';
+import { parseStudyTime, studyInstant, studySummary, studyTime } from '@/model/results';
+import { loggerPositions } from '@/model/mapping';
 import type { ComponentLibrary } from '@/model/components';
 import type { Units } from '@/model/units';
 import { DimensionMarks } from './Dimensions';
-import { LengthField, NumberField, SelectField, TextField } from './Fields';
+import { SheetHeatCells, SheetHeatValues, SheetResultsView } from './SheetResults';
+import { LengthField, NumberField, Row, SelectField, TextField } from './Fields';
 import { ElementShape, Labels, ORDER, ZONE_CLASS } from './PlanView';
 import { useEditor } from './useEditor';
 
@@ -100,6 +104,9 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
   const latest = revs[revs.length - 1];
   const legend = legendEntries(layout, sheet);
   const marks = panelMarks(sheet);
+  // The heat maps the sheet's study results put on the plan, one a study.
+  const heats = (sheet.panels ?? []).slice(0, L.panels.length).map((p) => (p.kind === 'results' ? panelHeat(layout, p) : null))
+    .filter((h, i, all): h is PanelHeat => !!h && all.findIndex((x) => x?.study.id === h.study.id) === i);
   // The title block's own part, right of the company's when there is one.
   const own = layout.titleBlock;
   const tb = L.company ? { ...L.titleBlock, x: L.titleBlock.x + L.company.w, w: L.titleBlock.w - L.company.w } : L.titleBlock;
@@ -137,7 +144,7 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
       <rect x={0} y={0} width={L.paper.w} height={L.paper.h} className="fill-background" />
       {/* The plan, clipped to its area, with the marks for the sections and details beside it. */}
       <svg x={d.x} y={d.y} width={d.w} height={d.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
-        <PlanContent layout={layout} sorted={sorted} labelled={labelled} cam={cam} units={units} boundary={!(sheet.hiddenTypes ?? []).length} />
+        <PlanContent layout={layout} sorted={sorted} labelled={labelled} cam={cam} units={units} boundary={!(sheet.hiddenTypes ?? []).length} heats={heats} />
         <SheetMarks sheet={sheet} cam={cam} scale={v.scale} views={L.panels.map((a) => a.view)} />
         {onCut && <CutDrag cam={cam} onCut={onCut} />}
         {onDetail && !onCut && drawDetail === undefined && (
@@ -152,7 +159,7 @@ export function SheetSvg({ layout, sheet, units, today, className, print, pictur
 
       {/* Views beside the plan */}
       {(sheet.panels ?? []).slice(0, L.panels.length).map((p, i) => (
-        <SheetPanelView key={i} layout={layout} sheet={sheet} panel={p} mark={marks[i]} area={L.panels[i]} units={units} picture={pictures?.[i] ?? null} />
+        <SheetPanelView key={i} layout={layout} sheet={sheet} panel={p} index={i} heats={heats} mark={marks[i]} area={L.panels[i]} units={units} picture={pictures?.[i] ?? null} />
       ))}
 
       {/* Legend */}
@@ -267,11 +274,14 @@ function CompanyBlock({ tb, r }: { tb: TitleBlock; r: Rect }) {
  * The plan's own drawing, under a camera in a quarter of a millimetre a unit: the sheet's plan and its details. In a
  * circular detail (`detail`), only the labels and dimensions whose text sits inside the circle.
  */
-function PlanContent({ layout, sorted, labelled, cam, units, boundary, detail }: {
+function PlanContent({ layout, sorted, labelled, cam, units, boundary, detail, heats }: {
   layout: Layout; sorted: Layout['elements']; labelled: Layout; cam: { cx: number; cy: number; z: number; w: number; h: number }; units: Units; boundary?: boolean;
   detail?: DetailWindow;
+  /** Study results' heat maps over their zones, with each position's figure. */
+  heats?: PanelHeat[];
 }) {
   const dims = ofType(labelled, 'dimension');
+  const keep = detail ? (p: Point) => insideDetail(detail, p, DETAIL_TEXT_MARGIN_MM) : undefined;
   return (
     <>
       <g transform={`matrix(${cam.z} 0 0 ${-cam.z} ${cam.w / 2 - cam.cx * cam.z} ${cam.h / 2 + cam.cy * cam.z})`}>
@@ -279,8 +289,10 @@ function PlanContent({ layout, sorted, labelled, cam, units, boundary, detail }:
           <polygon points={layout.site.boundary.map((q) => q.join(',')).join(' ')} className="fill-none stroke-muted-foreground/50" strokeWidth={1} strokeDasharray="8 6" vectorEffect="non-scaling-stroke" />
         )}
         {sorted.map((el) => <ElementShape key={el.id} layout={layout} el={el} state="normal" />)}
+        {heats?.map((h) => <SheetHeatCells key={h.study.id} heat={h} />)}
       </g>
-      <Labels layout={labelled} cam={cam} keep={detail ? (p) => insideDetail(detail, p, DETAIL_TEXT_MARGIN_MM) : undefined} />
+      <Labels layout={labelled} cam={cam} keep={keep} heatStudy={heats?.[0]?.study.id} />
+      {heats?.map((h) => <SheetHeatValues key={h.study.id} heat={h} cam={cam} keep={keep} />)}
       <DimensionMarks dims={detail ? detailDimensions(detail, dims) : dims} cam={cam} units={units} size={10} />
     </>
   );
@@ -741,8 +753,8 @@ function viewScale(view: DrawnView, vr: Rect) {
  * A view beside the plan, with its title under it: a run's elevation, a section, a building face or wall, or a detail
  * at a standard scale, or a picture of the 3D view.
  */
-function SheetPanelView({ layout, sheet, panel, mark, area, units, picture }: {
-  layout: Layout; sheet: Sheet; panel: SheetPanel; mark: string | null; area: { rect: Rect; view: Rect }; units: Units; picture: string | null;
+function SheetPanelView({ layout, sheet, panel, index, heats, mark, area, units, picture }: {
+  layout: Layout; sheet: Sheet; panel: SheetPanel; index: number; heats: PanelHeat[]; mark: string | null; area: { rect: Rect; view: Rect }; units: Units; picture: string | null;
 }) {
   const { rect: r, view: vr } = area;
   const clipId = `detail${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -808,7 +820,7 @@ function SheetPanelView({ layout, sheet, panel, mark, area, units, picture }: {
             <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
               <defs><clipPath id={clipId}><circle cx={cam.w / 2} cy={cam.h / 2} r={rad / UNIT} /></clipPath></defs>
               <g clipPath={`url(#${clipId})`}>
-                <PlanContent layout={layout} sorted={sorted} labelled={{ ...layout, elements: shown }} cam={cam} units={units} detail={w} />
+                <PlanContent layout={layout} sorted={sorted} labelled={{ ...layout, elements: shown }} cam={cam} units={units} detail={w} heats={heats} />
               </g>
             </svg>
             <circle cx={cx} cy={cy} r={rad} className="fill-none stroke-foreground" strokeWidth={0.5} />
@@ -823,11 +835,18 @@ function SheetPanelView({ layout, sheet, panel, mark, area, units, picture }: {
         <g>
           {frame}
           <svg x={vr.x} y={vr.y} width={vr.w} height={vr.h} viewBox={`0 0 ${cam.w} ${cam.h}`} overflow="hidden">
-            <PlanContent layout={layout} sorted={sorted} labelled={{ ...layout, elements: shown }} cam={cam} units={units} />
+            <PlanContent layout={layout} sorted={sorted} labelled={{ ...layout, elements: shown }} cam={cam} units={units} heats={heats} />
           </svg>
           {title(name, scaleText(w.scale))}
         </g>
       );
+    }
+    case 'results': {
+      const rv = resultsView(layout, sheet, index, units, vr);
+      if (!rv) return empty('Choose a mapping study', name);
+      if (!rv.study.results) return empty('The study has no readings yet: import them on the study', name);
+      const fitsOn = rv.layout.shown < rv.layout.total ? resultsFitOn(layout, sheet, index, units) : undefined;
+      return <g>{frame}<SheetResultsView rv={rv} layout={layout} fitsOn={fitsOn} />{title(name, `°C, times in ${rv.study.results.timeZone ?? 'as written'}`)}</g>;
     }
     default:
       return empty('This view needs a newer FinnDraw', panel.title || 'View');
@@ -1166,7 +1185,7 @@ const LOOKING: { value: 'north' | 'south' | 'east' | 'west'; label: string }[] =
   { value: 'north', label: 'Across, looking north' }, { value: 'south', label: 'Across, looking south' },
   { value: 'east', label: 'Up the plan, looking east' }, { value: 'west', label: 'Up the plan, looking west' },
 ];
-const VIEW_KINDS: Record<SheetPanel['kind'], string> = { elevation: 'Elevation', '3d': '3D view', section: 'Section', detail: 'Detail', face: 'Face or wall elevation' };
+const VIEW_KINDS: Record<SheetPanel['kind'], string> = { elevation: 'Elevation', '3d': '3D view', section: 'Section', detail: 'Detail', face: 'Face or wall elevation', results: 'Study results' };
 
 /** The views beside the plan: a run's elevation, a section, a detail, a building face or wall, or the 3D view, up to three. */
 function PanelsSection({ sheet, put, cutting, setCutting, drawing, setDrawing, chosen, setChosen }: {
@@ -1180,7 +1199,21 @@ function PanelsSection({ sheet, put, cutting, setCutting, drawing, setDrawing, c
   const panels = sheet.panels ?? [];
   const runs = ofType(ed.layout, 'racking_run');
   const faces = faceTargets(ed.layout);
+  const studies = ofType(ed.layout, 'mapping_study');
+  const withReadings = studies.filter((st) => st.results);
   const marks = panelMarks(sheet);
+  /** A results view's heat map as the editor's is showing it, when it's on that study. */
+  const asOnPlan = (studyId: string | undefined): Partial<SheetPanel> | null => {
+    const h = ed.heat;
+    const st = studies.find((x) => x.id === studyId);
+    if (!h || h.studyId !== studyId || !st?.results) return null;
+    return {
+      heatMap: h.mode === 'max' ? undefined : h.mode,
+      heatAt: h.mode === 'time' && h.timeMs !== undefined ? studyInstant(st.results, h.timeMs) : undefined,
+      heatHeight: h.height === 'all' ? undefined : h.height,
+      heatScale: h.scale === 'range' ? undefined : h.scale,
+    };
+  };
   const faceKey = (p: Pick<SheetPanel, 'buildingId' | 'edge' | 'wallId'>) => (p.wallId ? `w:${p.wallId}` : p.buildingId ? `b:${p.buildingId}:${p.edge ?? 0}` : '');
   const set = (i: number, patch: Partial<SheetPanel>) => {
     const next = panels.map((p, j) => (j === i ? { ...p, ...patch } : p));
@@ -1210,10 +1243,12 @@ function PanelsSection({ sheet, put, cutting, setCutting, drawing, setDrawing, c
     const run = runs.find((r) => ed.selection.includes(r.id)) ?? runs[0];
     const at = focus();
     const face = faces.find((f) => f.docks) ?? faces[0];
+    const study = withReadings.find((st) => ed.selection.includes(st.id)) ?? withReadings.find((st) => st.id === ed.heat?.studyId) ?? withReadings[0];
     const panel: SheetPanel = kind === 'elevation' ? { kind, ...(run ? { runId: run.id } : {}), face: 'front' }
       : kind === 'section' ? { kind, ...sectionAcross(ed.layout, 'north', at[1]) }
       : kind === 'detail' ? { kind, center: at, widthMm: DETAIL_WIDTH_MM, shape: 'circle' }
       : kind === 'face' ? { kind, ...(face?.target ?? {}) }
+      : kind === 'results' ? { kind, ...(study ? { studyId: study.id } : {}), ...Object.fromEntries(Object.entries(asOnPlan(study?.id) ?? {}).filter(([, v]) => v !== undefined)) }
       : { kind };
     put({ panels: [...panels, panel] });
     // A new detail is drawn by the next drag on the sheet; Escape leaves it round the selection.
@@ -1222,7 +1257,7 @@ function PanelsSection({ sheet, put, cutting, setCutting, drawing, setDrawing, c
   return (
     <div className="space-y-2 border-t border-border px-4 py-3">
       <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Views beside the plan</p>
-      {!panels.length && <p className="text-xs text-muted-foreground">A racking run's elevation, a section through the building, a detail at a larger scale, a dock face or wall seen square on, or a picture of the 3D view, up to three, beside the plan (below it on a portrait sheet).</p>}
+      {!panels.length && <p className="text-xs text-muted-foreground">A racking run's elevation, a section through the building, a detail at a larger scale, a dock face or wall seen square on, a picture of the 3D view, or a mapping study's results, up to three, beside the plan (below it on a portrait sheet).</p>}
       {panels.map((p, i) => {
         const facing = p.kind === 'section' && p.from && p.to ? sectionFacing(p.from, p.to) : null;
         const angle = p.kind === 'section' && p.from && p.to ? sectionAngle(ed.layout, p.from, p.to) : null;
@@ -1312,6 +1347,7 @@ function PanelsSection({ sheet, put, cutting, setCutting, drawing, setDrawing, c
                 {p.wallId && <SelectField label="Seen from" value={p.face ?? 'front'} options={[{ value: 'front', label: 'Its right side' }, { value: 'back', label: 'Its left side' }]} onChange={(v) => set(i, { face: v })} />}
               </>
             )}
+            {p.kind === 'results' && <ResultsFields sheet={sheet} i={i} panel={p} set={(patch) => set(i, patch)} asOnPlan={asOnPlan(p.studyId)} />}
             {p.kind === '3d' && (
               <>
                 <NumberField label="Looking from, °" value={p.yawDeg} onChange={(v) => set(i, { yawDeg: v })} hint="Degrees round from east, anticlockwise: -115 when left empty" />
@@ -1329,9 +1365,83 @@ function PanelsSection({ sheet, put, cutting, setCutting, drawing, setDrawing, c
           <Button size="sm" variant="outline" onClick={() => add('detail')} title="Part of the plan at a larger scale, round the selection"><Plus />Detail</Button>
           <Button size="sm" variant="outline" onClick={() => add('face')} disabled={!faces.length} title={faces.length ? 'A dock face or a wall seen square on, with its doors and their heights' : 'Put a door on a building face or a wall first'}><Plus />Dock face or wall</Button>
           <Button size="sm" variant="outline" onClick={() => add('3d')}><Plus />3D view</Button>
+          <Button size="sm" variant="outline" onClick={() => add('results')} disabled={!withReadings.length} title={withReadings.length ? "A mapping study's results: its heat map on the plan, its figures, every logger and a chart" : 'Import readings into a mapping study first'}><Plus />Study results</Button>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A study's results on the sheet: which study, what its heat map on the plan shows (as the editor's heat map offers:
+ * the study's highest, mean or lowest, or at a time, at every height or one, across the zone's range or the readings),
+ * whether to draw the chart, and how many loggers fit.
+ */
+function ResultsFields({ sheet, i, panel: p, set, asOnPlan }: {
+  sheet: Sheet; i: number; panel: SheetPanel; set: (patch: Partial<SheetPanel>) => void; asOnPlan: Partial<SheetPanel> | null;
+}) {
+  const ed = useEditor();
+  const studies = ofType(ed.layout, 'mapping_study');
+  const st = studies.find((x) => x.id === p.studyId);
+  const r = st?.results;
+  const sum = st && r ? studySummary(ed.layout, st) : null;
+  const levels = st ? Math.max(0, ...loggerPositions(st).map((g) => g.loggers.length)) : 0;
+  const mode = p.heatMap ?? 'max';
+  const timeMs = r && p.heatAt ? parseStudyTime(r, p.heatAt) ?? sum?.first : sum?.first;
+  const rv = useMemo(() => resultsView(ed.layout, sheet, i, ed.units), [ed.layout, ed.rev, sheet, i, ed.units]);
+  const left = rv ? rv.layout.total - rv.layout.shown : 0;
+  const fitsOn = left ? resultsFitOn(ed.layout, sheet, i, ed.units) : undefined;
+  return (
+    <>
+      <SelectField
+        label="Study" value={p.studyId} placeholder="Choose a study"
+        options={studies.map((x) => ({ value: x.id, label: `${x.name}${x.results ? '' : ' (no readings)'}` }))}
+        onChange={(v) => set({ studyId: v, heatAt: undefined })}
+      />
+      {r && sum?.first !== undefined && (
+        <>
+          <SelectField
+            label="Heat map on the plan" value={mode}
+            options={(Object.keys(HEAT_MAP_LABELS) as (keyof typeof HEAT_MAP_LABELS)[]).map((k) => ({ value: k, label: HEAT_MAP_LABELS[k] }))}
+            onChange={(v) => set({ heatMap: v === 'max' ? undefined : v, heatAt: v === 'time' ? p.heatAt ?? studyInstant(r, sum.first!) : undefined })}
+          />
+          {mode === 'time' && timeMs !== undefined && (
+            <Row label={studyTime(r, timeMs)}>
+              <input
+                type="range" aria-label="Time" className="w-full accent-primary"
+                min={sum.first} max={sum.last} step={60_000} value={timeMs}
+                onChange={(e) => set({ heatAt: studyInstant(r, Number(e.target.value)) })}
+              />
+            </Row>
+          )}
+          {mode !== 'none' && (
+            <>
+              <SelectField
+                label="Height" value={String(p.heatHeight ?? 'all')}
+                options={[{ value: 'all', label: 'Every height' }, ...Array.from({ length: levels }, (_, k) => ({ value: String(k + 1), label: k === 0 ? 'Lowest logger' : k === levels - 1 ? `Highest logger (${k + 1})` : `Logger ${k + 1} up` }))]}
+                onChange={(v) => set({ heatHeight: v === 'all' ? undefined : Number(v) })}
+              />
+              <SelectField
+                label="Colours across" value={sum.range ? p.heatScale ?? 'range' : 'readings'}
+                options={[...(sum.range ? [{ value: 'range' as const, label: "The zone's range" }] : []), { value: 'readings' as const, label: 'The readings' }]}
+                onChange={(v) => set({ heatScale: v === 'range' ? undefined : v })}
+              />
+            </>
+          )}
+          {asOnPlan && (
+            <Button size="sm" variant="outline" onClick={() => set({ heatMap: undefined, heatAt: undefined, heatHeight: undefined, heatScale: undefined, ...asOnPlan })} title="The heat map as the plan is showing it now">
+              As on the plan
+            </Button>
+          )}
+          <Tick label="A chart of the readings, when there's room" checked={p.chart !== false} onChange={(c) => set({ chart: c ? undefined : false })} />
+          {left > 0 && rv && (
+            <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-xs">
+              {rv.layout.shown} of {rv.layout.total} loggers fit on this sheet. {fitsOn ? `On ${PAPERS[fitsOn].label} they all do.` : 'Bigger paper would fit them all.'}
+            </p>
+          )}
+        </>
+      )}
+    </>
   );
 }
 

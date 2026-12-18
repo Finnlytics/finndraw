@@ -6,7 +6,7 @@
 import { ELEMENT_LABELS, ZONE_LABELS } from './defaults';
 import { outlines } from './geometry';
 import { newId, ID_PREFIX } from './ids';
-import type { ElementType, Layout, PaperSize, Point, Sheet, TitleBlock, ZoneType } from './types';
+import type { ElementType, Layout, PaperSize, Point, Sheet, SheetPanel, TitleBlock, ZoneType } from './types';
 import { type Units } from './units';
 import { bounds } from './vec2';
 
@@ -51,6 +51,10 @@ const LEGEND_MIN_W = LEGEND_COLUMN_W;
 export const COMPANY_W = 64;
 /** The share of the drawing area the plan keeps when a sheet has more views beside it. */
 export const PLAN_SHARE = 0.6;
+/** The plan's share when one of the views is a study's results, which are mostly text and need the room. */
+export const RESULTS_PLAN_SHARE = 0.5;
+/** How much of the views' side each takes: a study's results twice as much as a drawing. */
+export const panelWeight = (p: Pick<SheetPanel, 'kind'>) => (p.kind === 'results' ? 2 : 1);
 /** The strip under each view beside the plan for its title and scale. */
 export const PANEL_TITLE_H = 7;
 
@@ -138,7 +142,8 @@ export function sheetLayout(sheet: Pick<Sheet, 'paper' | 'orientation' | 'legend
   }
   const stripCount = strips.length;
   const drawing: Rect = { x: frame.x, y: frame.y, w: frame.w, h: frame.h - STRIP_H * stripCount };
-  const { plan, panels } = drawingAreas(drawing, Math.min(sheet.panels?.length ?? 0, 3), sheet.orientation);
+  const views = (sheet.panels ?? []).slice(0, 3);
+  const { plan, panels } = drawingAreas(drawing, views.map(panelWeight), sheet.orientation, views.some((p) => p.kind === 'results') ? RESULTS_PLAN_SHARE : PLAN_SHARE);
   const titleBlock: Rect = { x: frame.x + frame.w - tbW, y: bottom - STRIP_H, w: tbW, h: STRIP_H };
   return {
     paper,
@@ -157,21 +162,33 @@ export function sheetLayout(sheet: Pick<Sheet, 'paper' | 'orientation' | 'legend
 
 /**
  * The plan and the views beside it in a drawing area: on a landscape sheet the views stand in a column to the right
- * of the plan, on a portrait one in a row below it, each with a strip under it for its title.
+ * of the plan, on a portrait one in a row below it, each with a strip under it for its title. `views` is how many,
+ * or each one's weight (its share of the column or row); `share` is the plan's share of the area.
  */
-export function drawingAreas(drawing: Rect, n: number, orientation: Sheet['orientation']): { plan: Rect; panels: { rect: Rect; view: Rect }[] } {
-  if (!n) return { plan: drawing, panels: [] };
+export function drawingAreas(drawing: Rect, views: number | number[], orientation: Sheet['orientation'], share = PLAN_SHARE): { plan: Rect; panels: { rect: Rect; view: Rect }[] } {
+  const weights = typeof views === 'number' ? Array.from({ length: views }, () => 1) : views;
+  if (!weights.length) return { plan: drawing, panels: [] };
+  const total = weights.reduce((a, b) => a + b, 0);
   const panels: { rect: Rect; view: Rect }[] = [];
   const titled = (r: Rect) => ({ rect: r, view: { x: r.x + 3, y: r.y + 3, w: r.w - 6, h: r.h - PANEL_TITLE_H - 3 } });
+  let at = 0;
   if (orientation === 'landscape') {
-    const pw = drawing.w * PLAN_SHARE;
-    const cw = drawing.w - pw, ch = drawing.h / n;
-    for (let i = 0; i < n; i++) panels.push(titled({ x: drawing.x + pw, y: drawing.y + i * ch, w: cw, h: ch }));
+    const pw = drawing.w * share;
+    const cw = drawing.w - pw;
+    for (const w of weights) {
+      const ch = (drawing.h * w) / total;
+      panels.push(titled({ x: drawing.x + pw, y: drawing.y + at, w: cw, h: ch }));
+      at += ch;
+    }
     return { plan: { ...drawing, w: pw }, panels };
   }
-  const ph = drawing.h * PLAN_SHARE;
-  const rh = drawing.h - ph, rw = drawing.w / n;
-  for (let i = 0; i < n; i++) panels.push(titled({ x: drawing.x + i * rw, y: drawing.y + ph, w: rw, h: rh }));
+  const ph = drawing.h * share;
+  const rh = drawing.h - ph;
+  for (const w of weights) {
+    const rw = (drawing.w * w) / total;
+    panels.push(titled({ x: drawing.x + at, y: drawing.y + ph, w: rw, h: rh }));
+    at += rw;
+  }
   return { plan: { ...drawing, h: ph }, panels };
 }
 
