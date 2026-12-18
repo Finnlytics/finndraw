@@ -249,10 +249,12 @@ settings beside it:
       extension lines can reach outside and are cut), so no figure is cut in half and nothing is measured
       that the detail doesn't show. A rectangle shows everything in its view, as before.
     - **Dragging it on the plan**: in the print dialog's preview, drag inside a detail's mark to move it, and
-      drag a circle's edge to resize it. The edge follows the pointer, and the circle takes the standard scale
-      whose circle is nearest the size you dragged it to (its scale shows beside it as you drag), so it grows
-      and shrinks in the scales' steps. The scale is then left at Fit, with "Across on the plan" the circle's
-      diameter at that scale. Escape during a drag stops it, and the drag is one step to undo. While a
+      drag a circle's edge, or a rectangle's edge or corner, to resize it about its middle. The edge follows the
+      pointer, and the detail takes the standard scale whose size is nearest the size you dragged it to (its
+      scale shows above it as you drag), so it grows and shrinks in the scales' steps. A rectangle keeps its
+      view's shape: a side sets its width, the top or bottom its height, and a corner whichever of the two is
+      larger. The scale is then left at Fit, with "Across on the plan" the circle's diameter (or "Width on the
+      plan" the rectangle's width) at that scale. Escape during a drag stops it, and the drag is one step to undo. While a
       section's cut is being dragged, the details stay where they are.
     - **Drawing it on the plan**: "Draw it on the plan", in the detail's place in the dialog, draws it again
       by dragging on the preview's plan. A circle is drawn from its middle out to its edge, and a rectangle
@@ -1054,7 +1056,7 @@ The tools:
 | `bill_of_materials` | The racking and equipment take-off, counted from the layout, optionally as CSV |
 | `compare_layouts` | What changed between two layout files: added, removed, moved, resized and otherwise changed |
 | `add_revision` | A revision on the layout's revision list, which a printed sheet's title block shows |
-| `add_sheet`, `list_sheets`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, a section, a detail in a rectangle or a circle, a dock face or wall, or the 3D view); the sheets read back, each view as it will be drawn (a detail's mark, shape, centre, scale and how much of the plan it shows); the company's own title block |
+| `add_sheet`, `list_sheets`, `update_sheet`, `set_title_block` | A printable sheet with up to three views beside the plan (a racking run's elevation, with its level heights, a section, a detail in a rectangle or a circle, a dock face or wall, or the 3D view); the sheets read back, each view as it will be drawn (a detail's mark, shape, centre, scale and how much of the plan it shows); a sheet changed by its id, its own settings and its details by their marks (moved, resized, reshaped, added or removed; what `list_sheets` gives back, handed to it, changes nothing); the company's own title block |
 
 Pictures to trace over are left to the editor; DXF drawings can come in through `import_dxf`. A
 file saved from FinnWMS's `GET /api/v1/facilities/:id/layout` answer works as a layout path in any
@@ -1150,8 +1152,8 @@ Not built yet, in no particular order:
 - Picking dimensions in the 3D view (they're drawn there, but selected on the plan), and automatic
   dimensions for a sorter's chute spacing.
 - Detail tags pointing to another sheet (a detail's tag shows this sheet's drawing number; details always sit on
-  the sheet they're marked on), resizing a rectangular detail on the plan (it moves there, and its width is set in
-  the dialog), more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
+  the sheet they're marked on), changing a sheet's sections, elevations and other views over MCP (`update_sheet`
+  changes its details; the others are changed in the editor), more than three views on a sheet, and the browser's print dialog set up for you (FinnDraw
   can set the page size, but the person still chooses Save as PDF and 100%).
 - Title blocks laid out entirely in a company's own way (the company's part sits beside FinnDraw's; its
   boxes stay where they are).

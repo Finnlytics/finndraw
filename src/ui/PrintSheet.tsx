@@ -10,7 +10,7 @@ import { ofType, outlines } from '@/model/geometry';
 import { bounds } from '@/model/vec2';
 import { ELEVATION_DIM_OFFSET_MM, elevationTitle, runElevation } from '@/model/elevation';
 import {
-  DETAIL_SCALES, DETAIL_TEXT_MARGIN_MM, DETAIL_WIDTH_MM, type DetailWindow, type DrawnView, SECTION_DEPTH_MM, detailDimensions, detailDragged, detailDrawn, detailTagPlace, detailWindow, faceElevation, insideDetail, faceTargets, panelMarks, panelTitle, sectionAcross,
+  DETAIL_SCALES, DETAIL_TEXT_MARGIN_MM, DETAIL_WIDTH_MM, type DetailGrip, type DetailWindow, type DrawnView, SECTION_DEPTH_MM, detailDimensions, detailDragged, detailDrawn, detailTagPlace, detailWindow, faceElevation, insideDetail, faceTargets, panelMarks, panelTitle, sectionAcross,
   sectionAngle, sectionAt, sectionDragged, sectionFacing, sectionOffsetThrough, sectionView,
 } from '@/model/views';
 import type { Point } from '@/model/types';
@@ -431,9 +431,12 @@ function CutDrag({ cam, onCut }: { cam: { cx: number; cy: number; z: number; w: 
   );
 }
 
+/** What a drag on a detail's mark holds, and the cursor that shows it. */
+type Grip = { grip: DetailGrip; cursor: string };
+
 /**
- * Dragging a detail's mark on the sheet's plan: inside it moves the detail, and a circle's edge resizes it, taking the
- * standard scale nearest the size dragged (detailDragged). The marks themselves stay as they are during the drag, with
+ * Dragging a detail's mark on the sheet's plan: inside it moves the detail, and a circle's edge or a rectangle's edge or
+ * corner resizes it about its centre, taking the standard scale nearest the size dragged (detailDragged). The marks themselves stay as they are during the drag, with
  * the detail as it will be drawn over them in the selection colour and, for a resize, its scale beside it; the panel
  * changes once, when the drag ends, so it's one undo step. Escape during a drag stops it and changes nothing.
  */
@@ -443,9 +446,9 @@ function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: 
   selected?: number | null;
   onSelect?: (i: number) => void;
 }) {
-  const [drag, setDrag] = useState<{ i: number; grip: 'move' | 'edge'; a: Point; b: Point } | null>(null);
+  const [drag, setDrag] = useState<{ i: number; grip: Grip; a: Point; b: Point } | null>(null);
   /** The grip under the pointer, for the cursor. */
-  const [hover, setHover] = useState<{ i: number; grip: 'move' | 'edge' } | null>(null);
+  const [hover, setHover] = useState<{ i: number; grip: Grip } | null>(null);
   const mm = 1 / UNIT;
   const at = (p: Point): Point => [cam.w / 2 + (p[0] - cam.cx) * cam.z, cam.h / 2 - (p[1] - cam.cy) * cam.z];
   const toPlan = (p: Point): Point => [cam.cx + (p[0] - cam.w / 2) / cam.z, cam.cy - (p[1] - cam.h / 2) / cam.z];
@@ -464,9 +467,20 @@ function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: 
    * be picked up, and grows from just outside its edge.
    */
   const EDGE_PX = 7;
-  const circleGrip = (c: Point, r: number, p: Point, px: number): 'move' | 'edge' => {
-    const d = Math.hypot(p[0] - c[0], p[1] - c[1]);
-    return d > r || (r * px >= 3 * EDGE_PX && (r - d) * px <= EDGE_PX) ? 'edge' : 'move';
+  /** Whether a point `d` from the middle is on an edge `half` from it: outside, or inside within EDGE_PX when it's big enough. */
+  const onEdge = (d: number, half: number, px: number) => d > half || (half * px >= 3 * EDGE_PX && (half - d) * px <= EDGE_PX);
+  const circleGrip = (c: Point, r: number, p: Point, px: number): Grip => ({ grip: onEdge(Math.hypot(p[0] - c[0], p[1] - c[1]), r, px) ? 'edge' : 'move', cursor: 'cursor-nwse-resize' });
+  /**
+   * Which grip of a rectangle a pointer is on, as for a circle along each side: within EDGE_PX of two sides is a corner,
+   * of one a side (left or right) or an end (top or bottom), and anywhere else inside moves it. The cursor shows which.
+   */
+  const rectGrip = (c: Point, rw: number, rh: number, p: Point, px: number): Grip => {
+    const dx = p[0] - c[0], dy = p[1] - c[1];
+    const x = onEdge(Math.abs(dx), rw / 2, px), y = onEdge(Math.abs(dy), rh / 2, px);
+    if (x && y) return { grip: 'corner', cursor: Math.sign(dx) === Math.sign(dy) ? 'cursor-nwse-resize' : 'cursor-nesw-resize' };
+    if (x) return { grip: 'side', cursor: 'cursor-ew-resize' };
+    if (y) return { grip: 'end', cursor: 'cursor-ns-resize' };
+    return { grip: 'move', cursor: 'cursor-move' };
   };
   useEffect(() => {
     if (!drag) return;
@@ -481,10 +495,10 @@ function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: 
     return () => window.removeEventListener('keydown', key, true);
   }, [drag]);
   const panels = (sheet.panels ?? []).slice(0, views.length);
-  const dragged = (d: NonNullable<typeof drag>) => detailDragged(panels[d.i], views[d.i].w, views[d.i].h, d.grip, toPlan(d.a), toPlan(d.b));
+  const dragged = (d: NonNullable<typeof drag>) => detailDragged(panels[d.i], views[d.i].w, views[d.i].h, d.grip.grip, toPlan(d.a), toPlan(d.b));
   // Under 1 mm on the paper is a click, not a drag.
   const moved = (d: NonNullable<typeof drag>) => Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]) >= mm;
-  const handlers = (i: number, gripAt: (p: Point, px: number) => 'move' | 'edge') => ({
+  const handlers = (i: number, gripAt: (p: Point, px: number) => Grip) => ({
     onPointerDown: (e: React.PointerEvent<SVGElement>) => {
       const p = local(e);
       if (!p || e.button !== 0 || drag) return;
@@ -501,7 +515,7 @@ function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: 
         return;
       }
       const grip = gripAt(p, pxPerUnit(e));
-      if (hover?.i !== i || hover.grip !== grip) setHover({ i, grip });
+      if (hover?.i !== i || hover.grip.grip !== grip.grip || hover.grip.cursor !== grip.cursor) setHover({ i, grip });
     },
     onPointerLeave: () => setHover(null),
     onPointerUp: (e: React.PointerEvent<SVGElement>) => {
@@ -514,6 +528,11 @@ function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: 
     },
     onPointerCancel: () => setDrag(null),
   });
+  /** The cursor over a detail's mark: the grip held, or the one under the pointer. */
+  const cursor = (i: number) => {
+    const g = drag?.i === i ? drag.grip : hover?.i === i ? hover.grip : null;
+    return !g || g.grip === 'move' ? 'cursor-move' : g.cursor;
+  };
   const preview = drag && moved(drag) ? detailWindow(dragged(drag), views[drag.i].w, views[drag.i].h) : null;
   const picked = selected != null && panels[selected]?.kind === 'detail' && panels[selected].center
     ? detailWindow(panels[selected], views[selected].w, views[selected].h) : null;
@@ -537,13 +556,20 @@ function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: 
             // The circle and a band round its edge, EDGE_PX either side on the screen whatever the sheet's size.
             <circle
               key={i} cx={c[0]} cy={c[1]} r={r} strokeWidth={2 * EDGE_PX} vectorEffect="non-scaling-stroke" pointerEvents="all"
-              className={cn('fill-transparent stroke-transparent touch-none', (drag?.i === i ? drag.grip : hover?.i === i ? hover.grip : 'move') === 'edge' ? 'cursor-nwse-resize' : 'cursor-move')}
+              className={cn('fill-transparent stroke-transparent touch-none', cursor(i))}
               aria-label={`Drag to move ${name}, or drag its edge to resize it`} {...handlers(i, (q, px) => circleGrip(c, r, q, px))}
             />
           );
         }
         const rw = (w.w / scale) * mm, rh = (w.h / scale) * mm;
-        return <rect key={i} x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="cursor-move fill-transparent touch-none" aria-label={`Drag to move ${name}`} {...handlers(i, () => 'move')} />;
+        return (
+          // The rectangle and a band round its edges, as for a circle.
+          <rect
+            key={i} x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} strokeWidth={2 * EDGE_PX} vectorEffect="non-scaling-stroke" pointerEvents="all"
+            className={cn('fill-transparent stroke-transparent touch-none', cursor(i))}
+            aria-label={`Drag to move ${name}, or drag an edge or corner to resize it`} {...handlers(i, (q, px) => rectGrip(c, rw, rh, q, px))}
+          />
+        );
       })}
       {drag && preview && (() => {
         const c = at(preview.center);
@@ -552,14 +578,21 @@ function DetailDrag({ sheet, cam, scale, views, onDetail, selected, onSelect }: 
           return (
             <g className="pointer-events-none">
               <circle cx={c[0]} cy={c[1]} r={r} className="fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />
-              {drag.grip === 'edge' && (
+              {drag.grip.grip !== 'move' && (
                 <text x={c[0]} y={c[1] - r - 1.5 * mm} fontSize={3 * mm} textAnchor="middle" fontWeight={600} className="fill-select font-sans">{scaleText(preview.scale)}</text>
               )}
             </g>
           );
         }
         const rw = (preview.w / scale) * mm, rh = (preview.h / scale) * mm;
-        return <rect x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="pointer-events-none fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />;
+        return (
+          <g className="pointer-events-none">
+            <rect x={c[0] - rw / 2} y={c[1] - rh / 2} width={rw} height={rh} className="fill-select/10 stroke-select" strokeWidth={0.4 * mm} strokeDasharray={`${2 * mm} ${1 * mm}`} />
+            {drag.grip.grip !== 'move' && (
+              <text x={c[0]} y={c[1] - rh / 2 - 1.5 * mm} fontSize={3 * mm} textAnchor="middle" fontWeight={600} className="fill-select font-sans">{scaleText(preview.scale)}</text>
+            )}
+          </g>
+        );
       })()}
     </g>
   );

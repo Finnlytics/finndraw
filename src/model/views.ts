@@ -427,21 +427,36 @@ export function detailWindow(panel: Pick<SheetPanel, 'center' | 'widthMm' | 'sca
 }
 
 /**
- * A detail dragged on the sheet's plan, from `from` to `to` in plan millimetres, in a view `viewW` by `viewH`
- * millimetres of paper. `move` moves its centre by the drag, to a whole millimetre, whatever its shape. `edge`, for a
- * circle, resizes it: the circle's edge follows the drag (wherever on the edge it was taken), and the circle takes the
- * standard scale whose circle is nearest that size, from 1:5 up, past 1:200 in hundreds as Fit does. The scale is then
- * left at Fit with `widthMm` the circle's diameter at that scale, so the dialog's fields read what's drawn. A rectangle
- * taken by its edge is left as it was.
+ * What a drag on a detail's mark takes hold of: `move` anywhere inside it; `edge` a circle's edge, or a rectangle's
+ * edge nearest where the drag starts; `side` a rectangle's left or right edge and `end` its top or bottom; `corner` a
+ * rectangle's corner.
  */
-export function detailDragged(panel: SheetPanel, viewW: number, viewH: number, grip: 'move' | 'edge', from: Point, to: Point): SheetPanel {
+export type DetailGrip = 'move' | 'edge' | 'side' | 'end' | 'corner';
+
+/**
+ * A detail dragged on the sheet's plan, from `from` to `to` in plan millimetres, in a view `viewW` by `viewH`
+ * millimetres of paper. `move` moves its centre by the drag, to a whole millimetre, whatever its shape. The other grips
+ * resize it about its centre: the edge taken follows the drag (wherever on the edge it was taken), and the detail
+ * takes the standard scale whose size is nearest that, from 1:5 up, past 1:200 in hundreds as Fit does. A circle goes
+ * by its diameter. A rectangle keeps its view's shape, so a side sets its width, an end its height (and so its width),
+ * and a corner whichever of the two is larger, as drawing it corner to corner does. The scale is then left at Fit with
+ * `widthMm` the width (or diameter) at that scale, so the dialog's fields read what's drawn.
+ */
+export function detailDragged(panel: SheetPanel, viewW: number, viewH: number, grip: DetailGrip, from: Point, to: Point): SheetPanel {
   const w = detailWindow(panel, viewW, viewH);
   if (grip === 'move') {
     const c = add(w.center, sub(to, from));
     return { ...panel, center: [Math.round(c[0]), Math.round(c[1])] };
   }
-  if (w.shape !== 'circle' || w.r === undefined) return panel;
-  return atNearestScale(panel, Math.min(viewW, viewH), 2 * (dist(to, w.center) - (dist(from, w.center) - w.r)));
+  if (w.shape === 'circle' && w.r !== undefined) {
+    return atNearestScale(panel, Math.min(viewW, viewH), 2 * (dist(to, w.center) - (dist(from, w.center) - w.r)));
+  }
+  // How far from the centre the edge was taken, and where the drag takes it, across and up.
+  const off = (p: Point, k: 0 | 1) => Math.abs(p[k] - w.center[k]);
+  const side = grip === 'edge' ? (off(from, 0) / w.w >= off(from, 1) / w.h ? 'side' : 'end') : grip;
+  const wide = 2 * (off(to, 0) - (off(from, 0) - w.w / 2));
+  const high = (2 * (off(to, 1) - (off(from, 1) - w.h / 2)) * viewW) / viewH;
+  return atNearestScale(panel, viewW, side === 'side' ? wide : side === 'end' ? high : Math.max(wide, high));
 }
 
 /**

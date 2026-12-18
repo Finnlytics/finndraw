@@ -256,9 +256,33 @@ describe('details and marks on the sheet', () => {
     const fixed = detailDragged({ ...circle, scale: 20 }, 150, 90, 'edge', [900, 0], [2000, 0]);
     expect('scale' in fixed).toBe(false);
     expect(detailWindow(fixed, 150, 90)).toMatchObject({ scale: 50, r: 2250 });
-    // A rectangle has no edge to drag.
-    const rect = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000 };
-    expect(detailDragged(rect, 150, 90, 'edge', [7500, 0], [9000, 0])).toBe(rect);
+  });
+
+  it('resizes a rectangle by a side, an end or a corner to the standard scale nearest, keeping its view\'s shape', () => {
+    // 150 by 90 mm of view: at Fit, 8 m wants 1:100, 15 m by 9 m (7.5 m and 4.5 m from the centre).
+    const rect = { kind: 'detail' as const, center: [0, 0] as Point, widthMm: 8000, label: '3' };
+    // The right side taken and dragged in to 6 m wide: 1:50 (7.5 m) is nearer than 1:25 (3.75 m).
+    const narrower = detailDragged(rect, 150, 90, 'side', [7500, 0], [3000, 0]);
+    expect(narrower).toEqual({ ...rect, widthMm: 7500 });
+    expect(detailWindow(narrower, 150, 90)).toMatchObject({ scale: 50, w: 7500, h: 4500 });
+    // The left side taken 100 mm inside: the side follows the drag, so it's near the same size.
+    expect(detailDragged(rect, 150, 90, 'side', [-7400, 100], [-3100, 100])).toEqual(narrower);
+    // The bottom end dragged out to 18 m high: 30 m wide at the view's shape, 1:200.
+    const higher = detailDragged(rect, 150, 90, 'end', [0, -4500], [0, -9000]);
+    expect(detailWindow(higher, 150, 90)).toMatchObject({ scale: 200, w: 30000, h: 18000 });
+    // An edge without saying which takes the one nearest where the drag starts, for the view's shape.
+    expect(detailDragged(rect, 150, 90, 'edge', [7500, 4000], [3000, 4000])).toEqual(narrower);
+    expect(detailDragged(rect, 150, 90, 'edge', [7000, -4500], [7000, -9000])).toEqual(higher);
+    // A corner takes the larger of the width and the height it's dragged to.
+    expect(detailWindow(detailDragged(rect, 150, 90, 'corner', [7500, 4500], [3000, 4500]), 150, 90).scale).toBe(100);
+    expect(detailWindow(detailDragged(rect, 150, 90, 'corner', [7500, 4500], [3000, 1800]), 150, 90).scale).toBe(50);
+    expect(detailWindow(detailDragged(rect, 150, 90, 'corner', [-7500, 4500], [-15000, 4500]), 150, 90).scale).toBe(200);
+    // Past 1:200 in hundreds, and a scale of its own goes back to Fit.
+    expect(detailDragged(rect, 150, 90, 'side', [7500, 0], [30000, 0])).toEqual({ ...rect, widthMm: 60000 });
+    const fixed = detailDragged({ ...rect, scale: 20 }, 150, 90, 'side', [1500, 0], [3000, 0]);
+    expect(fixed).toEqual({ ...rect, widthMm: 7500 });
+    // The centre stays where it was.
+    expect(detailDragged({ ...rect, center: [1000, 2000] }, 150, 90, 'corner', [8500, 6500], [4000, 3800]).center).toEqual([1000, 2000]);
   });
 
   it('draws a circle from its centre out, at the standard scale whose circle is nearest, with the scale at Fit', () => {
